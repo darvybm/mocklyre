@@ -22,6 +22,7 @@ import {
 import { ICONS, isIconKey } from "@/components/icons/catalog";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
 import {
@@ -573,14 +574,12 @@ export function WebhookDetailPage() {
   }
   if (webhook.isError && !(webhook.error instanceof ApiError && webhook.error.status === 404)) {
     return (
-      <Alert tone="danger">
-        <span className="flex flex-wrap items-center justify-between gap-3">
-          {t("webhooks.detail.loadError")}
-          <Button variant="secondary" size="sm" onClick={() => void webhook.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </span>
-      </Alert>
+      <LoadError
+        error={webhook.error}
+        what={t("webhooks.detail.loadError")}
+        onRetry={() => void webhook.refetch()}
+        retrying={webhook.isFetching}
+      />
     );
   }
   if (!webhook.data) {

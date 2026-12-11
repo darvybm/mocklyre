@@ -14,6 +14,7 @@ import { Link, useBlocker, useNavigate, useParams, useSearchParams } from "react
 import { IconArrowLeft, IconDownload, IconMore, IconPlay, IconSave } from "@/components/icons";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
 import {
   DropdownMenu,
@@ -81,7 +82,15 @@ export function EndpointEditorPage() {
     );
   }
   if (endpointId && endpoint.isError) {
-    return <Alert tone="danger">{t("editor.loadError")}</Alert>;
+    return (
+      <LoadError
+        error={endpoint.error}
+        what={t("editor.loadError")}
+        onRetry={() => void endpoint.refetch()}
+        retrying={endpoint.isFetching}
+        back={{ to: `/app/projects/${projectId}/endpoints`, label: t("editor.backToList") }}
+      />
+    );
   }
 
   const initial = endpoint.data

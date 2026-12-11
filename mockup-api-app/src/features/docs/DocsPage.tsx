@@ -2,8 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 
 import { NavDocs } from "@/components/icons";
-import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -57,14 +56,12 @@ export function DocsPage() {
           </div>
         </div>
       ) : docs.isError || !data ? (
-        <Alert tone="danger">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            {t("docs.loadError")}
-            <Button variant="secondary" size="sm" onClick={() => void docs.refetch()}>
-              {t("common.retry")}
-            </Button>
-          </span>
-        </Alert>
+        <LoadError
+          error={docs.error}
+          what={t("docs.loadError")}
+          onRetry={() => void docs.refetch()}
+          retrying={docs.isFetching}
+        />
       ) : empty ? (
         <EmptyState
           icon={NavDocs}

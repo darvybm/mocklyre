@@ -1,8 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Navigate, Outlet, useLocation } from "react-router";
 
-import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { FullPageLoader } from "@/components/ui/Loader";
 
 import { useSession } from "./api";
@@ -20,11 +19,13 @@ export function RequireAuth() {
 
   if (session.isError) {
     return (
-      <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-4 px-6">
-        <Alert tone="danger">{t("errors.sessionCheck")}</Alert>
-        <Button variant="secondary" onClick={() => void session.refetch()}>
-          {t("common.retry")}
-        </Button>
+      <div className="flex min-h-dvh items-center justify-center">
+        <LoadError
+          error={session.error}
+          what={t("errors.sessionCheck")}
+          onRetry={() => void session.refetch()}
+          retrying={session.isFetching}
+        />
       </div>
     );
   }

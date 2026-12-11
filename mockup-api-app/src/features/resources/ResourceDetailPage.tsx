@@ -19,6 +19,7 @@ import {
 } from "@/components/icons";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
 import {
@@ -469,14 +470,12 @@ export function ResourceDetailPage() {
   }
   if (resource.isError) {
     return (
-      <Alert tone="danger">
-        <span className="flex flex-wrap items-center justify-between gap-3">
-          {t("resources.detail.loadError")}
-          <Button variant="secondary" size="sm" onClick={() => void resource.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </span>
-      </Alert>
+      <LoadError
+        error={resource.error}
+        what={t("resources.detail.loadError")}
+        onRetry={() => void resource.refetch()}
+        retrying={resource.isFetching}
+      />
     );
   }
   return <ResourceEditor key={resource.data.id} resource={resource.data} projectId={projectId} />;

@@ -53,6 +53,7 @@ export { default as IllustrationRoute } from "~icons/solar/routing-3-linear";
 export { default as IllustrationSearch } from "~icons/solar/magnifer-linear";
 export { default as IllustrationError } from "~icons/solar/danger-triangle-linear";
 export { default as IllustrationLock } from "~icons/solar/lock-keyhole-linear";
+export { default as IllustrationOffline } from "~icons/solar/unlink-linear";
 export { default as IllustrationUsers } from "~icons/solar/users-group-rounded-linear";
 export { default as IllustrationRocket } from "~icons/solar/rocket-linear";
 export { default as IllustrationDatabase } from "~icons/solar/database-linear";

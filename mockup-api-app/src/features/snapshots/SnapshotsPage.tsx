@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 
 import { IconPlus, IconStartImport, IllustrationSearch, NavSnapshots } from "@/components/icons";
-import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar } from "@/components/ui/FilterBar";
@@ -219,14 +219,12 @@ export function SnapshotsPage() {
           <Skeleton className="h-20 w-full rounded-2xl" />
         </div>
       ) : snapshots.isError ? (
-        <Alert tone="danger">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            {t("snapshots.loadError")}
-            <Button variant="secondary" size="sm" onClick={() => void snapshots.refetch()}>
-              {t("common.retry")}
-            </Button>
-          </span>
-        </Alert>
+        <LoadError
+          error={snapshots.error}
+          what={t("snapshots.loadError")}
+          onRetry={() => void snapshots.refetch()}
+          retrying={snapshots.isFetching}
+        />
       ) : all.length === 0 ? (
         <EmptyState
           icon={NavSnapshots}

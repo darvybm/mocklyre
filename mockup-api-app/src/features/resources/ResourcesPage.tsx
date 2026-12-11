@@ -3,8 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import { IconLink, IconPlus, IllustrationDatabase, IllustrationSearch } from "@/components/icons";
-import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchInput } from "@/components/ui/SearchInput";
@@ -153,14 +152,12 @@ export function ResourcesPage() {
           <Skeleton className="h-24 w-full rounded-2xl" />
         </div>
       ) : resources.isError ? (
-        <Alert tone="danger">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            {t("resources.loadError")}
-            <Button variant="secondary" size="sm" onClick={() => void resources.refetch()}>
-              {t("common.retry")}
-            </Button>
-          </span>
-        </Alert>
+        <LoadError
+          error={resources.error}
+          what={t("resources.loadError")}
+          onRetry={() => void resources.refetch()}
+          retrying={resources.isFetching}
+        />
       ) : all.length === 0 ? (
         <EmptyState
           icon={IllustrationDatabase}

@@ -16,6 +16,7 @@ import {
 } from "@/components/icons";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
 import {
   DropdownMenu,
@@ -422,14 +423,12 @@ export function DataTab({
       ) : records.isPending ? (
         <Skeleton className="h-96 w-full rounded-2xl" />
       ) : records.isError ? (
-        <Alert tone="danger">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            {t("resources.data.loadError")}
-            <Button variant="secondary" size="sm" onClick={() => void records.refetch()}>
-              {t("common.retry")}
-            </Button>
-          </span>
-        </Alert>
+        <LoadError
+          error={records.error}
+          what={t("resources.data.loadError")}
+          onRetry={() => void records.refetch()}
+          retrying={records.isFetching}
+        />
       ) : total === 0 ? (
         q ? (
           <EmptyState icon={IllustrationSearch} title={t("resources.data.noResults")} />

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { IconDownload } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
 import { HelpHint } from "@/components/ui/HelpHint";
@@ -147,7 +148,13 @@ export function ExportDialog({
               <Warnings warnings={file.warnings} />
             </>
           ) : exported.isError ? (
-            <p className="text-sm text-danger">{t("portability.export.failed")}</p>
+            <LoadError
+              compact
+              error={exported.error}
+              what={t("portability.export.failed")}
+              onRetry={() => void exported.refetch()}
+              retrying={exported.isFetching}
+            />
           ) : (
             <Skeleton className="h-72 rounded-xl" />
           )}

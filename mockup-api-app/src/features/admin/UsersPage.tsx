@@ -12,9 +12,9 @@ import {
   IllustrationSearch,
   IllustrationUsers,
 } from "@/components/icons";
-import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
 import {
   DropdownMenu,
@@ -122,14 +122,12 @@ export function UsersPage() {
       {users.isPending ? (
         <Skeleton className="h-80 rounded-2xl" />
       ) : users.isError ? (
-        <Alert tone="danger">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            {t("admin.loadError")}
-            <Button variant="secondary" size="sm" onClick={() => void users.refetch()}>
-              {t("common.retry")}
-            </Button>
-          </span>
-        </Alert>
+        <LoadError
+          error={users.error}
+          what={t("admin.loadError")}
+          onRetry={() => void users.refetch()}
+          retrying={users.isFetching}
+        />
       ) : all.length === 0 ? (
         <EmptyState icon={IllustrationUsers} title={t("admin.empty")} action={newButton} />
       ) : (
