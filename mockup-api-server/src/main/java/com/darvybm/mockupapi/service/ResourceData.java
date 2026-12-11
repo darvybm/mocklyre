@@ -6,6 +6,7 @@ import com.darvybm.mockupapi.model.entity.MockRecord;
 import com.darvybm.mockupapi.model.entity.MockResource;
 import com.darvybm.mockupapi.repository.MockRecordRepository;
 import com.darvybm.mockupapi.repository.MockResourceRepository;
+import com.darvybm.mockupapi.stream.RecordChangedEvent;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,6 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -35,6 +37,7 @@ public class ResourceData {
   private final JsonMapper jsonMapper;
   private final MockResourceRepository resources;
   private final MockRecordRepository records;
+  private final ApplicationEventPublisher events;
 
   public List<ResourceFieldDto> fields(MockResource resource) {
     return jsonMapper.readValue(resource.getFieldsJson(), FIELDS);
@@ -113,6 +116,7 @@ public class ResourceData {
     }
     records.saveAll(rows);
     records.flush();
+    events.publishEvent(RecordChangedEvent.many(resource.getProjectId(), resource.getId()));
   }
 
   /** Adds a record before all others. */
@@ -120,6 +124,7 @@ public class ResourceData {
     long position = records.findFirstPosition(resource.getId()).orElse(1L) - 1;
     records.saveAndFlush(
         new MockRecord(resource.getId(), keyOf(resource, record), position, write(record)));
+    changed(resource, "created", record);
   }
 
   /** Adds a record after all others. */
@@ -132,6 +137,7 @@ public class ResourceData {
             + 1;
     records.saveAndFlush(
         new MockRecord(resource.getId(), keyOf(resource, record), position, write(record)));
+    changed(resource, "created", record);
   }
 
   /** Changes a record in place; its key follows its id. */
@@ -139,6 +145,26 @@ public class ResourceData {
     row.setRecordKey(keyOf(resource, record));
     row.setData(write(record));
     records.saveAndFlush(row);
+    changed(resource, "updated", record);
+  }
+
+  /** Deletes a record. */
+  public void delete(MockResource resource, MockRecord row) {
+    Map<String, Object> record = read(row);
+    records.delete(row);
+    changed(resource, "deleted", record);
+  }
+
+  /** Deletes the records with these keys. */
+  public void deleteByKeys(MockResource resource, java.util.Collection<String> keys) {
+    records.deleteByKeys(resource.getId(), keys);
+    events.publishEvent(RecordChangedEvent.many(resource.getProjectId(), resource.getId()));
+  }
+
+  /** Tells the streams of the resource: those of its changes send it. */
+  private void changed(MockResource resource, String op, Map<String, Object> record) {
+    events.publishEvent(
+        new RecordChangedEvent(resource.getProjectId(), resource.getId(), op, record));
   }
 
   /** The ids of the project's resource at a base path, for fields that point to it. */

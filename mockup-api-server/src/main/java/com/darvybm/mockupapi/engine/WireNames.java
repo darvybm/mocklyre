@@ -12,11 +12,11 @@ import org.jspecify.annotations.Nullable;
  * Property names as the project's mock API writes them: as defined, or in snake_case. Records are
  * stored with their fields' own names; this converts on the way out and back on the way in.
  */
-final class WireNames {
+public final class WireNames {
 
   private final NamingConvention convention;
 
-  WireNames(NamingConvention convention) {
+  public WireNames(NamingConvention convention) {
     this.convention = convention;
   }
 
@@ -50,7 +50,7 @@ final class WireNames {
   }
 
   /** A value with every property name of its objects, at any depth, as the wire writes them. */
-  @Nullable Object out(@Nullable Object value) {
+  public @Nullable Object out(@Nullable Object value) {
     if (convention != NamingConvention.SNAKE_CASE) {
       return value;
     }

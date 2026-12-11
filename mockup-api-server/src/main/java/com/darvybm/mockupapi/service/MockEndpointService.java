@@ -33,6 +33,7 @@ public class MockEndpointService {
   private final ProjectService projectService;
   private final MockEndpointMapper endpointMapper;
   private final EntityValidator entityValidator;
+  private final StreamLinks streamLinks;
 
   public PageResponse<EndpointSummaryResponse> list(UUID projectId, User owner, Pageable pageable) {
     Project project = projectService.getOwnedProject(projectId, owner);
@@ -50,6 +51,7 @@ public class MockEndpointService {
     Project project = projectService.getOwnedProject(projectId, owner);
     requireCapacity(project);
     requireRouteAvailable(project, request.method(), request.pathTemplate(), null);
+    streamLinks.requireFreeOfStreams(project.getId(), request.pathTemplate().strip());
     MockEndpoint endpoint = endpointMapper.toEntity(request);
     project.addEndpoint(endpoint);
     return save(endpoint);
@@ -62,6 +64,10 @@ public class MockEndpointService {
     // Check before modifying the entity: the query would otherwise auto-flush pending changes.
     requireRouteAvailable(
         endpoint.getProject(), request.method(), request.pathTemplate(), endpoint.getId());
+    String path = request.pathTemplate().strip();
+    if (!path.equals(endpoint.getPathTemplate())) {
+      streamLinks.requireFreeOfStreams(endpoint.getProject().getId(), path);
+    }
     endpointMapper.apply(request, endpoint);
     return save(endpoint);
   }
@@ -132,7 +138,8 @@ public class MockEndpointService {
     for (int attempt = 1; attempt <= MAX_COPY_ATTEMPTS; attempt++) {
       String candidate = base + (attempt == 1 ? "/copy" : "/copy-" + attempt);
       if (!endpointRepository.existsByProjectIdAndMethodAndRouteKey(
-          project.getId(), source.getMethod(), MockEndpoint.routeKeyOf(candidate))) {
+              project.getId(), source.getMethod(), MockEndpoint.routeKeyOf(candidate))
+          && streamLinks.freeOfStreams(project.getId(), candidate)) {
         return candidate;
       }
     }

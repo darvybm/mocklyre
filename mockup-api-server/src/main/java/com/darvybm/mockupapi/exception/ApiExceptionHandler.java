@@ -44,6 +44,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   ResponseEntity<Object> handleApplicationException(ApplicationException ex, WebRequest request) {
     ProblemDetail problem =
         ProblemDetails.create(ex.getStatus(), ex.getType(), ex.getTitle(), ex.getMessage());
+    ex.properties().forEach(problem::setProperty);
     return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.getStatus(), request);
   }
 

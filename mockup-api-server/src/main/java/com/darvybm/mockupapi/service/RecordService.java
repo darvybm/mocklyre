@@ -149,7 +149,7 @@ public class RecordService {
   @Transactional
   public void delete(UUID projectId, UUID id, String recordId, User owner) {
     MockResource resource = resourceService.owned(projectId, id, owner);
-    records.delete(row(resource, recordId));
+    data.delete(resource, row(resource, recordId));
     touch(resource);
   }
 
@@ -162,7 +162,7 @@ public class RecordService {
     }
     Optional<Snapshot> backup =
         snapshotService.autoSnapshot(projectId, SnapshotAction.DELETE_RECORDS, resource.getName());
-    records.deleteByKeys(resource.getId(), keys);
+    data.deleteByKeys(resource, keys);
     touch(resource);
     return Changed.of(null, backup);
   }

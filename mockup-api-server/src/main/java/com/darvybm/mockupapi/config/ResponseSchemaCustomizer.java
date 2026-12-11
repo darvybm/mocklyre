@@ -2,6 +2,7 @@ package com.darvybm.mockupapi.config;
 
 import com.darvybm.mockupapi.dto.request.ProfileUpdateRequest;
 import com.darvybm.mockupapi.dto.response.UserResponse;
+import com.darvybm.mockupapi.dto.stream.StreamEmitter;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.media.Schema;
 import java.lang.reflect.RecordComponent;
@@ -34,9 +35,12 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
 
   private static final String NULL_TYPE = "null";
 
-  /** Response records by simple name, which is also the name of their OpenAPI schema. */
+  /**
+   * Response records by simple name, which is also the name of their OpenAPI schema; with them the
+   * parts of a stream's definition, which responses return whole and requests send whole.
+   */
   private final Map<String, Class<?>> responseTypes =
-      findRecords(UserResponse.class.getPackageName());
+      findRecords(UserResponse.class.getPackageName(), StreamEmitter.class.getPackageName());
 
   /** Request records by simple name. */
   private final Map<String, Class<?>> requestTypes =
@@ -51,12 +55,37 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
         .getComponents()
         .getSchemas()
         .forEach((name, schema) -> {
+          integerEnums(schema);
           responseType(name).ifPresent(type -> describe(schema, type));
           Class<?> request = requestTypes.get(name);
           if (request != null) {
             allowNullWhereNullable(schema, request);
           }
         });
+  }
+
+  /**
+   * Whole numbers limited to some values ({@code @Schema(allowableValues = ...)} on an int) come
+   * out as text; they are numbers, as 1 | 2 | 10.
+   */
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static void integerEnums(Schema<?> schema) {
+    Map<String, Schema> properties = schema.getProperties();
+    if (properties == null) {
+      return;
+    }
+    for (Schema property : properties.values()) {
+      boolean integer =
+          "integer".equals(property.getType())
+              || (property.getTypes() != null && property.getTypes().contains("integer"));
+      List<?> values = property.getEnum();
+      if (integer && values != null && values.stream().allMatch(String.class::isInstance)) {
+        List<Object> numbers = new ArrayList<>();
+        values.forEach(value -> numbers.add(Integer.valueOf((String) value)));
+        property.setEnum(null);
+        numbers.forEach(property::addEnumItemObject);
+      }
+    }
   }
 
   private static void allowNullWhereNullable(Schema<?> schema, Class<?> type) {
@@ -137,18 +166,20 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
     return schema;
   }
 
-  private static Map<String, Class<?>> findRecords(String packageName) {
+  private static Map<String, Class<?>> findRecords(String... packageNames) {
     ClassPathScanningCandidateComponentProvider scanner =
         new ClassPathScanningCandidateComponentProvider(false);
     scanner.addIncludeFilter(new AssignableTypeFilter(Record.class));
 
     Map<String, Class<?>> types = new TreeMap<>();
     ClassLoader classLoader = ResponseSchemaCustomizer.class.getClassLoader();
-    for (BeanDefinition candidate : scanner.findCandidateComponents(packageName)) {
-      String className = candidate.getBeanClassName();
-      if (className != null) {
-        Class<?> type = ClassUtils.resolveClassName(className, classLoader);
-        types.put(type.getSimpleName(), type);
+    for (String packageName : packageNames) {
+      for (BeanDefinition candidate : scanner.findCandidateComponents(packageName)) {
+        String className = candidate.getBeanClassName();
+        if (className != null) {
+          Class<?> type = ClassUtils.resolveClassName(className, classLoader);
+          types.put(type.getSimpleName(), type);
+        }
       }
     }
     return types;

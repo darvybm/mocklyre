@@ -12,9 +12,11 @@ import com.darvybm.mockupapi.mapper.ProjectMapper;
 import com.darvybm.mockupapi.model.entity.Project;
 import com.darvybm.mockupapi.model.entity.User;
 import com.darvybm.mockupapi.repository.ProjectRepository;
+import com.darvybm.mockupapi.stream.StreamsChangedEvent;
 import com.darvybm.mockupapi.validation.EntityValidator;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +35,7 @@ public class ProjectService {
   private final ProjectRepository projectRepository;
   private final ProjectMapper projectMapper;
   private final EntityValidator entityValidator;
+  private final ApplicationEventPublisher events;
 
   public PageResponse<ProjectSummaryResponse> list(User owner, Pageable pageable) {
     return PageResponse.of(
@@ -75,14 +78,14 @@ public class ProjectService {
   public ProjectResponse updateSettings(UUID id, ProjectSettingsRequest request, User owner) {
     Project project = getOwnedProject(id, owner);
     projectMapper.applySettings(request, project.getSettings());
-    return save(project);
+    return saveForStreams(project);
   }
 
   @Transactional
   public ProjectResponse updateAuth(UUID id, AuthSettingsRequest request, User owner) {
     Project project = getOwnedProject(id, owner);
     projectMapper.applyAuth(request, project.getAuth());
-    return save(project);
+    return saveForStreams(project);
   }
 
   /** Gives the project a new public URL; the previous one stops working immediately. */
@@ -91,12 +94,20 @@ public class ProjectService {
     Project project = getOwnedProject(id, owner);
     // Find a free id before modifying the entity: the query would otherwise auto-flush it.
     project.changePublicId(uniquePublicId());
-    return save(project);
+    return saveForStreams(project);
   }
 
   @Transactional
   public void delete(UUID id, User owner) {
     projectRepository.delete(getOwnedProject(id, owner));
+    events.publishEvent(new StreamsChangedEvent(id));
+  }
+
+  /** Saves a change its streams answer with (address, auth, CORS, data): they take it after. */
+  private ProjectResponse saveForStreams(Project project) {
+    ProjectResponse saved = save(project);
+    events.publishEvent(new StreamsChangedEvent(project.getId()));
+    return saved;
   }
 
   /** Loads a project owned by the given user, or fails with 404. Shared with other services. */

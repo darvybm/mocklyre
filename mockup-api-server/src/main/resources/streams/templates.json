@@ -1,0 +1,1284 @@
+{
+  "BLANK": {
+    "icon": "chart",
+    "chartField": "value",
+    "unit": null,
+    "signal": {
+      "base": 50,
+      "swing": 10,
+      "noise": 4
+    },
+    "fields": [
+      {
+        "name": "id",
+        "type": "UUID",
+        "generator": null,
+        "args": [],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "value",
+        "type": "NUMBER",
+        "generator": "stream.wave",
+        "args": [
+          50,
+          10,
+          4
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      }
+    ],
+    "emitter": {
+      "enabled": false,
+      "name": "Fuente",
+      "icon": "chart",
+      "idPrefix": "item-",
+      "states": [],
+      "seed": 0,
+      "pinned": {},
+      "traits": [],
+      "state": [
+        {
+          "name": "value",
+          "startMin": 40,
+          "startMax": 60,
+          "change": "WAVE",
+          "amount": 10,
+          "periodMinutes": 30,
+          "floor": 0,
+          "ceiling": 100,
+          "decimals": 1,
+          "unit": null
+        }
+      ]
+    }
+  },
+  "SENSORS": {
+    "icon": "temperature",
+    "chartField": "humidity",
+    "unit": "%",
+    "signal": {
+      "base": 62,
+      "swing": 6,
+      "noise": 1.2,
+      "spikeEvery": 17,
+      "spike": 9
+    },
+    "fields": [
+      {
+        "name": "sensorId",
+        "type": "STRING",
+        "generator": "source.id",
+        "args": [],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "zone",
+        "type": "STRING",
+        "generator": "source.trait",
+        "args": [
+          "zone"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "humidity",
+        "type": "NUMBER",
+        "generator": "source.state",
+        "args": [
+          "humidity"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "temperature",
+        "type": "NUMBER",
+        "generator": "source.state",
+        "args": [
+          "temperature"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "battery",
+        "type": "INTEGER",
+        "generator": "source.state",
+        "args": [
+          "battery"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      }
+    ],
+    "emitter": {
+      "enabled": true,
+      "name": "Sensor de humedad",
+      "icon": "temperature",
+      "idPrefix": "hum-",
+      "states": [],
+      "seed": 0,
+      "pinned": {},
+      "traits": [
+        {
+          "name": "zone",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "Invernadero 1",
+            "Invernadero 2",
+            "Bodega"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        },
+        {
+          "name": "model",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "HX-100",
+            "HX-200"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        },
+        {
+          "name": "firmware",
+          "type": "STRING",
+          "generator": "fixed",
+          "args": [],
+          "required": true,
+          "unique": false,
+          "references": null,
+          "value": "2.1"
+        }
+      ],
+      "state": [
+        {
+          "name": "humidity",
+          "startMin": null,
+          "startMax": null,
+          "change": "WAVE",
+          "amount": 6,
+          "periodMinutes": 60,
+          "floor": 30,
+          "ceiling": 90,
+          "decimals": 1,
+          "unit": "%"
+        },
+        {
+          "name": "temperature",
+          "startMin": 18,
+          "startMax": 25,
+          "change": "DRIFT",
+          "amount": 0.05,
+          "periodMinutes": 30,
+          "floor": -10,
+          "ceiling": 50,
+          "decimals": 1,
+          "unit": "°C"
+        },
+        {
+          "name": "battery",
+          "startMin": 70,
+          "startMax": 100,
+          "change": "DOWN",
+          "amount": 1,
+          "periodMinutes": 30,
+          "floor": 0,
+          "ceiling": 100,
+          "decimals": 0,
+          "unit": "%"
+        }
+      ]
+    }
+  },
+  "STOCKS": {
+    "icon": "trading",
+    "chartField": "price",
+    "unit": "USD",
+    "signal": {
+      "base": 184,
+      "swing": 3,
+      "noise": 1.6,
+      "walk": true
+    },
+    "fields": [
+      {
+        "name": "ticker",
+        "type": "STRING",
+        "generator": "oneOf",
+        "args": [
+          "ACME",
+          "NOVA",
+          "ORBE",
+          "TSLA"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "price",
+        "type": "NUMBER",
+        "generator": "stream.walk",
+        "args": [
+          184,
+          3,
+          1.6
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "change",
+        "type": "NUMBER",
+        "generator": "number.float",
+        "args": [
+          -2,
+          2,
+          2
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "volume",
+        "type": "INTEGER",
+        "generator": "number.int",
+        "args": [
+          100,
+          5000
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "feedId",
+        "type": "STRING",
+        "generator": "source.id",
+        "args": [],
+        "required": true,
+        "unique": false,
+        "references": null
+      }
+    ],
+    "emitter": {
+      "enabled": true,
+      "name": "Feed de cotizaciones",
+      "icon": "trading",
+      "idPrefix": "feed-",
+      "states": [],
+      "seed": 0,
+      "pinned": {},
+      "traits": [
+        {
+          "name": "exchange",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "NYSE",
+            "NASDAQ"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        },
+        {
+          "name": "region",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "us-east",
+            "eu-west"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        }
+      ],
+      "state": [
+        {
+          "name": "latencyMs",
+          "startMin": 20,
+          "startMax": 40,
+          "change": "WAVE",
+          "amount": 10,
+          "periodMinutes": 15,
+          "floor": 1,
+          "ceiling": 500,
+          "decimals": 0,
+          "unit": "ms"
+        }
+      ]
+    }
+  },
+  "TRANSACTIONS": {
+    "icon": "bank",
+    "chartField": "amount",
+    "unit": "MXN",
+    "signal": {
+      "base": 850,
+      "swing": 300,
+      "noise": 220,
+      "spikeEvery": 11,
+      "spike": 2400
+    },
+    "fields": [
+      {
+        "name": "id",
+        "type": "STRING",
+        "generator": "string.numeric",
+        "args": [
+          4
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "terminalId",
+        "type": "STRING",
+        "generator": "source.id",
+        "args": [],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "city",
+        "type": "STRING",
+        "generator": "source.trait",
+        "args": [
+          "city"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "accountId",
+        "type": "STRING",
+        "generator": "string.numeric",
+        "args": [
+          6
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "type",
+        "type": "STRING",
+        "generator": "oneOf",
+        "args": [
+          "transferencia",
+          "pago",
+          "retiro",
+          "deposito"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "amount",
+        "type": "NUMBER",
+        "generator": "stream.wave",
+        "args": [
+          850,
+          300,
+          220,
+          11,
+          2400
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "currency",
+        "type": "STRING",
+        "generator": "fixed",
+        "args": [],
+        "required": true,
+        "unique": false,
+        "references": null,
+        "value": "MXN"
+      },
+      {
+        "name": "status",
+        "type": "STRING",
+        "generator": "oneOf",
+        "args": [
+          "aprobada",
+          "rechazada",
+          "pendiente"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      }
+    ],
+    "emitter": {
+      "enabled": true,
+      "name": "Terminal de pago",
+      "icon": "store",
+      "idPrefix": "pos-",
+      "states": [],
+      "seed": 0,
+      "pinned": {},
+      "traits": [
+        {
+          "name": "merchant",
+          "type": "STRING",
+          "generator": "company.name",
+          "args": [],
+          "required": true,
+          "unique": false,
+          "references": null
+        },
+        {
+          "name": "city",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "CDMX",
+            "Monterrey",
+            "Guadalajara"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        }
+      ],
+      "state": [
+        {
+          "name": "battery",
+          "startMin": 60,
+          "startMax": 100,
+          "change": "DOWN",
+          "amount": 4,
+          "periodMinutes": 30,
+          "floor": 0,
+          "ceiling": 100,
+          "decimals": 0,
+          "unit": "%"
+        },
+        {
+          "name": "paymentsToday",
+          "startMin": 0,
+          "startMax": 30,
+          "change": "UP",
+          "amount": 40,
+          "periodMinutes": 30,
+          "floor": 0,
+          "ceiling": 1000,
+          "decimals": 0,
+          "unit": null
+        }
+      ]
+    }
+  },
+  "GPS": {
+    "icon": "truck",
+    "chartField": "speed",
+    "unit": "km/h",
+    "signal": {
+      "base": 48,
+      "swing": 14,
+      "noise": 5
+    },
+    "fields": [
+      {
+        "name": "vehicleId",
+        "type": "STRING",
+        "generator": "source.id",
+        "args": [],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "lat",
+        "type": "NUMBER",
+        "generator": "location.latitude",
+        "args": [
+          19.3,
+          19.5,
+          4
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "lng",
+        "type": "NUMBER",
+        "generator": "location.longitude",
+        "args": [
+          -99.2,
+          -99,
+          4
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "speed",
+        "type": "INTEGER",
+        "generator": "source.state",
+        "args": [
+          "speed"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "heading",
+        "type": "INTEGER",
+        "generator": "number.int",
+        "args": [
+          0,
+          359
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      }
+    ],
+    "emitter": {
+      "enabled": true,
+      "name": "Rastreador GPS",
+      "icon": "truck",
+      "idPrefix": "camion-",
+      "states": [],
+      "seed": 0,
+      "pinned": {},
+      "traits": [
+        {
+          "name": "driver",
+          "type": "STRING",
+          "generator": "person.fullName",
+          "args": [],
+          "required": true,
+          "unique": false,
+          "references": null
+        },
+        {
+          "name": "capacity",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "3.5 t",
+            "10 t",
+            "20 t"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        }
+      ],
+      "state": [
+        {
+          "name": "speed",
+          "startMin": 40,
+          "startMax": 60,
+          "change": "WAVE",
+          "amount": 14,
+          "periodMinutes": 20,
+          "floor": 0,
+          "ceiling": 140,
+          "decimals": 0,
+          "unit": "km/h"
+        },
+        {
+          "name": "fuel",
+          "startMin": 60,
+          "startMax": 100,
+          "change": "DOWN",
+          "amount": 8,
+          "periodMinutes": 30,
+          "floor": 0,
+          "ceiling": 100,
+          "decimals": 0,
+          "unit": "%"
+        },
+        {
+          "name": "odometer",
+          "startMin": 10000,
+          "startMax": 90000,
+          "change": "UP",
+          "amount": 50,
+          "periodMinutes": 30,
+          "floor": 0,
+          "ceiling": 500000,
+          "decimals": 0,
+          "unit": "km"
+        }
+      ]
+    }
+  },
+  "LOGS": {
+    "icon": "server",
+    "chartField": "latencyMs",
+    "unit": "ms",
+    "signal": {
+      "base": 120,
+      "swing": 30,
+      "noise": 25,
+      "spikeEvery": 13,
+      "spike": 900,
+      "integer": true
+    },
+    "fields": [
+      {
+        "name": "service",
+        "type": "STRING",
+        "generator": "source.id",
+        "args": [],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "region",
+        "type": "STRING",
+        "generator": "source.trait",
+        "args": [
+          "region"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "level",
+        "type": "STRING",
+        "generator": "oneOf",
+        "args": [
+          "info",
+          "warn",
+          "error"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "route",
+        "type": "STRING",
+        "generator": "oneOf",
+        "args": [
+          "/orders",
+          "/users",
+          "/payments"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "INTEGER",
+        "generator": "oneOf",
+        "args": [
+          200,
+          201,
+          404,
+          500
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "latencyMs",
+        "type": "NUMBER",
+        "generator": "stream.wave",
+        "args": [
+          120,
+          30,
+          25,
+          13,
+          900
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      }
+    ],
+    "emitter": {
+      "enabled": true,
+      "name": "Servidor",
+      "icon": "server",
+      "idPrefix": "api-",
+      "states": [],
+      "seed": 0,
+      "pinned": {},
+      "traits": [
+        {
+          "name": "region",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "us-east",
+            "eu-west",
+            "sa-east"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        },
+        {
+          "name": "version",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "1.8.2",
+            "1.9.0"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        }
+      ],
+      "state": [
+        {
+          "name": "cpu",
+          "startMin": 25,
+          "startMax": 55,
+          "change": "WAVE",
+          "amount": 20,
+          "periodMinutes": 15,
+          "floor": 0,
+          "ceiling": 100,
+          "decimals": 0,
+          "unit": "%"
+        },
+        {
+          "name": "memory",
+          "startMin": 40,
+          "startMax": 70,
+          "change": "DRIFT",
+          "amount": 0.3,
+          "periodMinutes": 30,
+          "floor": 0,
+          "ceiling": 100,
+          "decimals": 0,
+          "unit": "%"
+        }
+      ]
+    }
+  },
+  "WEB_ANALYTICS": {
+    "icon": "globe",
+    "chartField": "durationMs",
+    "unit": "ms",
+    "signal": {
+      "base": 3400,
+      "swing": 1200,
+      "noise": 900,
+      "spikeEvery": 19,
+      "spike": 12000,
+      "integer": true
+    },
+    "fields": [
+      {
+        "name": "sessionId",
+        "type": "STRING",
+        "generator": "source.id",
+        "args": [],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "event",
+        "type": "STRING",
+        "generator": "oneOf",
+        "args": [
+          "page_view",
+          "click",
+          "scroll",
+          "add_to_cart",
+          "purchase"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "page",
+        "type": "STRING",
+        "generator": "oneOf",
+        "args": [
+          "/",
+          "/productos",
+          "/producto/42",
+          "/carrito",
+          "/checkout"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "referrer",
+        "type": "STRING",
+        "generator": "oneOf",
+        "args": [
+          "google",
+          "directo",
+          "instagram",
+          "newsletter"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "device",
+        "type": "STRING",
+        "generator": "source.trait",
+        "args": [
+          "device"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "country",
+        "type": "STRING",
+        "generator": "source.trait",
+        "args": [
+          "country"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "durationMs",
+        "type": "NUMBER",
+        "generator": "stream.wave",
+        "args": [
+          3400,
+          1200,
+          900,
+          19,
+          12000
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      }
+    ],
+    "emitter": {
+      "enabled": true,
+      "name": "Navegador",
+      "icon": "globe",
+      "idPrefix": "nav-",
+      "states": [],
+      "seed": 0,
+      "pinned": {},
+      "traits": [
+        {
+          "name": "device",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "escritorio",
+            "móvil",
+            "tableta"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        },
+        {
+          "name": "browser",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "Chrome",
+            "Safari",
+            "Firefox",
+            "Edge"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        },
+        {
+          "name": "country",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "MX",
+            "CO",
+            "AR",
+            "ES",
+            "US"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        }
+      ],
+      "state": [
+        {
+          "name": "pagesViewed",
+          "startMin": 0,
+          "startMax": 3,
+          "change": "UP",
+          "amount": 2,
+          "periodMinutes": 30,
+          "floor": 0,
+          "ceiling": 200,
+          "decimals": 0,
+          "unit": null
+        }
+      ]
+    }
+  },
+  "ORDERS": {
+    "icon": "cart",
+    "chartField": "total",
+    "unit": "MXN",
+    "signal": {
+      "base": 640,
+      "swing": 220,
+      "noise": 150,
+      "spikeEvery": 9,
+      "spike": 3200
+    },
+    "fields": [
+      {
+        "name": "orderId",
+        "type": "STRING",
+        "generator": "string.numeric",
+        "args": [
+          6
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "storeId",
+        "type": "STRING",
+        "generator": "source.id",
+        "args": [],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "channel",
+        "type": "STRING",
+        "generator": "source.trait",
+        "args": [
+          "channel"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "customer",
+        "type": "STRING",
+        "generator": "person.fullName",
+        "args": [],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "items",
+        "type": "INTEGER",
+        "generator": "number.int",
+        "args": [
+          1,
+          6
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "total",
+        "type": "NUMBER",
+        "generator": "stream.wave",
+        "args": [
+          640,
+          220,
+          150,
+          9,
+          3200
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "currency",
+        "type": "STRING",
+        "generator": "fixed",
+        "args": [],
+        "required": true,
+        "unique": false,
+        "references": null,
+        "value": "MXN"
+      },
+      {
+        "name": "payment",
+        "type": "STRING",
+        "generator": "oneOf",
+        "args": [
+          "tarjeta",
+          "transferencia",
+          "efectivo",
+          "vale"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "STRING",
+        "generator": "oneOf",
+        "args": [
+          "creado",
+          "pagado",
+          "enviado",
+          "entregado",
+          "cancelado"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      }
+    ],
+    "emitter": {
+      "enabled": true,
+      "name": "Tienda",
+      "icon": "store",
+      "idPrefix": "tienda-",
+      "states": [],
+      "seed": 0,
+      "pinned": {},
+      "traits": [
+        {
+          "name": "channel",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "web",
+            "app",
+            "sucursal"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        },
+        {
+          "name": "city",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "CDMX",
+            "Monterrey",
+            "Guadalajara",
+            "Puebla"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        }
+      ],
+      "state": [
+        {
+          "name": "ordersToday",
+          "startMin": 0,
+          "startMax": 40,
+          "change": "UP",
+          "amount": 25,
+          "periodMinutes": 30,
+          "floor": 0,
+          "ceiling": 5000,
+          "decimals": 0,
+          "unit": null
+        }
+      ]
+    }
+  },
+  "SMART_HOME": {
+    "icon": "home",
+    "chartField": "power",
+    "unit": "W",
+    "signal": {
+      "base": 42,
+      "swing": 18,
+      "noise": 6,
+      "spikeEvery": 23,
+      "spike": 900,
+      "integer": true
+    },
+    "fields": [
+      {
+        "name": "deviceId",
+        "type": "STRING",
+        "generator": "source.id",
+        "args": [],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "room",
+        "type": "STRING",
+        "generator": "source.trait",
+        "args": [
+          "room"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "kind",
+        "type": "STRING",
+        "generator": "source.trait",
+        "args": [
+          "kind"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "STRING",
+        "generator": "oneOf",
+        "args": [
+          "encendido",
+          "apagado"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "power",
+        "type": "INTEGER",
+        "generator": "source.state",
+        "args": [
+          "power"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      },
+      {
+        "name": "temperature",
+        "type": "NUMBER",
+        "generator": "source.state",
+        "args": [
+          "temperature"
+        ],
+        "required": true,
+        "unique": false,
+        "references": null
+      }
+    ],
+    "emitter": {
+      "enabled": true,
+      "name": "Dispositivo",
+      "icon": "home",
+      "idPrefix": "casa-",
+      "states": [],
+      "seed": 0,
+      "pinned": {},
+      "traits": [
+        {
+          "name": "room",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "sala",
+            "cocina",
+            "recámara",
+            "baño",
+            "cochera"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        },
+        {
+          "name": "kind",
+          "type": "STRING",
+          "generator": "oneOf",
+          "args": [
+            "termostato",
+            "foco",
+            "enchufe",
+            "cámara"
+          ],
+          "required": true,
+          "unique": false,
+          "references": null
+        }
+      ],
+      "state": [
+        {
+          "name": "power",
+          "startMin": 5,
+          "startMax": 80,
+          "change": "WAVE",
+          "amount": 18,
+          "periodMinutes": 45,
+          "floor": 0,
+          "ceiling": 2000,
+          "decimals": 0,
+          "unit": "W"
+        },
+        {
+          "name": "temperature",
+          "startMin": 19,
+          "startMax": 25,
+          "change": "DRIFT",
+          "amount": 0.05,
+          "periodMinutes": 30,
+          "floor": 10,
+          "ceiling": 35,
+          "decimals": 1,
+          "unit": "°C"
+        }
+      ]
+    }
+  }
+}
