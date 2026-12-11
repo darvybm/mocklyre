@@ -1,11 +1,13 @@
 package com.darvybm.mockupapi.engine;
 
 import com.darvybm.mockupapi.model.enums.ErrorFormat;
+import com.darvybm.mockupapi.model.enums.ResourceOperation;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 
 /**
@@ -30,6 +32,25 @@ public sealed interface Resolution {
 
   /** A matched endpoint and the response chosen for this request. */
   record Respond(ProjectContext project, UUID endpointId, UUID responseId, ResponsePlan plan)
+      implements Resolution {}
+
+  /**
+   * A route of a resource: the CRUD engine answers it after the simulated latency, in a transaction
+   * of its own since it may change records.
+   *
+   * @param recordKey the id in the URL for routes on one record; null for the collection
+   * @param fail whether this call fails on purpose, answering failureStatus without touching the
+   *     records
+   */
+  record ResourceCall(
+      ProjectContext project,
+      UUID resourceId,
+      String resourceName,
+      ResourceOperation operation,
+      @Nullable String recordKey,
+      Duration delay,
+      boolean fail,
+      int failureStatus)
       implements Resolution {}
 
   /** What to send back, decided while the entities were loaded. */

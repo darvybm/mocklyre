@@ -5,6 +5,7 @@ import com.darvybm.mockupapi.model.entity.ProjectSettings;
 import java.time.Duration;
 import java.util.random.RandomGenerator;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /** Decides simulated latency and failures for a response. */
@@ -29,7 +30,19 @@ public class ChaosSimulator {
 
   /** Whether this call should fail, according to the response failure rate (0-100 %). */
   public boolean shouldFail(EndpointResponse response) {
-    int rate = response.getFailureRate();
+    return shouldFail(response.getFailureRate());
+  }
+
+  /** Random delay within a resource's range; when it has none, the project default applies. */
+  public Duration delay(@Nullable Integer min, @Nullable Integer max, ProjectSettings settings) {
+    if (min == null || max == null) {
+      return Duration.ofMillis(settings.getDefaultDelayMs());
+    }
+    return Duration.ofMillis(min >= max ? min : random.nextInt(min, max + 1));
+  }
+
+  /** Whether a call fails, for a failure rate from 0 to 100 %. */
+  public boolean shouldFail(int rate) {
     return rate > 0 && random.nextInt(100) < rate;
   }
 }

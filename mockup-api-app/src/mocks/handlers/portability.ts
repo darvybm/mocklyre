@@ -84,7 +84,10 @@ function resourceItem(resource: StoredResource, records: boolean): PortableItem 
     operations: resource.operations,
     defaultPageSize: resource.defaultPageSize,
     maxPageSize: resource.maxPageSize,
-    delayMs: resource.delayMs,
+    delayMinMs: resource.delayMinMs,
+    delayMaxMs: resource.delayMaxMs,
+    failureRate: resource.failureRate,
+    failureStatusCode: resource.failureStatusCode,
     ...withDestinations("resource", resource.id),
   };
   return records

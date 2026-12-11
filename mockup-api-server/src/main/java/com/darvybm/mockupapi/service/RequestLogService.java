@@ -106,7 +106,7 @@ public class RequestLogService {
                 .projectId(project.getId())
                 .endpointId(event.endpointId())
                 .responseId(event.responseId())
-                .endpointName(endpoint == null ? null : endpoint.getName())
+                .endpointName(endpoint == null ? event.answeredBy() : endpoint.getName())
                 .responseName(responseName)
                 .method(event.method())
                 .path(event.path())

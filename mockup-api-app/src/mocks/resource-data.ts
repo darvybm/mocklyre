@@ -1,7 +1,35 @@
-import { fakerES_MX as faker } from "@faker-js/faker";
+import {
+  fakerDE,
+  fakerEN_GB,
+  fakerEN_US,
+  fakerES,
+  fakerES_MX,
+  fakerFR,
+  fakerIT,
+  fakerPT_BR,
+  type Faker,
+} from "@faker-js/faker";
 
 import { FIXED, GENERATOR_BY_KEY, ONE_OF } from "@/features/resources/generators";
 import type { ResourceField } from "@/features/resources/resource-fields";
+import type { Schemas } from "@/lib/api/client";
+
+export type DataLocale = Schemas["ProjectSettingsResponse"]["dataLocale"];
+
+/** The Faker.js of each data language, as the server runs Datafaker with the same locale. */
+const FAKERS: Record<DataLocale, Faker> = {
+  ES_MX: fakerES_MX,
+  ES_ES: fakerES,
+  EN_US: fakerEN_US,
+  EN_GB: fakerEN_GB,
+  PT_BR: fakerPT_BR,
+  FR_FR: fakerFR,
+  DE_DE: fakerDE,
+  IT_IT: fakerIT,
+};
+
+/** The faker of the batch being generated. */
+let faker: Faker = fakerES_MX;
 
 type Options = Record<string, number | string | undefined>;
 
@@ -216,8 +244,14 @@ function recordOf(fields: ResourceField[], index: number, idsOf: IdsOf, taken?: 
   );
 }
 
-/** Records made up from the fields, as the server generates them. */
-export function generateRecords(fields: ResourceField[], count: number, idsOf: IdsOf = () => []) {
+/** Records made up from the fields, in the project's data language, as the server does. */
+export function generateRecords(
+  fields: ResourceField[],
+  count: number,
+  idsOf: IdsOf = () => [],
+  locale: DataLocale = "ES_MX",
+) {
+  faker = FAKERS[locale];
   const taken = fields.map(() => new Set<unknown>());
   return Array.from({ length: count }, (_, index) => recordOf(fields, index, idsOf, taken));
 }

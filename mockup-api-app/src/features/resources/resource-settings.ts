@@ -16,14 +16,22 @@ export const ID_TYPES = new Set<ResourceField["type"]>(["INTEGER", "UUID", "STRI
 export const idCandidates = (fields: ResourceField[]) =>
   fields.filter((field) => field.name.trim() !== "" && ID_TYPES.has(field.type));
 
+/** The code a failing call answers when none is chosen. */
+export const DEFAULT_FAILURE_STATUS = 503;
+
 export interface ResourceSettings {
   idField: string;
   defaultPageSize: number;
   maxPageSize: number;
-  delayMs: number | null;
+  /** Both null for the project's latency; equal for a fixed one. */
+  delayMinMs: number | null;
+  delayMaxMs: number | null;
+  failureRate: number;
+  failureStatusCode: number;
 }
 
-export type SettingsProblem = "idField" | "defaultPageSize" | "maxPageSize" | "delayMs";
+export type SettingsProblem =
+  "idField" | "defaultPageSize" | "maxPageSize" | "delay" | "failureRate";
 
 const between = (value: number, min: number, max: number) =>
   Number.isInteger(value) && value >= min && value <= max;
@@ -41,9 +49,14 @@ export function settingsProblems(
     ...(between(settings.defaultPageSize, 1, Math.max(1, settings.maxPageSize))
       ? []
       : (["defaultPageSize"] as const)),
-    ...(settings.delayMs === null || between(settings.delayMs, 0, MAX_DELAY_MS)
+    ...((settings.delayMinMs === null && settings.delayMaxMs === null) ||
+    (settings.delayMinMs !== null &&
+      settings.delayMaxMs !== null &&
+      between(settings.delayMinMs, 0, MAX_DELAY_MS) &&
+      between(settings.delayMaxMs, settings.delayMinMs, MAX_DELAY_MS))
       ? []
-      : (["delayMs"] as const)),
+      : (["delay"] as const)),
+    ...(between(settings.failureRate, 0, 100) ? [] : (["failureRate"] as const)),
   ];
 }
 
@@ -63,7 +76,10 @@ export const metaOf = (resource: ResourceDetail): ResourceMeta => ({
   idField: resource.idField,
   defaultPageSize: resource.defaultPageSize,
   maxPageSize: resource.maxPageSize,
-  delayMs: resource.delayMs,
+  delayMinMs: resource.delayMinMs,
+  delayMaxMs: resource.delayMaxMs,
+  failureRate: resource.failureRate,
+  failureStatusCode: resource.failureStatusCode,
 });
 
 /** Whether two metas say the same, whatever the order of their operations. */
@@ -85,6 +101,7 @@ export function metaProblems(
     idField: settings.has("idField"),
     defaultPageSize: settings.has("defaultPageSize"),
     maxPageSize: settings.has("maxPageSize"),
-    delayMs: settings.has("delayMs"),
+    delay: settings.has("delay"),
+    failureRate: settings.has("failureRate"),
   };
 }

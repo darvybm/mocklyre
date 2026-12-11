@@ -1,5 +1,6 @@
 package com.darvybm.mockupapi.dto.request;
 
+import com.darvybm.mockupapi.model.enums.DataLocale;
 import com.darvybm.mockupapi.model.enums.ErrorFormat;
 import com.darvybm.mockupapi.model.enums.NamingConvention;
 import com.darvybm.mockupapi.model.enums.PaginationStyle;
@@ -22,7 +23,11 @@ public record ProjectSettingsRequest(
     @Min(0) @Max(10_000) int defaultDelayMs,
     @Schema(description = "Left out, the current value is kept.") @Nullable Boolean autoSnapshots,
     @Schema(description = "From 1 to 10. Left out, the current value is kept.") @Min(1) @Max(10)
-        @Nullable Integer autoSnapshotsKeep) {
+        @Nullable Integer autoSnapshotsKeep,
+    @Schema(
+            description =
+                "Language and region of the generated data. Left out, the current value is kept.")
+        @Nullable DataLocale dataLocale) {
 
   /** Settings from clients that do not know about automatic snapshots. */
   public ProjectSettingsRequest(
@@ -41,6 +46,7 @@ public record ProjectSettingsRequest(
         corsEnabled,
         allowedOrigins,
         defaultDelayMs,
+        null,
         null,
         null);
   }

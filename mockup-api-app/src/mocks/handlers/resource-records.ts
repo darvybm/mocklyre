@@ -15,6 +15,7 @@ import {
   sessionUser,
   unauthorized,
 } from "../http";
+import { localeOf } from "../data-locale";
 import { generateRecords, type IdsOf } from "../resource-data";
 import type { StoredResource } from "../types";
 import { ownedProject } from "./projects";
@@ -128,7 +129,12 @@ export const resourceRecordHandlers = [
     if (resource.records.length >= MAX_RECORDS) {
       return businessRule(`A resource keeps at most ${MAX_RECORDS} records`);
     }
-    const [generated = {}] = generateRecords(resource.fields, 1, idsIn(resource.projectId));
+    const [generated = {}] = generateRecords(
+      resource.fields,
+      1,
+      idsIn(resource.projectId),
+      localeOf(resource.projectId),
+    );
     const record = { ...generated, [resource.idField]: nextId(resource), ...body };
     if (resource.records.some((other) => keyOf(resource, other) === keyOf(resource, record))) {
       return conflict(`A record already has ${resource.idField} ${keyOf(resource, record)}`);
@@ -209,7 +215,12 @@ export const resourceRecordHandlers = [
       return businessRule(`count must be between 0 and ${MAX_RECORDS}`);
     }
     const backup = autoSnapshot(resource.projectId, "REGENERATE", resource.name);
-    resource.records = generateRecords(resource.fields, count, idsIn(resource.projectId));
+    resource.records = generateRecords(
+      resource.fields,
+      count,
+      idsIn(resource.projectId),
+      localeOf(resource.projectId),
+    );
     touch(resource);
     return HttpResponse.json(toDetail(resource), { headers: snapshotHeader(backup) });
   }),

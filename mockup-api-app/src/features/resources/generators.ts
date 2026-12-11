@@ -65,6 +65,8 @@ export interface Generator {
 const MIN = (value: number): GeneratorParam => ({ name: "min", kind: "number", default: value });
 const MAX = (value: number): GeneratorParam => ({ name: "max", kind: "number", default: value });
 const DECIMALS: GeneratorParam = { name: "decimals", kind: "number", default: 2 };
+/** Coordinates come with four decimals, about eleven metres. */
+const COORDINATE_DECIMALS: GeneratorParam = { name: "decimals", kind: "number", default: 4 };
 
 const make = (
   key: GeneratorKey,
@@ -102,8 +104,16 @@ export const GENERATORS: readonly Generator[] = [
   make("location.country", "STRING", "location", "México"),
   make("location.countryCode", "STRING", "location", "MX"),
   make("location.zipCode", "STRING", "location", "44100"),
-  make("location.latitude", "NUMBER", "location", "20.6736", [MIN(-90), MAX(90), DECIMALS]),
-  make("location.longitude", "NUMBER", "location", "-103.3440", [MIN(-180), MAX(180), DECIMALS]),
+  make("location.latitude", "NUMBER", "location", "20.6736", [
+    MIN(-90),
+    MAX(90),
+    COORDINATE_DECIMALS,
+  ]),
+  make("location.longitude", "NUMBER", "location", "-103.3440", [
+    MIN(-180),
+    MAX(180),
+    COORDINATE_DECIMALS,
+  ]),
 
   make("company.name", "STRING", "company", "Grupo Andino"),
   make("company.catchPhrase", "STRING", "company", "Soluciones que crecen contigo"),

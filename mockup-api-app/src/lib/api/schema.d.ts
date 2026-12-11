@@ -2021,9 +2021,24 @@ export interface components {
             maxPageSize?: number;
             /**
              * Format: int32
-             * @description Latency of its routes in ms; null takes the project's default.
+             * @description Shortest latency of its routes in ms. Null, with delayMaxMs, takes the project's default; equal to delayMaxMs for a fixed latency.
              */
-            delayMs?: number | null;
+            delayMinMs?: number | null;
+            /**
+             * Format: int32
+             * @description Longest latency of its routes in ms: each call waits a random time in between.
+             */
+            delayMaxMs?: number | null;
+            /**
+             * Format: int32
+             * @description Share of calls, 0 to 100, that fail on purpose. Defaults to 0.
+             */
+            failureRate?: number | null;
+            /**
+             * Format: int32
+             * @description What a failed call answers, such as 503. Defaults to 503.
+             */
+            failureStatusCode?: number | null;
             /** Initial records; when absent, the server generates them from the fields. */
             records?: {
                 [key: string]: unknown;
@@ -2064,9 +2079,24 @@ export interface components {
             maxPageSize: number;
             /**
              * Format: int32
-             * @description Latency of its routes in ms; null takes the project's default.
+             * @description Shortest latency of its routes in ms; null, with delayMaxMs, for the project's default.
              */
-            delayMs: number | null;
+            delayMinMs: number | null;
+            /**
+             * Format: int32
+             * @description Longest latency of its routes in ms.
+             */
+            delayMaxMs: number | null;
+            /**
+             * Format: int32
+             * @description Share of calls, 0 to 100, that fail on purpose.
+             */
+            failureRate: number;
+            /**
+             * Format: int32
+             * @description What a failed call answers, such as 503.
+             */
+            failureStatusCode: number;
             /** Format: int32 */
             recordCount: number;
             /** Format: date-time */
@@ -2339,6 +2369,11 @@ export interface components {
              * @description How many automatic snapshots are kept, from 1 to 10; older ones are dropped.
              */
             autoSnapshotsKeep: number;
+            /**
+             * @description Language and region of the generated data; it applies to records generated from then on.
+             * @enum {string}
+             */
+            dataLocale: "ES_MX" | "ES_ES" | "EN_US" | "EN_GB" | "PT_BR" | "FR_FR" | "DE_DE" | "IT_IT";
         };
         ProjectSettingsRequest: {
             /** @enum {string} */
@@ -2356,6 +2391,11 @@ export interface components {
             autoSnapshots?: boolean;
             /** Format: int32 */
             autoSnapshotsKeep?: number;
+            /**
+             * @description Language and region of the generated data. Left out, the current value is kept.
+             * @enum {string}
+             */
+            dataLocale?: "ES_MX" | "ES_ES" | "EN_US" | "EN_GB" | "PT_BR" | "FR_FR" | "DE_DE" | "IT_IT";
         };
         AuthSettingsRequest: {
             /** @enum {string} */

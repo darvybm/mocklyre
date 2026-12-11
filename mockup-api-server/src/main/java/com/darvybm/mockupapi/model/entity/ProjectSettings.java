@@ -1,5 +1,6 @@
 package com.darvybm.mockupapi.model.entity;
 
+import com.darvybm.mockupapi.model.enums.DataLocale;
 import com.darvybm.mockupapi.model.enums.ErrorFormat;
 import com.darvybm.mockupapi.model.enums.NamingConvention;
 import com.darvybm.mockupapi.model.enums.PaginationStyle;
@@ -78,4 +79,10 @@ public class ProjectSettings {
   @Max(MAX_AUTO_SNAPSHOTS)
   @Column(name = "auto_snapshots_keep", nullable = false)
   private int autoSnapshotsKeep = MAX_AUTO_SNAPSHOTS;
+
+  /** Language and region of the generated data. */
+  @NotNull
+  @Enumerated(EnumType.STRING)
+  @Column(name = "data_locale", nullable = false, length = 10)
+  private DataLocale dataLocale = DataLocale.ES_MX;
 }

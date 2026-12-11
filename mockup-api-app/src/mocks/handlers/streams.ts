@@ -65,6 +65,7 @@ import {
   Validator,
 } from "../http";
 import type { StoredStream } from "../types";
+import { localeOf } from "../data-locale";
 import { generateRecords } from "../resource-data";
 import { readReplayFile, replayFiles } from "../replay-files";
 import { ownedProject } from "./projects";
@@ -198,7 +199,7 @@ function totalOf(
 function traitsOf(emitter: StreamEmitter, index: number, projectId: string) {
   if (emitter.traits.length === 0) return {};
   faker.seed(sourceSeed(index, emitter.seed));
-  const [traits = {}] = generateRecords(emitter.traits, 1, idsIn(projectId));
+  const [traits = {}] = generateRecords(emitter.traits, 1, idsIn(projectId), localeOf(projectId));
   faker.seed();
   const pinned = pinnedOf(emitter, index);
   for (const trait of emitter.traits) {
@@ -229,7 +230,7 @@ function eventOf(
   /** The states in which a field has a value; out of them it goes as null. */
   fieldStates: Record<string, string[]> = {},
 ) {
-  const [event = {}] = generateRecords(fields, 1, idsIn(projectId));
+  const [event = {}] = generateRecords(fields, 1, idsIn(projectId), localeOf(projectId));
   const linked = fields.filter((field) => linkOfField(field) !== null);
   if (linked.length === 0 && emitter.states.length === 0) return event;
   const at = index ?? Math.floor(Math.random() * Math.max(entityCount, 1));

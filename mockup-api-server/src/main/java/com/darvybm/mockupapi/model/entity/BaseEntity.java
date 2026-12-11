@@ -38,6 +38,14 @@ public abstract class BaseEntity {
 
   @Version private long version;
 
+  /**
+   * Marks the entity as modified when what changed lives elsewhere, such as a resource's records,
+   * so it is saved with a new modification time.
+   */
+  public void touch(Instant now) {
+    this.updatedAt = now;
+  }
+
   @Override
   public final boolean equals(Object other) {
     if (this == other) {

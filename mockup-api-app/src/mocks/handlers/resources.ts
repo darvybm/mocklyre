@@ -11,6 +11,7 @@ import {
   type ResourceField,
 } from "@/features/resources/resource-fields";
 import {
+  DEFAULT_FAILURE_STATUS,
   DEFAULT_MAX_PAGE_SIZE,
   DEFAULT_PAGE_SIZE,
   MAX_DELAY_MS,
@@ -153,9 +154,20 @@ function validate(body: ResourceRequest) {
       "must be between 1 and maxPageSize",
     )
     .check(
-      "delayMs",
-      body.delayMs === undefined || body.delayMs === null || between(body.delayMs, 0, MAX_DELAY_MS),
-      `must be between 0 and ${MAX_DELAY_MS}`,
+      "delayMaxMs",
+      (body.delayMinMs ?? null) === null
+        ? (body.delayMaxMs ?? null) === null
+        : (body.delayMaxMs ?? null) !== null &&
+            between(body.delayMinMs ?? 0, 0, MAX_DELAY_MS) &&
+            between(body.delayMaxMs ?? 0, body.delayMinMs ?? 0, MAX_DELAY_MS),
+      `give both ends of the latency, from 0 to ${MAX_DELAY_MS}, or neither`,
+    )
+    .check(
+      "failureRate",
+      body.failureRate === undefined ||
+        body.failureRate === null ||
+        between(body.failureRate, 0, 100),
+      "must be between 0 and 100",
     )
     .response();
 }
@@ -201,7 +213,7 @@ export const resourceHandlers = [
     const fields = body.fields ?? [];
     const records = body.records?.length
       ? body.records
-      : generateRecords(fields, GENERATED_RECORDS, idsIn(project.id));
+      : generateRecords(fields, GENERATED_RECORDS, idsIn(project.id), project.settings.dataLocale);
     const now = nowIso();
     const resource: StoredResource = {
       id: newId(),
@@ -216,7 +228,10 @@ export const resourceHandlers = [
       operations: body.operations ?? ALL_OPERATIONS,
       defaultPageSize: body.defaultPageSize ?? DEFAULT_PAGE_SIZE,
       maxPageSize: body.maxPageSize ?? DEFAULT_MAX_PAGE_SIZE,
-      delayMs: body.delayMs ?? null,
+      delayMinMs: body.delayMinMs ?? null,
+      delayMaxMs: body.delayMaxMs ?? null,
+      failureRate: body.failureRate ?? 0,
+      failureStatusCode: body.failureStatusCode ?? DEFAULT_FAILURE_STATUS,
       recordCount: records.length,
       records,
       createdAt: now,
@@ -255,6 +270,7 @@ export const resourceHandlers = [
       fields.filter((field) => before.get(field.name) !== JSON.stringify(field)),
       resource.records.length,
       idsIn(project.id),
+      project.settings.dataLocale,
     );
     resource.records = resource.records.map((record, index) =>
       Object.fromEntries(
@@ -275,7 +291,10 @@ export const resourceHandlers = [
       idField: body.idField ?? resource.idField,
       defaultPageSize: body.defaultPageSize ?? resource.defaultPageSize,
       maxPageSize: body.maxPageSize ?? resource.maxPageSize,
-      delayMs: body.delayMs === undefined ? resource.delayMs : body.delayMs,
+      delayMinMs: body.delayMinMs === undefined ? resource.delayMinMs : body.delayMinMs,
+      delayMaxMs: body.delayMaxMs === undefined ? resource.delayMaxMs : body.delayMaxMs,
+      failureRate: body.failureRate ?? resource.failureRate,
+      failureStatusCode: body.failureStatusCode ?? resource.failureStatusCode,
       recordCount: resource.records.length,
       updatedAt: nowIso(),
     });

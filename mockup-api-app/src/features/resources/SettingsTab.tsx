@@ -9,11 +9,13 @@ import { HelpHint } from "@/components/ui/HelpHint";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
+import { FAILURE_CODES, reasonOf } from "@/features/endpoints/editor/constants";
 import { DestinationsGroup } from "@/features/connectors/DestinationsGroup";
 import { IconPicker } from "@/features/projects/AppearancePickers";
 import type { Project } from "@/features/projects/api";
 import { SettingRow, SettingsGroup } from "@/features/settings/SettingsSection";
 import { NumberInput } from "@/components/ui/NumberInput";
+import { cn } from "@/lib/cn";
 import { useUndoToast } from "@/features/snapshots/use-undo";
 
 import { useReplaceRecords, type ResourceDetail } from "./api";
@@ -65,6 +67,21 @@ export function SettingsTab({
   const candidates = idCandidates(fields);
   const idType = candidates.find((field) => field.name === meta.idField)?.type;
   const projectDelay = project?.settings.defaultDelayMs ?? 0;
+  const inherits = meta.delayMinMs === null && meta.delayMaxMs === null;
+  const delayMin = meta.delayMinMs ?? projectDelay;
+  const delayMax = meta.delayMaxMs ?? delayMin;
+  // A fixed latency is a range whose ends are equal; the mode starts from the saved values.
+  const [delayMode, setDelayMode] = useState<"fixed" | "random">(
+    delayMin === delayMax ? "fixed" : "random",
+  );
+  const switchDelayMode = (next: "fixed" | "random") => {
+    setDelayMode(next);
+    if (next === "fixed") {
+      onChange({ delayMinMs: delayMin, delayMaxMs: delayMin });
+    } else if (delayMin === delayMax) {
+      onChange({ delayMaxMs: Math.min(MAX_DELAY_MS, delayMin + 300) });
+    }
+  };
   const IconOf = RESOURCE_ICONS[resourceIconKeyFor({ icon: meta.icon })];
   const pathChanged = meta.basePath !== resource.basePath;
 
@@ -219,28 +236,116 @@ export function SettingsTab({
               <label className="flex items-center justify-between gap-3 text-sm text-fg-muted">
                 {t("resources.settings.projectDelay", { ms: projectDelay })}
                 <Switch
-                  checked={meta.delayMs === null}
+                  checked={inherits}
                   onCheckedChange={(inherit) =>
-                    onChange({ delayMs: inherit ? null : projectDelay })
+                    onChange(
+                      inherit
+                        ? { delayMinMs: null, delayMaxMs: null }
+                        : { delayMinMs: projectDelay, delayMaxMs: projectDelay },
+                    )
                   }
                 />
               </label>
-              {meta.delayMs !== null && (
-                <NumberInput
-                  id={`${id}-delay`}
-                  value={meta.delayMs}
-                  onChange={(delayMs) => onChange({ delayMs })}
-                  min={0}
-                  max={MAX_DELAY_MS}
-                  step={50}
-                  unit="ms"
-                  invalid={shown("delayMs")}
-                />
+              {!inherits && (
+                <>
+                  <span className="grid h-9 grid-cols-2 items-center rounded-lg bg-subtle p-0.5 text-xs">
+                    {(["fixed", "random"] as const).map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        aria-pressed={delayMode === option}
+                        onClick={() => switchDelayMode(option)}
+                        className={cn(
+                          "h-full rounded-md px-2.5 transition-colors",
+                          delayMode === option
+                            ? "bg-surface font-medium text-fg shadow-card"
+                            : "text-fg-muted hover:text-fg",
+                        )}
+                      >
+                        {t(`editor.behavior.mode.${option}`)}
+                      </button>
+                    ))}
+                  </span>
+                  {delayMode === "fixed" ? (
+                    <NumberInput
+                      id={`${id}-delay`}
+                      value={delayMin}
+                      onChange={(value) => onChange({ delayMinMs: value, delayMaxMs: value })}
+                      min={0}
+                      max={MAX_DELAY_MS}
+                      step={50}
+                      unit="ms"
+                      invalid={shown("delay")}
+                    />
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="flex flex-col gap-1 text-xs text-fg-muted">
+                        {t("resources.settings.delayMin")}
+                        <NumberInput
+                          id={`${id}-delay`}
+                          value={delayMin}
+                          onChange={(delayMinMs) => onChange({ delayMinMs })}
+                          min={0}
+                          max={MAX_DELAY_MS}
+                          step={50}
+                          unit="ms"
+                          invalid={shown("delay")}
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-xs text-fg-muted">
+                        {t("resources.settings.delayMax")}
+                        <NumberInput
+                          id={`${id}-delay-max`}
+                          value={delayMax}
+                          onChange={(delayMaxMs) => onChange({ delayMaxMs })}
+                          min={0}
+                          max={MAX_DELAY_MS}
+                          step={50}
+                          unit="ms"
+                          invalid={shown("delay")}
+                        />
+                      </label>
+                    </div>
+                  )}
+                </>
               )}
-              {shown("delayMs") && (
-                <Problem>{t("settings.responses.delayRange", { max: MAX_DELAY_MS })}</Problem>
-              )}
+              {shown("delay") && <Problem>{t("resources.settings.delayRange")}</Problem>}
             </div>
+          </Row>
+          <Row
+            label={t("resources.settings.failures")}
+            htmlFor={`${id}-failures`}
+            hint={
+              <HelpHint label={t("resources.settings.failures")}>
+                {t("resources.settings.failuresHelp")}
+              </HelpHint>
+            }
+          >
+            <div className="flex items-center gap-2">
+              <div className="w-24 shrink-0">
+                <NumberInput
+                  id={`${id}-failures`}
+                  value={meta.failureRate}
+                  onChange={(failureRate) => onChange({ failureRate })}
+                  min={0}
+                  max={100}
+                  unit="%"
+                  invalid={shown("failureRate")}
+                />
+              </div>
+              <Select
+                aria-label={t("editor.behavior.failureStatus")}
+                value={String(meta.failureStatusCode)}
+                onValueChange={(value) => onChange({ failureStatusCode: Number(value) })}
+                disabled={meta.failureRate === 0}
+                options={FAILURE_CODES.map((code) => ({
+                  value: String(code),
+                  label: `${code} ${reasonOf(code)}`.trim(),
+                }))}
+                className="min-w-0 flex-1 font-mono"
+              />
+            </div>
+            {shown("failureRate") && <Problem>{t("resources.settings.failureRange")}</Problem>}
           </Row>
           <Row
             label={t("resources.settings.format")}

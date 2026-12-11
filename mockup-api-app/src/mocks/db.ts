@@ -79,6 +79,7 @@ function normalized(saved: MockState): MockState {
   for (const project of saved.projects) {
     project.settings.autoSnapshots ??= true;
     project.settings.autoSnapshotsKeep ??= 10;
+    project.settings.dataLocale ??= "ES_MX";
   }
   for (const stream of saved.streams) {
     stream.emitter.states ??= [];

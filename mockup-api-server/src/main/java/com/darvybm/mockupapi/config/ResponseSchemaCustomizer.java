@@ -116,6 +116,10 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
       nullable.setOneOf(List.of(new Schema<>().$ref(property.get$ref()), nullSchema()));
       return nullable;
     }
+    if (property.getTypes() == null && property.getType() == null) {
+      // Without a type it takes any value, null included.
+      return property;
+    }
     Set<String> types = new LinkedHashSet<>();
     if (property.getTypes() != null) {
       types.addAll(property.getTypes());

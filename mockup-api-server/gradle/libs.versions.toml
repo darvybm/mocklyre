@@ -5,11 +5,14 @@ jjwt = "0.13.0"
 springdoc = "3.2.1"
 spotless = "8.12.0"
 google-java-format = "2.0.0"
+datafaker = "3.0.0"
 
 [libraries]
 jjwt-api = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
 jjwt-impl = { module = "io.jsonwebtoken:jjwt-impl", version.ref = "jjwt" }
 jjwt-jackson = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
+
+datafaker = { module = "net.datafaker:datafaker", version.ref = "datafaker" }
 
 springdoc-openapi = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 

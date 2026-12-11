@@ -47,6 +47,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.getStatus(), request);
   }
 
+  @ExceptionHandler(InvalidFieldsException.class)
+  ResponseEntity<Object> handleInvalidFields(InvalidFieldsException ex, WebRequest request) {
+    return handleExceptionInternal(
+        ex,
+        ProblemDetails.validation(ex.getErrors()),
+        new HttpHeaders(),
+        HttpStatus.BAD_REQUEST,
+        request);
+  }
+
   @ExceptionHandler(ConstraintViolationException.class)
   ResponseEntity<Object> handleConstraintViolation(
       ConstraintViolationException ex, WebRequest request) {
