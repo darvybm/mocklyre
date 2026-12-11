@@ -1,7 +1,9 @@
 package com.darvybm.mockupapi.config;
 
 import com.darvybm.mockupapi.model.enums.UserRole;
+import com.darvybm.mockupapi.security.AccessTokenAuthenticationFilter;
 import com.darvybm.mockupapi.security.ProblemDetailsSecurityHandler;
+import com.darvybm.mockupapi.service.AccessTokenService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -23,6 +25,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 /**
@@ -42,6 +45,9 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
  * travels in the {@code XSRF-TOKEN} cookie, readable by the page's own JavaScript, and must come
  * back as the {@code X-XSRF-TOKEN} header or the {@code _csrf} form field on unsafe requests. Other
  * sites cannot read the cookie, so they cannot forge the header.
+ *
+ * <p>Scripts, CI and the CLI use the API with a personal access token instead ({@code
+ * Authorization: Bearer mk_...}): no session and no CSRF token, since no cookie is involved.
  */
 @Configuration
 @EnableWebSecurity
@@ -113,7 +119,9 @@ public class SecurityConfig {
       HttpSecurity http,
       ProblemDetailsSecurityHandler problemHandler,
       CookieCsrfTokenRepository csrfTokenRepository,
-      SecurityContextRepository securityContextRepository)
+      SecurityContextRepository securityContextRepository,
+      AccessTokenService accessTokenService,
+      UserDetailsService userDetailsService)
       throws Exception {
     return http.securityMatcher("/api/**")
         .authorizeHttpRequests(auth ->
@@ -124,7 +132,13 @@ public class SecurityConfig {
                 .anyRequest()
                 .authenticated())
         .securityContext(context -> context.securityContextRepository(securityContextRepository))
-        .csrf(csrf -> cookieCsrf(csrf, csrfTokenRepository))
+        .csrf(csrf ->
+            cookieCsrf(csrf, csrfTokenRepository)
+                .ignoringRequestMatchers(AccessTokenAuthenticationFilter.BEARER_REQUESTS))
+        .addFilterBefore(
+            new AccessTokenAuthenticationFilter(
+                accessTokenService, userDetailsService, problemHandler),
+            CsrfFilter.class)
         .exceptionHandling(exceptions ->
             exceptions.authenticationEntryPoint(problemHandler).accessDeniedHandler(problemHandler))
         .build();
@@ -159,9 +173,9 @@ public class SecurityConfig {
    * Cookie-based CSRF for JavaScript clients: {@code spa()} accepts the raw token in the header and
    * the BREACH-protected token in form fields, and writes the cookie on every response.
    */
-  private static void cookieCsrf(
+  private static CsrfConfigurer<HttpSecurity> cookieCsrf(
       CsrfConfigurer<HttpSecurity> csrf, CookieCsrfTokenRepository repository) {
-    csrf.spa().csrfTokenRepository(repository);
+    return csrf.spa().csrfTokenRepository(repository);
   }
 
   private static void securityHeaders(
