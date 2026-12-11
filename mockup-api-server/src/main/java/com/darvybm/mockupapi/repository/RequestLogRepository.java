@@ -38,4 +38,17 @@ public interface RequestLogRepository
       nativeQuery = true)
   int prune(
       @Param("projectId") UUID projectId, @Param("before") Instant before, @Param("keep") int keep);
+
+  /** What the usage report needs of each request an endpoint answered since {@code from}. */
+  record UsageRow(
+      UUID endpointId, UUID responseId, int status, long durationMs, Instant handledAt) {}
+
+  @Query(
+      """
+      select new com.darvybm.mockupapi.repository.RequestLogRepository$UsageRow(
+          log.endpointId, log.responseId, log.status, log.durationMs, log.handledAt)
+      from RequestLog log
+      where log.projectId = :projectId and log.endpointId is not null and log.handledAt >= :from
+      """)
+  List<UsageRow> findUsageSince(@Param("projectId") UUID projectId, @Param("from") Instant from);
 }
