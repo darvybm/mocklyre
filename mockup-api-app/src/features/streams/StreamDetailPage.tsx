@@ -587,6 +587,15 @@ function StreamView({ stream, projectId }: { stream: StreamDetail; projectId: st
                       toast.success(t("streams.settings.deleted"), stream.path);
                       void navigate(listPath);
                     },
+                    onError: (failure) => {
+                      toast.error(
+                        failure instanceof ApiError && failure.listeners.length > 0
+                          ? t("streams.settings.usedByWebhooks", {
+                              webhooks: failure.listeners.join(", "),
+                            })
+                          : t("errors.unexpected"),
+                      );
+                    },
                   })
                 }
               >
