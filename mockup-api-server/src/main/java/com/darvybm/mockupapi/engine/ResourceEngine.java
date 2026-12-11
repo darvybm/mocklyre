@@ -6,7 +6,6 @@ import com.darvybm.mockupapi.model.entity.MockRecord;
 import com.darvybm.mockupapi.model.entity.MockResource;
 import com.darvybm.mockupapi.model.entity.ProjectSettings;
 import com.darvybm.mockupapi.model.enums.FieldType;
-import com.darvybm.mockupapi.repository.MockRecordRepository;
 import com.darvybm.mockupapi.repository.MockResourceRepository;
 import com.darvybm.mockupapi.repository.ProjectRepository;
 import com.darvybm.mockupapi.service.ResourceData;
@@ -67,7 +66,6 @@ public class ResourceEngine {
       List.of(Instant::parse, OffsetDateTime::parse, LocalDateTime::parse, LocalDate::parse);
 
   private final MockResourceRepository resources;
-  private final MockRecordRepository records;
   private final ProjectRepository projects;
   private final ResourceData data;
   private final EngineErrors errors;
@@ -88,7 +86,8 @@ public class ResourceEngine {
       MockResource resource,
       List<ResourceFieldDto> fields,
       ProjectSettings settings,
-      WireNames names) {
+      WireNames names,
+      UUID dataset) {
 
     String idField() {
       return resource.getIdField();
@@ -117,7 +116,8 @@ public class ResourceEngine {
             resource,
             data.fields(resource),
             settings,
-            new WireNames(settings.getNamingConvention()));
+            new WireNames(settings.getNamingConvention()),
+            call.dataset());
     try {
       return switch (call.operation()) {
         case LIST -> list(context, request);
@@ -141,7 +141,8 @@ public class ResourceEngine {
 
   private EngineResponse list(Call call, IncomingRequest request) {
     Map<String, List<String>> query = request.query();
-    List<Map<String, Object>> matching = new ArrayList<>(data.records(call.resource()));
+    List<Map<String, Object>> matching =
+        new ArrayList<>(data.records(call.resource(), call.dataset()));
 
     String term = first(query, "q");
     if (term != null && !term.isBlank()) {
@@ -367,13 +368,20 @@ public class ResourceEngine {
     Map<String, Object> copy = new LinkedHashMap<>(record);
     Map<String, Map<String, Map<String, Object>>> cache = new HashMap<>();
     for (String path : paths) {
-      embed(call.resource().getProjectId(), call.fields(), copy, List.of(path.split("\\.")), cache);
+      embed(
+          call.resource().getProjectId(),
+          call.dataset(),
+          call.fields(),
+          copy,
+          List.of(path.split("\\.")),
+          cache);
     }
     return copy;
   }
 
   private void embed(
       UUID projectId,
+      UUID dataset,
       List<ResourceFieldDto> fields,
       Map<String, Object> record,
       List<String> steps,
@@ -398,7 +406,7 @@ public class ResourceEngine {
             target,
             key -> {
               Map<String, Map<String, Object>> map = new HashMap<>();
-              data.records(relatedResource)
+              data.records(relatedResource, dataset)
                   .forEach(found -> map.put(ResourceData.keyOf(relatedResource, found), found));
               return map;
             });
@@ -408,16 +416,17 @@ public class ResourceEngine {
     if (value instanceof List<?> ids) {
       List<Object> embedded = new ArrayList<>();
       for (Object id : ids) {
-        embedded.add(resolve(projectId, relatedFields, byKey, id, rest, cache));
+        embedded.add(resolve(projectId, dataset, relatedFields, byKey, id, rest, cache));
       }
       record.put(name, embedded);
     } else if (value != null) {
-      record.put(name, resolve(projectId, relatedFields, byKey, value, rest, cache));
+      record.put(name, resolve(projectId, dataset, relatedFields, byKey, value, rest, cache));
     }
   }
 
   private @Nullable Object resolve(
       UUID projectId,
+      UUID dataset,
       List<ResourceFieldDto> fields,
       Map<String, Map<String, Object>> byKey,
       @Nullable Object id,
@@ -432,7 +441,7 @@ public class ResourceEngine {
     }
     Map<String, Object> copy = new LinkedHashMap<>(found);
     if (!rest.isEmpty()) {
-      embed(projectId, fields, copy, rest, cache);
+      embed(projectId, dataset, fields, copy, rest, cache);
     }
     return copy;
   }
@@ -447,7 +456,7 @@ public class ResourceEngine {
 
   private EngineResponse create(Call call, IncomingRequest request) {
     Map<String, Object> body = body(call, request);
-    if (records.countByResourceId(call.resource().getId()) >= MockResource.MAX_RECORDS) {
+    if (data.count(call.resource(), call.dataset()) >= MockResource.MAX_RECORDS) {
       throw new Refused(
           409, "This resource is full: it keeps at most " + MockResource.MAX_RECORDS + " records");
     }
@@ -456,11 +465,11 @@ public class ResourceEngine {
     }
     Map<String, Object> record = complete(call, body);
     String key = ResourceData.keyOf(call.resource(), record);
-    if (records.existsByResourceIdAndRecordKey(call.resource().getId(), key)) {
+    if (data.exists(call.resource(), call.dataset(), key)) {
       throw new Refused(409, "A record with " + call.idField() + " " + key + " already exists");
     }
     checkUnique(call, record, null);
-    data.addLast(call.resource(), record);
+    data.addLast(call.resource(), call.dataset(), record);
     HttpHeaders headers = new HttpHeaders();
     headers.set(HttpHeaders.LOCATION, call.resource().getBasePath() + "/" + key);
     return json(201, call.names().out(record), headers);
@@ -506,8 +515,7 @@ public class ResourceEngine {
   }
 
   private MockRecord row(Call call, String key) {
-    return records
-        .findByResourceIdAndRecordKey(call.resource().getId(), key)
+    return data.row(call.resource(), call.dataset(), key)
         .orElseThrow(
             () -> new Refused(404, "No record with " + call.idField() + " " + key + " exists"));
   }
@@ -618,8 +626,7 @@ public class ResourceEngine {
   private boolean pointsToExisting(Call call, String basePath, Object id) {
     return resources
         .findByProjectIdAndBasePath(call.resource().getProjectId(), basePath)
-        .map(target ->
-            records.existsByResourceIdAndRecordKey(target.getId(), ResourceData.keyOf(id)))
+        .map(target -> data.exists(target, call.dataset(), ResourceData.keyOf(id)))
         .orElse(true);
   }
 
@@ -692,7 +699,7 @@ public class ResourceEngine {
     if (unique.isEmpty()) {
       return;
     }
-    for (Map<String, Object> other : data.records(call.resource())) {
+    for (Map<String, Object> other : data.records(call.resource(), call.dataset())) {
       if (ResourceData.keyOf(call.resource(), other).equals(ownKey)) {
         continue;
       }
@@ -712,7 +719,7 @@ public class ResourceEngine {
       return UUID.randomUUID().toString();
     }
     long max = 0;
-    for (String key : records.findKeys(call.resource().getId())) {
+    for (String key : data.keys(call.resource(), call.dataset())) {
       try {
         max = Math.max(max, Long.parseLong(key));
       } catch (NumberFormatException e) {

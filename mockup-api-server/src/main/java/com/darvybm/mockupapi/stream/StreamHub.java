@@ -155,7 +155,10 @@ public class StreamHub {
     boolean reads = false;
     for (LiveStream stream : routes.byPath().values()) {
       Plan plan = stream.plan();
-      if (plan.resource() == null || !plan.resource().id().equals(event.resourceId())) {
+      // Only changes to the records it reads: the real ones, or the active scenario's.
+      if (plan.resource() == null
+          || !plan.resource().id().equals(event.resourceId())
+          || !plan.resource().dataset().equals(event.dataset())) {
         continue;
       }
       if (event.op() != null && event.record() != null) {
@@ -564,9 +567,9 @@ public class StreamHub {
     return generator;
   }
 
-  /** The ids of a project's resources, for fields that point to one. */
-  IdsOf idsOf(UUID projectId) {
-    IdsOf ids = resourceData.idsOf(projectId);
+  /** The ids of a project's resources in a dataset, for fields that point to one. */
+  IdsOf idsOf(UUID projectId, UUID dataset) {
+    IdsOf ids = resourceData.idsOf(projectId, dataset);
     return path -> {
       try {
         return ids.apply(path);

@@ -1,22 +1,31 @@
 package com.darvybm.mockupapi.engine;
 
+import com.darvybm.mockupapi.dto.scenario.ScenarioNetwork;
 import com.darvybm.mockupapi.engine.Resolution.ProjectContext;
 import com.darvybm.mockupapi.engine.Resolution.ResponsePlan;
+import com.darvybm.mockupapi.engine.Resolution.ScenarioEffect;
 import com.darvybm.mockupapi.model.entity.AuthSettings;
 import com.darvybm.mockupapi.model.entity.EndpointResponse;
 import com.darvybm.mockupapi.model.entity.MockEndpoint;
+import com.darvybm.mockupapi.model.entity.MockRecord;
 import com.darvybm.mockupapi.model.entity.MockResource;
 import com.darvybm.mockupapi.model.entity.Project;
 import com.darvybm.mockupapi.repository.MockEndpointRepository;
 import com.darvybm.mockupapi.repository.MockResourceRepository;
 import com.darvybm.mockupapi.repository.ProjectRepository;
+import com.darvybm.mockupapi.scenario.AppliedScenario;
+import com.darvybm.mockupapi.scenario.ScenarioLookup;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
+import java.util.random.RandomGenerator;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +45,8 @@ public class MockResolver {
   private final AuthVerifier authVerifier;
   private final ResponseSelector responseSelector;
   private final ChaosSimulator chaosSimulator;
+  private final ScenarioLookup scenarioLookup;
+  private final RandomGenerator random;
   private final Clock clock;
 
   @Transactional(readOnly = true)
@@ -52,30 +63,102 @@ public class MockResolver {
       return preflight(context, endpoints, request);
     }
 
+    AppliedScenario scenario = scenarioLookup.forRequest(project.getId(), request.headers());
+    if (scenario != null) {
+      Optional<Resolution> early = scenarioAnswer(context, scenario);
+      if (early.isPresent()) {
+        return early.get();
+      }
+      context = context.withScenario(effect(scenario));
+    }
+
     RouteMatch route = routeMatcher.match(endpoints, request.method(), request.path());
     if (route instanceof RouteMatch.Matched matched) {
       // A hand-defined endpoint wins over a resource route on the same path.
-      return respond(project, context, matched, request);
+      return respond(project, context, matched, request, scenario);
     }
     List<MockResource> resources =
         resourceRepository.findAllByProjectIdOrderByBasePathAsc(project.getId());
+    UUID dataset = scenario == null ? MockRecord.REAL : scenario.dataset();
+    ProjectContext answering = context;
+    boolean ownChaos = scenario == null || !scenario.ignoreOwnChaos();
     return switch (ResourceRoutes.match(resources, request.method(), request.path())) {
-      case ResourceRoutes.Found found -> resourceCall(project, context, found, request);
+      case ResourceRoutes.Found found ->
+          resourceCall(project, answering, found, request, dataset, ownChaos);
       case ResourceRoutes.WrongMethod wrong ->
-          methodNotAllowed(context, union(wrong.allowedMethods(), route));
+          methodNotAllowed(answering, union(wrong.allowedMethods(), route));
       case ResourceRoutes.None none ->
           route instanceof RouteMatch.MethodNotAllowed notAllowed
-              ? methodNotAllowed(context, notAllowed.allowedMethods())
+              ? methodNotAllowed(answering, notAllowed.allowedMethods())
               : new Resolution.Rejected(
-                  context, 404, "No endpoint matches this path", new HttpHeaders());
+                  answering, 404, "No endpoint matches this path", new HttpHeaders());
     };
+  }
+
+  /**
+   * What a scenario answers before any endpoint is looked at: no connection, refused access or the
+   * rate limit. Empty lets the request go on.
+   */
+  private static Optional<Resolution> scenarioAnswer(
+      ProjectContext context, AppliedScenario scenario) {
+    ProjectContext named = context.withScenario(ScenarioEffect.named(scenario.slug()));
+    ScenarioNetwork network = scenario.network();
+    if (network != null && network.offline()) {
+      return Optional.of(new Resolution.Dropped(named));
+    }
+    if (scenario.auth() != null) {
+      HttpHeaders headers = new HttpHeaders();
+      return Optional.of(
+          switch (scenario.auth()) {
+            case UNAUTHORIZED -> {
+              headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+              yield new Resolution.Rejected(named, 401, "Missing or invalid credentials", headers);
+            }
+            case EXPIRED -> {
+              headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
+              yield new Resolution.Rejected(named, 401, "The access token expired", headers);
+            }
+            case FORBIDDEN ->
+                new Resolution.Rejected(
+                    named, 403, "You do not have permission for this resource", headers);
+          });
+    }
+    Integer limit = network == null ? null : network.rateLimitPerMinute();
+    if (limit != null && scenario.requestsThisMinute() > limit) {
+      HttpHeaders headers = new HttpHeaders();
+      headers.set(HttpHeaders.RETRY_AFTER, "60");
+      return Optional.of(new Resolution.Rejected(named, 429, "Too many requests", headers));
+    }
+    return Optional.empty();
+  }
+
+  /** The latency, timeout and failure a scenario's network gives this request, drawn now. */
+  private ScenarioEffect effect(AppliedScenario scenario) {
+    ScenarioNetwork network = scenario.network();
+    if (network == null) {
+      return ScenarioEffect.named(scenario.slug());
+    }
+    int jitter = network.jitterMs() > 0 ? random.nextInt(network.jitterMs() + 1) : 0;
+    boolean timeout = roll(network.timeoutRate());
+    boolean error = !timeout && roll(network.errorRate());
+    return new ScenarioEffect(
+        scenario.slug(),
+        Duration.ofMillis((long) network.latencyMs() + jitter),
+        timeout,
+        error ? network.errorStatus() : null);
+  }
+
+  private boolean roll(double rate) {
+    return rate > 0 && random.nextDouble() * 100 < rate;
   }
 
   private Resolution resourceCall(
       Project project,
       ProjectContext context,
       ResourceRoutes.Found found,
-      IncomingRequest request) {
+      IncomingRequest request,
+      UUID dataset,
+      boolean ownChaos) {
     Optional<Resolution> rejected = rejectUnauthorized(context, project.getAuth(), request);
     if (rejected.isPresent()) {
       return rejected.get();
@@ -87,10 +170,13 @@ public class MockResolver {
         resource.getName(),
         found.operation(),
         found.recordKey(),
-        chaosSimulator.delay(
-            resource.getDelayMinMs(), resource.getDelayMaxMs(), project.getSettings()),
-        chaosSimulator.shouldFail(resource.getFailureRate()),
-        resource.getFailureStatusCode());
+        ownChaos
+            ? chaosSimulator.delay(
+                resource.getDelayMinMs(), resource.getDelayMaxMs(), project.getSettings())
+            : Duration.ZERO,
+        ownChaos && chaosSimulator.shouldFail(resource.getFailureRate()),
+        resource.getFailureStatusCode(),
+        dataset);
   }
 
   private static Set<String> union(Set<String> methods, RouteMatch route) {
@@ -105,7 +191,8 @@ public class MockResolver {
       Project project,
       ProjectContext context,
       RouteMatch.Matched matched,
-      IncomingRequest request) {
+      IncomingRequest request,
+      @Nullable AppliedScenario scenario) {
     MockEndpoint endpoint = matched.endpoint();
     if (endpoint.isExpired(clock.instant())) {
       return new Resolution.Rejected(context, 410, "This endpoint has expired", new HttpHeaders());
@@ -123,16 +210,25 @@ public class MockResolver {
       }
     }
 
+    // A scenario can leave out the latency and failures each response has of its own.
+    boolean ownChaos = scenario == null || !scenario.ignoreOwnChaos();
+    // A scenario can force one of the endpoint's responses, whatever its rules say.
+    UUID forcedId = scenario == null ? null : scenario.forced().get(endpoint.getId());
     EndpointResponse response =
-        responseSelector.select(endpoint, new RequestContext(request, matched.pathParams()));
+        endpoint.getResponses().stream()
+            .filter(candidate -> candidate.getId().equals(forcedId))
+            .findFirst()
+            .orElseGet(() ->
+                responseSelector.select(
+                    endpoint, new RequestContext(request, matched.pathParams())));
     ResponsePlan plan =
         new ResponsePlan(
             response.getStatusCode(),
             response.getContentType(),
             new LinkedHashMap<>(response.getHeaders()),
             response.getBody(),
-            chaosSimulator.delay(response, project.getSettings()),
-            chaosSimulator.shouldFail(response),
+            ownChaos ? chaosSimulator.delay(response, project.getSettings()) : Duration.ZERO,
+            ownChaos && chaosSimulator.shouldFail(response),
             response.getFailureStatusCode());
     return new Resolution.Respond(context, endpoint.getId(), response.getId(), plan);
   }

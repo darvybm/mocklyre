@@ -76,6 +76,7 @@ class StreamLiveTest {
   @AfterEach
   void tearDown() {
     projects.delete(projectId, owner);
+    users.delete(owner);
   }
 
   private StreamSummaryResponse stream(String path, StreamChannel channel, int perMinute) {

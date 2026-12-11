@@ -261,6 +261,20 @@ public class SnapshotService {
     return Optional.of(snapshot);
   }
 
+  /** A snapshot's name and its records by base path, for a scenario that serves them. */
+  public Map.Entry<Snapshot, Map<String, List<Map<String, Object>>>> recordsOf(
+      UUID projectId, UUID id) {
+    Snapshot snapshot =
+        snapshots
+            .findByIdAndProjectId(id, projectId)
+            .orElseThrow(() -> ResourceNotFoundException.of("Snapshot", id));
+    Map<String, List<Map<String, Object>>> byPath = new LinkedHashMap<>();
+    for (SavedResource resource : load(snapshot)) {
+      byPath.put(resource.basePath(), resource.records());
+    }
+    return Map.entry(snapshot, byPath);
+  }
+
   private Snapshot owned(UUID projectId, UUID id, User owner) {
     projectService.getOwnedProject(projectId, owner);
     return snapshots

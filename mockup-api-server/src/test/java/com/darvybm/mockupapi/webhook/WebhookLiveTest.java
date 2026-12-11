@@ -149,6 +149,7 @@ class WebhookLiveTest {
   void tearDown() {
     receiver.stop(0);
     projects.delete(projectId, owner);
+    users.delete(owner);
   }
 
   private WebhookDetailResponse webhook(String trigger) {

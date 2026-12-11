@@ -19,7 +19,11 @@ public sealed interface Resolution {
 
   /** The project-level settings that shape every response, including errors. */
   record ProjectContext(
-      UUID projectId, ErrorFormat errorFormat, boolean corsEnabled, List<String> allowedOrigins) {
+      UUID projectId,
+      ErrorFormat errorFormat,
+      boolean corsEnabled,
+      List<String> allowedOrigins,
+      @Nullable ScenarioEffect scenario) {
 
     /** What answering for a project takes from its settings. */
     public static ProjectContext of(Project project) {
@@ -27,14 +31,41 @@ public sealed interface Resolution {
           project.getId(),
           project.getSettings().getErrorFormat(),
           project.getSettings().isCorsEnabled(),
-          List.copyOf(project.getSettings().getAllowedOrigins()));
+          List.copyOf(project.getSettings().getAllowedOrigins()),
+          null);
+    }
+
+    /** The same, answering with a scenario. */
+    public ProjectContext withScenario(ScenarioEffect effect) {
+      return new ProjectContext(projectId, errorFormat, corsEnabled, allowedOrigins, effect);
     }
   }
+
+  /**
+   * What the network of a scenario does to a request before it is answered, decided at random while
+   * resolving it.
+   *
+   * @param slug the scenario's header value, sent back in X-Mockup-Scenario
+   * @param delay latency and jitter to wait first
+   * @param timeout whether the request then waits longer still and fails with 504
+   * @param errorStatus the status it fails with, or null when it does not
+   */
+  record ScenarioEffect(
+      String slug, Duration delay, boolean timeout, @Nullable Integer errorStatus) {
+
+    /** A scenario that answers early (no connection, access, rate limit) and waits for nothing. */
+    public static ScenarioEffect named(String slug) {
+      return new ScenarioEffect(slug, Duration.ZERO, false, null);
+    }
+  }
+
+  /** The scenario has no connection: the request gets no answer at all. */
+  record Dropped(ProjectContext project) implements Resolution {}
 
   /** No project exists for the public id. */
   record ProjectNotFound() implements Resolution {}
 
-  /** The request is answered with an error (404, 405, 401, 410). */
+  /** The request is answered with an error (404, 405, 401, 403, 410, 429). */
   record Rejected(ProjectContext project, int status, String message, HttpHeaders headers)
       implements Resolution {}
 
@@ -52,6 +83,7 @@ public sealed interface Resolution {
    * @param recordKey the id in the URL for routes on one record; null for the collection
    * @param fail whether this call fails on purpose, answering failureStatus without touching the
    *     records
+   * @param dataset the records it works on: the real ones, or those of the scenario that answers
    */
   record ResourceCall(
       ProjectContext project,
@@ -61,7 +93,8 @@ public sealed interface Resolution {
       @Nullable String recordKey,
       Duration delay,
       boolean fail,
-      int failureStatus)
+      int failureStatus,
+      UUID dataset)
       implements Resolution {}
 
   /** What to send back, decided while the entities were loaded. */

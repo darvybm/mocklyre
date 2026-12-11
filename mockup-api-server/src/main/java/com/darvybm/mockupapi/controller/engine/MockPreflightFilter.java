@@ -1,5 +1,6 @@
 package com.darvybm.mockupapi.controller.engine;
 
+import com.darvybm.mockupapi.engine.EngineResponse;
 import com.darvybm.mockupapi.engine.MockEngine;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -32,8 +33,12 @@ public class MockPreflightFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     MockRequestAdapter.Target target = adapter.target(request).orElseThrow();
-    adapter.write(
-        engine.handle(target.publicId(), adapter.toIncoming(request, target.path(), new byte[0])),
-        response);
+    EngineResponse answer =
+        engine.handle(target.publicId(), adapter.toIncoming(request, target.path(), new byte[0]));
+    if (answer.isDropped()) {
+      DroppedConnections.drop(request);
+      return;
+    }
+    adapter.write(answer, response);
   }
 }

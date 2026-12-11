@@ -3,6 +3,7 @@ package com.darvybm.mockupapi.webhook;
 import com.darvybm.mockupapi.config.WebhookProperties;
 import com.darvybm.mockupapi.dto.response.WebhookDeliveryDetailResponse.Answer;
 import com.darvybm.mockupapi.dto.response.WebhookDeliveryDetailResponse.SentRequest;
+import com.darvybm.mockupapi.dto.scenario.ScenarioWebhookOverride;
 import com.darvybm.mockupapi.dto.webhook.WebhookChaos;
 import com.darvybm.mockupapi.dto.webhook.WebhookContent;
 import com.darvybm.mockupapi.dto.webhook.WebhookTrigger;
@@ -293,6 +294,7 @@ public class WebhookRuntime {
       if (running == null
           || !running.setup.active()
           || !event.resourceId().equals(running.setup.resourceId())
+          || !event.dataset().equals(running.setup.dataset())
           || !(running.setup.trigger() instanceof WebhookTrigger.Resource resource)
           || resource.events().stream().noneMatch(wanted -> wanted.name().equals(change))) {
         continue;
@@ -316,7 +318,8 @@ public class WebhookRuntime {
   /** An event triggered the webhook: it goes out after its wait, as chaos leaves it. */
   private void fire(Live running, WebhookEvent event) {
     WebhookSetup setup = running.setup;
-    if (!setup.active()) {
+    ScenarioWebhookOverride scenario = setup.scenario();
+    if (!setup.active() || (scenario != null && scenario.paused())) {
       return;
     }
     if (!running.take() || running.pending.get() >= MAX_PENDING) {
@@ -337,13 +340,26 @@ public class WebhookRuntime {
     } else if (delivery.chaos() == WebhookChaosKind.OUT_OF_ORDER) {
       wait += between(500, 3_000);
     }
+    // The active scenario delays every delivery, and holds back or repeats some.
+    boolean twice = false;
+    if (scenario != null) {
+      wait += scenario.delayMs();
+      if (scenarioRoll(scenario.disorderRate())) {
+        wait += between(500, 3_000);
+      }
+      twice = scenarioRoll(scenario.duplicateRate());
+    }
     if (chaos.on(WebhookChaosKind.BURST) && hold(running, delivery)) {
       return;
     }
     later(running, delivery, wait);
-    if (delivery.chaos() == WebhookChaosKind.DUPLICATES) {
+    if (delivery.chaos() == WebhookChaosKind.DUPLICATES || twice) {
       later(running, delivery.copy(), wait + between(50, 1_000));
     }
+  }
+
+  private static boolean scenarioRoll(double percent) {
+    return percent > 0 && ThreadLocalRandom.current().nextDouble(100) < percent;
   }
 
   /** What an event sends, with the chaos rolled for it; by hand, the wait-free kinds only. */
