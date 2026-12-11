@@ -10,6 +10,7 @@ import com.darvybm.mockupapi.dto.request.StreamSendEventRequest;
 import com.darvybm.mockupapi.dto.request.StreamSourcesRequest;
 import com.darvybm.mockupapi.dto.request.StreamStatusRequest;
 import com.darvybm.mockupapi.dto.request.StreamUpdateRequest;
+import com.darvybm.mockupapi.dto.request.WebhookPaths;
 import com.darvybm.mockupapi.dto.response.StreamClientDetailResponse;
 import com.darvybm.mockupapi.dto.response.StreamClientResponse;
 import com.darvybm.mockupapi.dto.response.StreamDetailResponse;
@@ -31,6 +32,7 @@ import com.darvybm.mockupapi.exception.ConflictException;
 import com.darvybm.mockupapi.exception.InvalidField;
 import com.darvybm.mockupapi.exception.InvalidFieldsException;
 import com.darvybm.mockupapi.exception.ResourceNotFoundException;
+import com.darvybm.mockupapi.exception.StreamInUseException;
 import com.darvybm.mockupapi.model.entity.MockResource;
 import com.darvybm.mockupapi.model.entity.MockStream;
 import com.darvybm.mockupapi.model.entity.Project;
@@ -100,6 +102,7 @@ public class StreamService {
   private final StreamJson json;
   private final StreamHub hub;
   private final StreamLinks links;
+  private final WebhookLinks webhookLinks;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
@@ -337,7 +340,12 @@ public class StreamService {
 
   @Transactional
   public void delete(UUID projectId, UUID id, User owner) {
-    streams.delete(owned(projectId, id, owner));
+    MockStream stream = owned(projectId, id, owner);
+    List<String> listeners = webhookLinks.listenersOfStream(projectId, id);
+    if (!listeners.isEmpty()) {
+      throw new StreamInUseException(listeners);
+    }
+    streams.delete(stream);
     streams.flush();
     changed(projectId);
   }
@@ -758,6 +766,15 @@ public class StreamService {
   }
 
   private static void pathProblems(String path, List<InvalidField> problems) {
+    if (WebhookPaths.reserved(path)) {
+      problems.add(
+          new InvalidField(
+              "path",
+              "must not start with "
+                  + WebhookPaths.PREFIX
+                  + ", kept for the webhooks' control"
+                  + " endpoints"));
+    }
     if ((path + "/").contains(StreamPaths.CONTROL + "/")) {
       problems.add(
           new InvalidField(

@@ -1,6 +1,7 @@
 package com.darvybm.mockupapi.service;
 
 import com.darvybm.mockupapi.dto.request.EndpointRequest;
+import com.darvybm.mockupapi.dto.request.WebhookPaths;
 import com.darvybm.mockupapi.dto.response.EndpointDetailResponse;
 import com.darvybm.mockupapi.dto.response.EndpointSummaryResponse;
 import com.darvybm.mockupapi.dto.response.PageResponse;
@@ -51,6 +52,7 @@ public class MockEndpointService {
     Project project = projectService.getOwnedProject(projectId, owner);
     requireCapacity(project);
     requireRouteAvailable(project, request.method(), request.pathTemplate(), null);
+    WebhookPaths.requireFree("pathTemplate", request.pathTemplate());
     streamLinks.requireFreeOfStreams(project.getId(), request.pathTemplate().strip());
     MockEndpoint endpoint = endpointMapper.toEntity(request);
     project.addEndpoint(endpoint);
@@ -66,6 +68,7 @@ public class MockEndpointService {
         endpoint.getProject(), request.method(), request.pathTemplate(), endpoint.getId());
     String path = request.pathTemplate().strip();
     if (!path.equals(endpoint.getPathTemplate())) {
+      WebhookPaths.requireFree("pathTemplate", path);
       streamLinks.requireFreeOfStreams(endpoint.getProject().getId(), path);
     }
     endpointMapper.apply(request, endpoint);

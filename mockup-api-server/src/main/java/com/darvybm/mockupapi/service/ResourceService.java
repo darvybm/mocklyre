@@ -3,6 +3,7 @@ package com.darvybm.mockupapi.service;
 import com.darvybm.mockupapi.datagen.RecordGenerator;
 import com.darvybm.mockupapi.dto.request.ResourceFieldDto;
 import com.darvybm.mockupapi.dto.request.ResourceRequest;
+import com.darvybm.mockupapi.dto.request.WebhookPaths;
 import com.darvybm.mockupapi.dto.response.ResourceDetailResponse;
 import com.darvybm.mockupapi.dto.response.ResourceSummaryResponse;
 import com.darvybm.mockupapi.exception.BusinessRuleException;
@@ -18,6 +19,7 @@ import com.darvybm.mockupapi.model.enums.FieldType;
 import com.darvybm.mockupapi.model.enums.ResourceOperation;
 import com.darvybm.mockupapi.repository.MockResourceRepository;
 import com.darvybm.mockupapi.stream.StreamsChangedEvent;
+import com.darvybm.mockupapi.webhook.WebhooksChangedEvent;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -54,6 +56,7 @@ public class ResourceService {
   private final Clock clock;
   private final ApplicationEventPublisher events;
   private final StreamLinks streamLinks;
+  private final WebhookLinks webhookLinks;
 
   public List<ResourceSummaryResponse> list(UUID projectId, User owner) {
     projectService.getOwnedProject(projectId, owner);
@@ -90,6 +93,7 @@ public class ResourceService {
     if (resources.existsByProjectIdAndBasePath(projectId, request.basePath())) {
       throw new ConflictException("A resource already uses " + request.basePath());
     }
+    WebhookPaths.requireFree("basePath", request.basePath());
     streamLinks.requireFreeOfStreams(projectId, request.basePath());
     MockResource resource = new MockResource(projectId);
     apply(request, resource, null);
@@ -124,6 +128,7 @@ public class ResourceService {
     String previousPath = resource.getBasePath();
     boolean moved = !previousPath.equals(request.basePath());
     if (moved) {
+      WebhookPaths.requireFree("basePath", request.basePath());
       streamLinks.requireFreeOfStreams(projectId, request.basePath());
     }
     List<ResourceFieldDto> before = data.fields(resource);
@@ -161,6 +166,10 @@ public class ResourceService {
     if (moved && streamLinks.moveReaders(projectId, previousPath, request.basePath())) {
       events.publishEvent(new StreamsChangedEvent(projectId));
     }
+    // So do the webhooks its changes trigger.
+    if (moved && webhookLinks.moveListeners(projectId, previousPath, request.basePath())) {
+      events.publishEvent(new WebhooksChangedEvent(projectId));
+    }
     return detail(resource);
   }
 
@@ -168,8 +177,9 @@ public class ResourceService {
   public void delete(UUID projectId, UUID id, User owner) {
     MockResource resource = owned(projectId, id, owner);
     List<String> readers = streamLinks.readersOf(projectId, resource.getBasePath());
-    if (!readers.isEmpty()) {
-      throw new ResourceInUseException(readers);
+    List<String> listeners = webhookLinks.listenersOfResource(projectId, resource.getBasePath());
+    if (!readers.isEmpty() || !listeners.isEmpty()) {
+      throw new ResourceInUseException(readers, listeners);
     }
     resources.delete(resource);
     events.publishEvent(new StreamsChangedEvent(projectId));

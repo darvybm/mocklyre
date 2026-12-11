@@ -67,12 +67,7 @@ public class StreamStore {
     if (project == null) {
       return Optional.empty();
     }
-    ProjectContext context =
-        new ProjectContext(
-            project.getId(),
-            project.getSettings().getErrorFormat(),
-            project.getSettings().isCorsEnabled(),
-            List.copyOf(project.getSettings().getAllowedOrigins()));
+    ProjectContext context = ProjectContext.of(project);
     AuthSettings auth = copy(project.getAuth());
     List<Plan> plans = new ArrayList<>();
     for (MockStream stream : streams.findAllByProjectIdOrderByCreatedAtAsc(projectId)) {

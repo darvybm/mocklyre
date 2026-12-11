@@ -1,5 +1,6 @@
 package com.darvybm.mockupapi.engine;
 
+import com.darvybm.mockupapi.model.entity.Project;
 import com.darvybm.mockupapi.model.enums.ErrorFormat;
 import com.darvybm.mockupapi.model.enums.ResourceOperation;
 import java.time.Duration;
@@ -18,7 +19,17 @@ public sealed interface Resolution {
 
   /** The project-level settings that shape every response, including errors. */
   record ProjectContext(
-      UUID projectId, ErrorFormat errorFormat, boolean corsEnabled, List<String> allowedOrigins) {}
+      UUID projectId, ErrorFormat errorFormat, boolean corsEnabled, List<String> allowedOrigins) {
+
+    /** What answering for a project takes from its settings. */
+    public static ProjectContext of(Project project) {
+      return new ProjectContext(
+          project.getId(),
+          project.getSettings().getErrorFormat(),
+          project.getSettings().isCorsEnabled(),
+          List.copyOf(project.getSettings().getAllowedOrigins()));
+    }
+  }
 
   /** No project exists for the public id. */
   record ProjectNotFound() implements Resolution {}

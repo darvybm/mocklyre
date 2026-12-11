@@ -331,7 +331,8 @@ final class LiveStream {
 
   /** Whether anyone gets the events: clients, consoles, a recording, or one that just left. */
   private boolean listened(Instant now) {
-    boolean anyone = !clients.isEmpty() || !monitors.isEmpty() || recording != null;
+    boolean anyone =
+        !clients.isEmpty() || !monitors.isEmpty() || recording != null || hub.tapped(id);
     if (anyone) {
       lastConsumer = now;
       return true;
@@ -1043,6 +1044,9 @@ final class LiveStream {
       } else {
         batchSkipped++;
       }
+    }
+    if (frame.chaos() != StreamChaosKind.DUPLICATES) {
+      hub.toTaps(id, frame.event(), frame.type());
     }
     Recording own = recording;
     if (own != null && frame.chaos() != StreamChaosKind.DUPLICATES) {

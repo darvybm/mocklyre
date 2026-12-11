@@ -186,10 +186,6 @@ public class MockResolver {
   }
 
   private static ProjectContext context(Project project) {
-    return new ProjectContext(
-        project.getId(),
-        project.getSettings().getErrorFormat(),
-        project.getSettings().isCorsEnabled(),
-        List.copyOf(project.getSettings().getAllowedOrigins()));
+    return ProjectContext.of(project);
   }
 }
