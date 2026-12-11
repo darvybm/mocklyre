@@ -187,6 +187,42 @@ class ProjectApiControllerTest extends ApiTestSupport {
   }
 
   @Test
+  void automaticSnapshotSettingsDefaultOnAndAreKeptWhenLeftOut() throws Exception {
+    String id = create(ana, "Bookstore");
+    String settings =
+        """
+        {"paginationStyle": "PAGE", "responseEnvelope": "NONE",
+         "namingConvention": "CAMEL_CASE", "errorFormat": "PROBLEM_DETAILS"%s}
+        """;
+
+    mockMvc
+        .perform(get("/api/projects/" + id).with(as(ana)))
+        .andExpect(jsonPath("$.settings.autoSnapshots").value(true))
+        .andExpect(jsonPath("$.settings.autoSnapshotsKeep").value(10));
+    mockMvc
+        .perform(
+            json(
+                    put("/api/projects/" + id + "/settings"),
+                    settings.formatted(", \"autoSnapshots\": false, \"autoSnapshotsKeep\": 3"))
+                .with(as(ana)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.settings.autoSnapshots").value(false))
+        .andExpect(jsonPath("$.settings.autoSnapshotsKeep").value(3));
+    mockMvc
+        .perform(
+            json(put("/api/projects/" + id + "/settings"), settings.formatted("")).with(as(ana)))
+        .andExpect(jsonPath("$.settings.autoSnapshots").value(false))
+        .andExpect(jsonPath("$.settings.autoSnapshotsKeep").value(3));
+    mockMvc
+        .perform(
+            json(
+                    put("/api/projects/" + id + "/settings"),
+                    settings.formatted(", \"autoSnapshotsKeep\": 11"))
+                .with(as(ana)))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
   void neverReturnsAuthSecrets() throws Exception {
     String id = create(ana, "Bookstore");
     String secret = "s".repeat(32);

@@ -58,6 +58,16 @@ class EndpointApiControllerTest extends ApiTestSupport {
   }
 
   @Test
+  void acceptsNullAuthForEndpointsThatFollowTheProject() throws Exception {
+    String withNullAuth =
+        ENDPOINT
+            .formatted("/books")
+            .replace("\"enabled\": true,", "\"enabled\": true, \"auth\": null,");
+
+    mockMvc.perform(json(post(base), withNullAuth).with(as(ana))).andExpect(status().isCreated());
+  }
+
+  @Test
   void rejectsEquivalentRouteWithConflict() throws Exception {
     create("/books/{id}");
 

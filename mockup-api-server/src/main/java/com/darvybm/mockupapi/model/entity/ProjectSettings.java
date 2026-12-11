@@ -28,6 +28,7 @@ import lombok.Setter;
 public class ProjectSettings {
 
   public static final int MAX_DELAY_MS = 10_000;
+  public static final int MAX_AUTO_SNAPSHOTS = 10;
 
   @NotNull
   @Enumerated(EnumType.STRING)
@@ -67,4 +68,14 @@ public class ProjectSettings {
   @Max(MAX_DELAY_MS)
   @Column(nullable = false)
   private int defaultDelayMs;
+
+  /** Whether a snapshot is taken before changes that replace many records at once. */
+  @Column(name = "auto_snapshots", nullable = false)
+  private boolean autoSnapshots = true;
+
+  /** How many automatic snapshots are kept; older ones are dropped. */
+  @Min(1)
+  @Max(MAX_AUTO_SNAPSHOTS)
+  @Column(name = "auto_snapshots_keep", nullable = false)
+  private int autoSnapshotsKeep = MAX_AUTO_SNAPSHOTS;
 }
