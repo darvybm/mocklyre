@@ -125,13 +125,23 @@ async function answerWith(
     (override) => override.endpointId === route.endpoint.id,
   )?.responseId;
   const forcedIndex = values.responses.findIndex((response) => response.uid === forcedId);
-  const evaluated =
+  const forcedValues =
     forcedIndex === -1
       ? values
       : {
           ...values,
           responses: [{ ...values.responses[forcedIndex]!, defaultResponse: true, rules: [] }],
         };
+  // A scenario can leave out the latency and failures each response has of its own.
+  const ownChaos = !scenario?.ignoreOwnChaos;
+  const evaluated = ownChaos
+    ? forcedValues
+    : {
+        ...forcedValues,
+        responses: forcedValues.responses.map((response) =>
+          Object.assign({}, response, { delayMinMs: 0, delayMaxMs: 0, failureRate: 0 }),
+        ),
+      };
   const outcome = simulate(
     evaluated,
     {
@@ -143,7 +153,7 @@ async function answerWith(
     {
       auth: project.auth,
       errorFormat: format,
-      defaultDelayMs: project.settings.defaultDelayMs,
+      defaultDelayMs: ownChaos ? project.settings.defaultDelayMs : 0,
     },
     url.pathname,
     Date.now(),

@@ -122,6 +122,7 @@ function presetParts(projectId: string, preset: ScenarioPreset | null): Parts {
     data: null,
     network: null,
     auth: null,
+    ignoreOwnChaos: false,
     endpoints: [],
     streams: [],
     webhooks: [],
@@ -269,7 +270,8 @@ function partsOf(projectId: string, body: Partial<Schemas["ScenarioUpdateRequest
       (webhook) => webhook.projectId === projectId && webhook.id === override.webhookId,
     ),
   );
-  return { data, network, auth, endpoints, streams, webhooks } satisfies Parts;
+  const ignoreOwnChaos = body.ignoreOwnChaos ?? false;
+  return { data, network, auth, ignoreOwnChaos, endpoints, streams, webhooks } satisfies Parts;
 }
 
 /** A first visit finds a few ready-made scenarios, none of them active. */

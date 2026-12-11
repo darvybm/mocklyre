@@ -2936,6 +2936,8 @@ export interface components {
             data: components["schemas"]["ScenarioData"] | null;
             network: components["schemas"]["ScenarioNetwork"] | null;
             auth: components["schemas"]["ScenarioAuth"] | null;
+            /** @description Leaves out the latency, failures and chaos of endpoints, resources, streams and webhooks while it serves; otherwise they add up with its own. */
+            ignoreOwnChaos: boolean;
             endpoints: components["schemas"]["ScenarioEndpointOverride"][];
             streams: components["schemas"]["ScenarioStreamOverride"][];
             webhooks: components["schemas"]["ScenarioWebhookOverride"][];
@@ -2951,6 +2953,8 @@ export interface components {
             data: components["schemas"]["ScenarioDataRequest"] | null;
             network: components["schemas"]["ScenarioNetwork"] | null;
             auth: components["schemas"]["ScenarioAuth"] | null;
+            /** @description Leaves out the latency, failures and chaos of endpoints, resources, streams and webhooks while it serves; otherwise they add up with its own. */
+            ignoreOwnChaos: boolean;
             endpoints: components["schemas"]["ScenarioEndpointOverride"][];
             streams: components["schemas"]["ScenarioStreamOverride"][];
             webhooks: components["schemas"]["ScenarioWebhookOverride"][];
