@@ -27,6 +27,7 @@ import { toast } from "@/components/ui/toast";
 import { ExportDialog } from "@/features/portability/ExportDialog";
 import { useProject } from "@/features/projects/api";
 import { ApiError, NETWORK_ERROR } from "@/lib/api/api-error";
+import { pathInUseText } from "@/lib/api/path-in-use";
 import { ScenarioNotice } from "@/features/scenarios/ScenarioNotice";
 
 import { useCreateEndpoint, useEndpoint, useUpdateEndpoint } from "../api";
@@ -188,7 +189,7 @@ function EndpointForm({
         if (error.status === 409) {
           form.setError("pathTemplate", {
             type: "server",
-            message: t("endpoints.create.routeTaken"),
+            message: pathInUseText(error, t) ?? t("endpoints.create.routeTaken"),
           });
           return;
         }

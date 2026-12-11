@@ -41,6 +41,7 @@ import { useProject } from "@/features/projects/api";
 import { useResources } from "@/features/resources/api";
 import { hasFieldErrors, trimFields } from "@/features/resources/resource-fields";
 import { ApiError, NETWORK_ERROR } from "@/lib/api/api-error";
+import { pathInUseText } from "@/lib/api/path-in-use";
 import { cn } from "@/lib/cn";
 import { ScenarioNotice } from "@/features/scenarios/ScenarioNotice";
 
@@ -71,6 +72,7 @@ import { RecordControl } from "./Recordings";
 import { ReplayPlayer } from "./ReplayPlayer";
 import { StopProgress } from "./StopProgress";
 import { ControlButton } from "./TestControl";
+import { useStatusFollowsLive, useStreamLive } from "./stream-monitor";
 import { ChannelChip, PauseButton, StatusLabel } from "./StreamParts";
 
 const TABS = [
@@ -147,10 +149,13 @@ function StreamView({ stream, projectId }: { stream: StreamDetail; projectId: st
   const [showErrors, setShowErrors] = useState(false);
   const [templateBlocking, setTemplateBlocking] = useState(false);
   // The path the server said another stream uses; the error goes once the path changes.
-  const [takenPath, setTakenPath] = useState<string | null>(null);
+  const [taken, setTaken] = useState<{ path: string; message: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [exporting, setExporting] = useState(false);
   const remove = useDeleteStream(projectId, stream.id);
+  // The counts as the server has them now; with the mocks, as the stream was read.
+  const live = useStreamLive(projectId, stream.id);
+  useStatusFollowsLive(projectId, [stream], live?.metrics ? { [stream.id]: live.metrics } : {});
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [leaving] = useState(() => ({ current: false }));
@@ -284,8 +289,9 @@ function StreamView({ stream, projectId }: { stream: StreamDetail; projectId: st
         },
         onError: (failure) => {
           if (failure instanceof ApiError && failure.status === 409) {
-            setTakenPath(schema.path);
-            toast.error(t("streams.create.pathTaken"));
+            const message = pathInUseText(failure, t) ?? t("streams.create.pathTaken");
+            setTaken({ path: schema.path, message });
+            toast.error(message);
           }
         },
       },
@@ -440,8 +446,12 @@ function StreamView({ stream, projectId }: { stream: StreamDetail; projectId: st
         {stream.entityCount > 1 && (
           <span>{t("streams.entities", { count: stream.entityCount })}</span>
         )}
-        <span>{t("streams.clients", { count: stream.clients })}</span>
-        <span>{t("streams.detail.today", { value: NUMBER.format(stream.eventsToday) })}</span>
+        <span>{t("streams.clients", { count: live?.metrics?.clients ?? stream.clients })}</span>
+        <span>
+          {t("streams.detail.today", {
+            value: NUMBER.format(live?.metrics?.eventsToday ?? stream.eventsToday),
+          })}
+        </span>
         {resource && (
           <Link
             to={`/app/projects/${projectId}/resources/${resource.id}`}
@@ -512,7 +522,11 @@ function StreamView({ stream, projectId }: { stream: StreamDetail; projectId: st
       )}
 
       {tab === "live" ? (
-        <LiveTab stream={stream} onShowClients={() => showTab("connection")} />
+        <LiveTab
+          projectId={projectId}
+          stream={stream}
+          onShowClients={() => showTab("connection")}
+        />
       ) : tab === "connection" ? (
         <ConnectionTab projectId={projectId} stream={stream} />
       ) : tab === "destinations" ? (
@@ -549,7 +563,7 @@ function StreamView({ stream, projectId }: { stream: StreamDetail; projectId: st
           schema={schema}
           onChange={setSchema}
           showErrors={showErrors}
-          pathTaken={takenPath !== null && takenPath === schema.path}
+          pathTaken={taken?.path === schema.path ? taken.message : undefined}
           onDelete={() => setConfirming(true)}
         />
       )}

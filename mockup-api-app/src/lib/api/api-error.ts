@@ -16,6 +16,19 @@ interface ProblemBody {
   status?: number;
   detail?: string;
   errors?: FieldError[];
+  usedBy?: unknown;
+  route?: unknown;
+  streams?: unknown;
+}
+
+/** What already answers at a path: a stream, a p-endpoint or a resource, and its route. */
+export interface PathOwner {
+  kind: "stream" | "endpoint" | "resource";
+  route: string;
+}
+
+function isOwnerKind(value: unknown): value is PathOwner["kind"] {
+  return value === "stream" || value === "endpoint" || value === "resource";
 }
 
 /** A failed API call, built from the server's problem details. */
@@ -28,6 +41,10 @@ export class ApiError extends Error {
   readonly title: string;
   readonly detail: string | undefined;
   readonly fieldErrors: readonly FieldError[];
+  /** On `path-in-use`: what already answers at the path. */
+  readonly pathOwner: PathOwner | undefined;
+  /** On `resource-in-use`: the paths of the streams that read the resource. */
+  readonly readers: readonly string[];
 
   constructor(status: number, problem: ProblemBody = {}) {
     const title = problem.title ?? "Request failed";
@@ -37,6 +54,13 @@ export class ApiError extends Error {
     this.title = title;
     this.detail = problem.detail;
     this.fieldErrors = Array.isArray(problem.errors) ? problem.errors : [];
+    this.pathOwner =
+      isOwnerKind(problem.usedBy) && typeof problem.route === "string"
+        ? { kind: problem.usedBy, route: problem.route }
+        : undefined;
+    this.readers = Array.isArray(problem.streams)
+      ? problem.streams.filter((path): path is string => typeof path === "string")
+      : [];
   }
 
   static fromResponse(response: Response, body: unknown): ApiError {

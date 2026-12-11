@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, request, type Schemas } from "@/lib/api/client";
 
+import { LIVE_MONITOR } from "./live-mode";
+
 export type StreamSummary = Schemas["StreamSummaryResponse"];
 export type StreamStatus = Schemas["StreamStatus"];
 export type StreamRequest = Schemas["StreamRequest"];
@@ -22,6 +24,9 @@ export const streamKeys = {
   recordings: (projectId: string, id: string) =>
     ["projects", "streams", projectId, id, "recordings"] as const,
 };
+
+/** How often the connected clients are read again from a server. */
+const CLIENTS_REFRESH_MS = 5000;
 
 /** Most events a recording keeps, and how long it may run. */
 export const RECORDING_MAX_EVENTS = 10_000;
@@ -94,6 +99,8 @@ export function useStreamClients(projectId: string, id: string) {
           params: { path: { projectId, id } },
         }),
       ),
+    // With a server, who is connected and what each received is read again every few seconds.
+    refetchInterval: LIVE_MONITOR ? CLIENTS_REFRESH_MS : false,
   });
 }
 

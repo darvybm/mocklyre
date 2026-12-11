@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { toast } from "@/components/ui/toast";
 import { METHOD_SOFT } from "@/features/endpoints/endpoint-styles";
 import { ApiError, NETWORK_ERROR } from "@/lib/api/api-error";
+import { pathInUseText } from "@/lib/api/path-in-use";
 import { IconChoice } from "@/features/projects/AppearancePickers";
 import { cn } from "@/lib/cn";
 
@@ -53,7 +54,7 @@ export function NewResourceDialog({ projectId }: { projectId: string }) {
   const [start, setStart] = useState<Start>("blank");
   const [json, setJson] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const [pathTaken, setPathTaken] = useState(false);
+  const [pathTaken, setPathTaken] = useState<string>();
   const [icon, setIcon] = useState<ResourceIconKey>("database");
   const [operations, setOperations] = useState<ResourceOperation[]>(ALL_OPERATIONS);
   const toggle = (operation: ResourceOperation) =>
@@ -68,7 +69,7 @@ export function NewResourceDialog({ projectId }: { projectId: string }) {
 
   const nameError = submitted && !name.trim() ? t("errors.required") : undefined;
   const pathError = pathTaken
-    ? t("resources.create.pathTaken")
+    ? pathTaken
     : !submitted
       ? undefined
       : !basePath
@@ -106,7 +107,9 @@ export function NewResourceDialog({ projectId }: { projectId: string }) {
           void navigate(`/app/projects/${projectId}/resources/${resource.id}`);
         },
         onError: (error) => {
-          if (error instanceof ApiError && error.status === 409) setPathTaken(true);
+          if (error instanceof ApiError && error.status === 409) {
+            setPathTaken(pathInUseText(error, t) ?? t("resources.create.pathTaken"));
+          }
         },
       },
     );
@@ -173,7 +176,7 @@ export function NewResourceDialog({ projectId }: { projectId: string }) {
                       value={basePath}
                       onChange={(event) => {
                         setPathEdited(true);
-                        setPathTaken(false);
+                        setPathTaken(undefined);
                         setPath(event.target.value);
                       }}
                       spellCheck={false}

@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/Switch";
 import { Textarea } from "@/components/ui/Textarea";
 import { toast } from "@/components/ui/toast";
 import { ApiError, NETWORK_ERROR } from "@/lib/api/api-error";
+import { pathInUseText } from "@/lib/api/path-in-use";
 import { authDraftOf, toAuthRequest } from "@/features/auth-scheme/auth-scheme";
 import { cn } from "@/lib/cn";
 
@@ -113,7 +114,7 @@ export function NewEndpointDialog({
           if (error.status === 409) {
             form.setError("pathTemplate", {
               type: "server",
-              message: t("endpoints.create.routeTaken"),
+              message: pathInUseText(error, t) ?? t("endpoints.create.routeTaken"),
             });
           }
           for (const { field, message } of error.fieldErrors) {

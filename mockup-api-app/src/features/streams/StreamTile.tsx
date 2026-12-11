@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import type { StreamSummary } from "./api";
 import { agoLabels, NUMBER } from "./stream-format";
 import { useLiveSeries, useWidth } from "./stream-live";
+import { chartFrom, LIVE_MONITOR, type MonitorMetrics } from "./stream-monitor";
 import { ChannelChip, PauseButton, PlaybackStatus, StatusLabel } from "./StreamParts";
 
 /**
@@ -19,15 +20,20 @@ export function StreamTile({
   stream,
   projectId,
   resource,
+  live,
 }: {
   stream: StreamSummary;
   projectId: string;
   /** The resource it reads, if any. */
   resource: { id: string; name: string } | undefined;
+  /** What the server counts for it now; with the mocks, its chart is simulated instead. */
+  live?: (MonitorMetrics & { chart: number[] }) | undefined;
 }) {
   const { t } = useTranslation();
   const running = stream.status === "RUNNING";
-  const values = useLiveSeries(stream.recent, running, stream.totalPerMinute);
+  const simulated = useLiveSeries(stream.recent, running && !LIVE_MONITOR, stream.totalPerMinute);
+  const values = LIVE_MONITOR ? chartFrom(stream.recent, live?.chart ?? []) : simulated;
+  const clients = live?.clients ?? stream.clients;
   const [chartRef, chartWidth] = useWidth();
   const Icon = isIconKey(stream.icon) ? ICONS[stream.icon] : NavStreams;
   const field = stream.chartField ?? t("streams.events");
@@ -100,7 +106,7 @@ export function StreamTile({
             {t("streams.fromResource", { name: resource.name })}
           </Link>
         )}
-        <span>{t("streams.clients", { count: stream.clients })}</span>
+        <span>{t("streams.clients", { count: clients })}</span>
       </div>
     </div>
   );
