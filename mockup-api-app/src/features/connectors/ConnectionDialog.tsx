@@ -171,9 +171,7 @@ function SettingField({
     );
   }
   return (
-    <div
-      className={cn((spec.type === "textarea" || field === "connectionString") && "sm:col-span-2")}
-    >
+    <div className={cn(spec.type === "textarea" && "sm:col-span-2")}>
       <Field
         label={
           spec.required || spec.type === "select" ? label : t("connectors.form.optional", { label })

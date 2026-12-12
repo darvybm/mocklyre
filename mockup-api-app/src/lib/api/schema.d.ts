@@ -3063,7 +3063,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-            /** @description Service it connects to, such as "KAFKA" or "KINESIS". */
+            /** @description Service it connects to, such as "KAFKA" or "CLICKHOUSE". */
             kind: string;
             /** @description Settings that are not secret. Secrets are never sent back. */
             settings: components["schemas"]["ConnectionSettings"];

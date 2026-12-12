@@ -28,7 +28,7 @@ type ConnectionRequest = Schemas["ConnectionRequest"];
 type DestinationRequest = Schemas["DestinationRequest"];
 
 /*
- * A project's connections to outside services (Kafka, Kinesis, BigQuery...) and the stream
+ * A project's connections to outside services (Kafka, RabbitMQ, ClickHouse...) and the stream
  * destinations that use them. Nothing leaves the browser here: a test passes unless a required
  * field is empty or an address contains "fail", and a destination's counters follow the stream's
  * rate while it runs, as a real one would.
@@ -50,7 +50,7 @@ const MINUTE = 60_000;
 const HISTORY = 30;
 const FORMATS: ReadonlySet<string> = new Set(["JSON", "NDJSON", "CSV", "AVRO", "PARQUET"]);
 const COMPRESSIONS: ReadonlySet<string> = new Set(["NONE", "GZIP", "SNAPPY", "LZ4", "ZSTD"]);
-const ADDRESS_FIELDS = ["host", "url", "bootstrapServers", "namespace", "workspaceUrl"] as const;
+const ADDRESS_FIELDS = ["host", "url", "bootstrapServers"] as const;
 
 function projectOf(projectId: string | readonly string[] | undefined) {
   const user = sessionUser();
@@ -217,7 +217,7 @@ function destinationParts(
   };
 }
 
-/** A first visit finds a working Kafka and a BigQuery, so the screens are not empty. */
+/** A first visit finds a working Kafka and a ClickHouse, so the screens are not empty. */
 function seedConnections(project: StoredProject) {
   const key = `mockupapi:connections-seeded-v1:${project.id}`;
   if (globalThis.localStorage?.getItem(key)) return;
@@ -244,21 +244,25 @@ function seedConnections(project: StoredProject) {
     usedBy: 0,
     createdAt: at(60 * 24 * 3),
   };
-  const bigquery: StoredConnection = {
+  const clickhouse: StoredConnection = {
     id: newId(),
     projectId: project.id,
     name: "Analítica",
-    kind: "BIGQUERY",
-    settings: { gcpProjectId: "analitica-prod" },
-    secrets: { serviceAccountJson: "{}" },
-    secretsSet: ["serviceAccountJson"],
+    kind: "CLICKHOUSE",
+    settings: {
+      url: "https://analitica.example.com:8443",
+      database: "eventos",
+      username: "mockeus",
+    },
+    secrets: { password: "secreto" },
+    secretsSet: ["password"],
     status: "UNTESTED",
     lastError: null,
     lastTestedAt: null,
     usedBy: 0,
     createdAt: at(60 * 24),
   };
-  db.state.connections.push(kafka, bigquery);
+  db.state.connections.push(kafka, clickhouse);
   const stream = db.state.streams.find((candidate) => candidate.projectId === project.id);
   if (stream) {
     db.state.destinations.push({
