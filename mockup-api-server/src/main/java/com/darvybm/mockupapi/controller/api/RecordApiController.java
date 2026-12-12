@@ -8,14 +8,22 @@ import com.darvybm.mockupapi.security.CurrentUserProvider;
 import com.darvybm.mockupapi.service.RecordService;
 import com.darvybm.mockupapi.service.RecordService.Changed;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -133,8 +141,8 @@ public class RecordApiController {
   @Operation(
       summary = "Generate the records again",
       description =
-          "Replaces every record with count new ones (0 to 1000). Takes an automatic snapshot"
-              + " first, named in the X-Mockup-Snapshot header.")
+          "Replaces every record with count new ones, from 0 to the records a resource keeps at"
+              + " most. Takes an automatic snapshot first, named in the X-Mockup-Snapshot header.")
   @ProblemResponses({400, 403, 404, 422})
   @PostMapping("/regenerate")
   public ResponseEntity<ResourceDetailResponse> regenerateRecords(
@@ -145,12 +153,27 @@ public class RecordApiController {
         recordService.regenerate(projectId, id, request.count(), currentUser.getCurrentUser()));
   }
 
-  @Operation(summary = "Export the records", description = "Every record, as a JSON array.")
+  @Operation(
+      summary = "Export the records",
+      description = "Every record, as a JSON array written as it is read.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "OK",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              array =
+                  @ArraySchema(
+                      schema =
+                          @Schema(type = "object", additionalPropertiesSchema = Object.class))))
   @ProblemResponses({400, 404})
   @GetMapping("/export")
-  public List<Map<String, Object>> exportRecords(
-      @PathVariable UUID projectId, @PathVariable UUID id) {
-    return recordService.export(projectId, id, currentUser.getCurrentUser());
+  public void exportRecords(
+      @PathVariable UUID projectId, @PathVariable UUID id, HttpServletResponse response)
+      throws IOException {
+    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+    response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+    recordService.export(projectId, id, currentUser.getCurrentUser(), response.getOutputStream());
   }
 
   private static <T> ResponseEntity<T> withSnapshot(Changed<T> changed) {

@@ -367,4 +367,44 @@ class RecordGeneratorTest {
 
     assertThat(records).allSatisfy(record -> assertThat(record.get("ownerId")).isIn(7, 8));
   }
+
+  @Test
+  void makesLongListsOnSeveralThreadsKeepingOrderAndUniqueValues() {
+    ResourceFieldDto id = field("id", FieldType.INTEGER, null);
+    ResourceFieldDto code =
+        new ResourceFieldDto(
+            "code",
+            FieldType.STRING,
+            RecordGenerator.ONE_OF,
+            List.of("a", "b", "c"),
+            true,
+            true,
+            null,
+            null,
+            null,
+            null,
+            null);
+    ResourceFieldDto owner =
+        new ResourceFieldDto(
+            "ownerId",
+            FieldType.INTEGER,
+            null,
+            List.of(),
+            true,
+            false,
+            "/owners",
+            null,
+            null,
+            null,
+            null);
+    List<Map<String, Object>> records =
+        generator.generate(
+            List.of(id, code, owner), 6000, DataLocale.ES_MX, path -> List.of(1, 2), "id");
+
+    assertThat(records).hasSize(6000);
+    assertThat(records.get(0).get("id")).isEqualTo(1);
+    assertThat(records.getLast().get("id")).isEqualTo(6000);
+    assertThat(records.stream().map(record -> record.get("code")).distinct()).hasSize(6000);
+    assertThat(records).allSatisfy(record -> assertThat(record.get("ownerId")).isIn(1, 2));
+  }
 }

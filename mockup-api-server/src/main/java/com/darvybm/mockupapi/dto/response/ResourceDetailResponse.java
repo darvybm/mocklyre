@@ -29,5 +29,10 @@ public record ResourceDetailResponse(
     @Schema(description = "Share of calls, 0 to 100, that fail on purpose.") int failureRate,
     @Schema(description = "What a failed call answers, such as 503.") int failureStatusCode,
     int recordCount,
+    @Schema(
+            description =
+                "Records it keeps at most, as the server is set up; creating, generating or"
+                    + " importing past it is refused.")
+        int recordLimit,
     Instant createdAt,
     Instant updatedAt) {}

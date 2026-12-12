@@ -30,7 +30,6 @@ public class MockResource extends BaseEntity {
   public static final int DEFAULT_PAGE_SIZE = 20;
   public static final int DEFAULT_MAX_PAGE_SIZE = 100;
   public static final int MAX_PAGE_SIZE = 1000;
-  public static final int MAX_RECORDS = 1000;
   public static final int MAX_DELAY_MS = 10_000;
   public static final int DEFAULT_FAILURE_STATUS = 503;
 

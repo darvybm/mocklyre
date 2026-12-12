@@ -234,7 +234,7 @@ class ScenarioLiveTest {
     assertThat(first.get("subtitle").isNull()).isTrue();
 
     ScenarioResponse bulk = scenario("masivo", ScenarioPreset.BULK_DATA);
-    assertThat(bulk.data().recordCount()).isEqualTo(1000);
+    assertThat(bulk.data().recordCount()).isEqualTo(ScenarioService.BULK_RECORDS);
 
     scenarios.delete(projectId, empty.id(), owner);
     assertThat(count(get("/books", "vacio"))).isEqualTo(real);

@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.jspecify.annotations.Nullable;
 
-/** The records of every resource of a project at a moment; the records are in SnapshotData. */
+/** The records of every resource of a project at a moment, kept as rows of their own. */
 @Getter
 @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

@@ -62,6 +62,10 @@ mockupapi:
     bootstrap-enabled: true
   sample-data:
     enabled: false
+  resources:
+    # Records each resource keeps at most. They live in the database, so this is about disk and
+    # generation time; raise it with MOCKUPAPI_RESOURCES_MAX_RECORDS.
+    max-records: 100000
   webhooks:
     # Webhooks may reach localhost and private networks, where the app being built usually runs.
     # Set MOCKUPAPI_WEBHOOKS_ALLOW_PRIVATE_TARGETS=false on a public instance, such as a demo.

@@ -46,6 +46,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class StreamStore {
 
+  /** Records a stream that reads a resource keeps at hand, spread over the whole list. */
+  static final int SAMPLE_RECORDS = 1000;
+
   private final MockStreamRepository streams;
   private final ProjectRepository projects;
   private final MockResourceRepository resources;
@@ -135,7 +138,8 @@ public class StreamStore {
         resource.getId(),
         resource.getIdField(),
         fields,
-        resourceData.records(resource, dataset),
+        resourceData.spread(resource, dataset, SAMPLE_RECORDS),
+        resourceData.largestKey(resource, dataset),
         dataset);
   }
 

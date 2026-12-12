@@ -16,8 +16,6 @@ import org.springframework.data.repository.query.Param;
  */
 public interface MockRecordRepository extends JpaRepository<MockRecord, UUID> {
 
-  List<MockRecord> findAllByResourceIdAndDatasetOrderByPositionAsc(UUID resourceId, UUID dataset);
-
   Optional<MockRecord> findByResourceIdAndDatasetAndRecordKey(
       UUID resourceId, UUID dataset, String recordKey);
 
@@ -36,11 +34,6 @@ public interface MockRecordRepository extends JpaRepository<MockRecord, UUID> {
           + " where r.resourceId = :resourceId and r.dataset = :dataset")
   Optional<Long> findLastPosition(
       @Param("resourceId") UUID resourceId, @Param("dataset") UUID dataset);
-
-  @Query(
-      "select r.recordKey from MockRecord r"
-          + " where r.resourceId = :resourceId and r.dataset = :dataset")
-  List<String> findKeys(@Param("resourceId") UUID resourceId, @Param("dataset") UUID dataset);
 
   /** Record counts per resource, as [resourceId, count] rows. */
   @Query(

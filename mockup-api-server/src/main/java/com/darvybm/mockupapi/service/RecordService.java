@@ -16,18 +16,22 @@ import com.darvybm.mockupapi.model.enums.FieldType;
 import com.darvybm.mockupapi.model.enums.SnapshotAction;
 import com.darvybm.mockupapi.repository.MockRecordRepository;
 import com.darvybm.mockupapi.repository.MockResourceRepository;
-import java.text.Normalizer;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.UncheckedIOException;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -68,31 +72,49 @@ public class RecordService {
   public PageResponse<Map<String, Object>> list(
       UUID projectId, UUID id, int page, int size, @Nullable String query, User owner) {
     MockResource resource = resourceService.owned(projectId, id, owner);
-    List<Map<String, Object>> all = data.records(resource);
-    String term = normalize(query == null ? "" : query.strip());
-    List<Map<String, Object>> matching =
-        term.isEmpty()
-            ? all
-            : all.stream()
-                .filter(record -> normalize(data.write(record)).contains(term))
-                .sorted(
-                    Comparator.comparing(
-                        record -> !normalize(ResourceData.keyOf(resource, record)).equals(term)))
-                .toList();
+    String term = query == null ? "" : ResourceData.normalize(query.strip());
+    RecordQuery select = new RecordQuery(term.isEmpty() ? null : term, List.of(), List.of(), true);
     int pageSize = Math.clamp(size, 1, MAX_LIST_SIZE);
     int pageNumber = Math.max(0, page);
-    int from = (int) Math.min((long) pageNumber * pageSize, matching.size());
-    int to = Math.min(from + pageSize, matching.size());
+    int total = data.count(resource, MockRecord.REAL, select);
+    List<Map<String, Object>> content =
+        data.page(resource, MockRecord.REAL, select, (long) pageNumber * pageSize, pageSize);
     return new PageResponse<>(
-        matching.subList(from, to),
-        pageNumber,
-        pageSize,
-        matching.size(),
-        (matching.size() + pageSize - 1) / pageSize);
+        content, pageNumber, pageSize, total, (total + pageSize - 1) / pageSize);
   }
 
-  public List<Map<String, Object>> export(UUID projectId, UUID id, User owner) {
-    return data.records(resourceService.owned(projectId, id, owner));
+  /**
+   * Writes every record as a JSON array, a chunk at a time as they are stored, so a long list is
+   * never held at once.
+   */
+  public void export(UUID projectId, UUID id, User owner, OutputStream out) throws IOException {
+    MockResource resource = resourceService.owned(projectId, id, owner);
+    Writer writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
+    writer.write('[');
+    boolean[] first = {true};
+    try {
+      data.forEachText(
+          resource,
+          MockRecord.REAL,
+          texts -> {
+            try {
+              for (String text : texts) {
+                if (!first[0]) {
+                  writer.write(',');
+                }
+                first[0] = false;
+                writer.write(text);
+              }
+              writer.flush();
+            } catch (IOException e) {
+              throw new UncheckedIOException(e);
+            }
+          });
+    } catch (UncheckedIOException e) {
+      throw e.getCause();
+    }
+    writer.write(']');
+    writer.flush();
   }
 
   public Map<String, Object> get(UUID projectId, UUID id, String recordId, User owner) {
@@ -105,9 +127,8 @@ public class RecordService {
   public Map<String, Object> create(UUID projectId, UUID id, Map<String, Object> body, User owner) {
     MockResource resource = resourceService.owned(projectId, id, owner);
     Project project = projectService.getOwnedProject(projectId, owner);
-    if (data.count(resource) >= MockResource.MAX_RECORDS) {
-      throw new BusinessRuleException(
-          "A resource keeps at most " + MockResource.MAX_RECORDS + " records");
+    if (data.count(resource) >= data.maxRecords()) {
+      throw ResourceData.tooMany(data.maxRecords());
     }
     List<ResourceFieldDto> fields = data.fields(resource);
     Map<String, Object> record =
@@ -173,16 +194,20 @@ public class RecordService {
       UUID projectId, UUID id, int count, User owner) {
     MockResource resource = resourceService.owned(projectId, id, owner);
     Project project = projectService.getOwnedProject(projectId, owner);
+    if (count > data.maxRecords()) {
+      throw new BusinessRuleException("count must be between 0 and " + data.maxRecords());
+    }
     Optional<Snapshot> backup =
         snapshotService.autoSnapshot(projectId, SnapshotAction.REGENERATE, resource.getName());
-    List<Map<String, Object>> fresh =
-        generator.generate(
+    RecordGenerator.Batch batch =
+        generator.batch(
             data.fields(resource),
-            count,
             project.getSettings().getDataLocale(),
             data.idsOf(projectId),
-            resource.getIdField());
-    data.replaceAll(resource, ResourceService.checkedList(resource, fresh));
+            resource.getIdField(),
+            count);
+    data.replaceAll(
+        resource, MockRecord.REAL, Stream.generate(batch::next).limit(count).iterator());
     touch(resource);
     return Changed.of(resourceService.detail(resource), backup);
   }
@@ -192,7 +217,7 @@ public class RecordService {
   public Changed<ResourceDetailResponse> replaceAll(
       UUID projectId, UUID id, List<Map<String, Object>> list, User owner) {
     MockResource resource = resourceService.owned(projectId, id, owner);
-    ResourceService.checkedList(resource, list);
+    data.checked(resource, list);
     Optional<Snapshot> backup =
         snapshotService.autoSnapshot(projectId, SnapshotAction.IMPORT, resource.getName());
     data.replaceAll(resource, list);
@@ -226,29 +251,11 @@ public class RecordService {
     if (type != FieldType.INTEGER) {
       return UUID.randomUUID().toString();
     }
-    return records.findKeys(resource.getId(), MockRecord.REAL).stream()
-            .mapToLong(RecordService::asLong)
-            .max()
-            .orElse(0)
-        + 1;
-  }
-
-  private static long asLong(String key) {
-    try {
-      return Long.parseLong(key);
-    } catch (NumberFormatException e) {
-      return 0;
-    }
+    return data.largestKey(resource, MockRecord.REAL) + 1;
   }
 
   private void touch(MockResource resource) {
     resource.touch(clock.instant());
     resources.save(resource);
-  }
-
-  static String normalize(String text) {
-    return Normalizer.normalize(text, Normalizer.Form.NFD)
-        .replaceAll("\\p{M}", "")
-        .toLowerCase(Locale.ROOT);
   }
 }

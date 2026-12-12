@@ -2,7 +2,6 @@ package com.darvybm.mockupapi.service;
 
 import com.darvybm.mockupapi.dto.response.SnapshotCompareResponse;
 import com.darvybm.mockupapi.dto.response.SnapshotFile;
-import com.darvybm.mockupapi.dto.response.SnapshotFile.SnapshotFileResource;
 import com.darvybm.mockupapi.dto.response.SnapshotResourceDiff;
 import com.darvybm.mockupapi.dto.response.SnapshotResourceDiff.Status;
 import com.darvybm.mockupapi.dto.response.SnapshotRestoreResponse;
@@ -10,35 +9,47 @@ import com.darvybm.mockupapi.dto.response.SnapshotSummaryResponse;
 import com.darvybm.mockupapi.exception.BadRequestException;
 import com.darvybm.mockupapi.exception.BusinessRuleException;
 import com.darvybm.mockupapi.exception.ResourceNotFoundException;
+import com.darvybm.mockupapi.model.entity.MockRecord;
 import com.darvybm.mockupapi.model.entity.MockResource;
 import com.darvybm.mockupapi.model.entity.Project;
 import com.darvybm.mockupapi.model.entity.Snapshot;
-import com.darvybm.mockupapi.model.entity.SnapshotData;
 import com.darvybm.mockupapi.model.entity.User;
 import com.darvybm.mockupapi.model.enums.SnapshotAction;
 import com.darvybm.mockupapi.model.enums.SnapshotKind;
 import com.darvybm.mockupapi.repository.MockResourceRepository;
 import com.darvybm.mockupapi.repository.ProjectRepository;
-import com.darvybm.mockupapi.repository.SnapshotDataRepository;
 import com.darvybm.mockupapi.repository.SnapshotRepository;
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.time.Clock;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.type.TypeReference;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Snapshots of a project's records: taken by hand, or on their own before an action that replaces
  * or deletes records (when the project keeps them on), to restore or compare them later.
+ *
+ * <p>A snapshot keeps its records as rows, so taking, restoring and comparing one runs in the
+ * database however many records there are; only import and export go through them, a chunk at a
+ * time.
  */
 @Service
 @RequiredArgsConstructor
@@ -50,18 +61,20 @@ public class SnapshotService {
 
   static final int NAME_MAX = 80;
 
-  /** The records of one resource in a snapshot. */
-  record SavedResource(
-      String name, String basePath, String idField, List<Map<String, Object>> records) {}
+  /** One resource of a snapshot: where it is in it, what it was and how many records it kept. */
+  record SavedResource(int position, String name, String basePath, String idField, int count) {}
 
-  private static final TypeReference<List<SavedResource>> SAVED = new TypeReference<>() {};
+  private static final String INSERT_RECORD =
+      "INSERT INTO snapshot_records (snapshot_id, resource_position, position, record_key, data)"
+          + " VALUES (?, ?, ?, ?, ?)";
 
   private final SnapshotRepository snapshots;
-  private final SnapshotDataRepository snapshotData;
   private final MockResourceRepository resources;
   private final ProjectRepository projects;
   private final ResourceData data;
   private final ProjectService projectService;
+  private final NamedParameterJdbcTemplate jdbc;
+  private final JsonMapper jsonMapper;
   private final Clock clock;
 
   public List<SnapshotSummaryResponse> list(UUID projectId, User owner) {
@@ -75,8 +88,9 @@ public class SnapshotService {
   public SnapshotSummaryResponse create(UUID projectId, String name, User owner) {
     projectService.getOwnedProject(projectId, owner);
     checkRoom(projectId);
-    return summary(
-        store(projectId, name.strip(), current(projectId), SnapshotKind.MANUAL, null, null));
+    Snapshot snapshot = start(projectId, name.strip(), SnapshotKind.MANUAL, null, null);
+    copyCurrent(projectId, snapshot);
+    return summary(finish(snapshot));
   }
 
   @Transactional
@@ -86,28 +100,35 @@ public class SnapshotService {
         || !(file.get("resources") instanceof List<?> list)) {
       throw new BadRequestException("The file is not a snapshot");
     }
-    checkRoom(projectId);
-    List<SavedResource> saved = new ArrayList<>();
     for (Object item : list) {
       if (!(item instanceof Map<?, ?> resource)
-          || !(resource.get("basePath") instanceof String basePath)
+          || !(resource.get("basePath") instanceof String)
           || !(resource.get("records") instanceof List<?> records)
           || !records.stream().allMatch(Map.class::isInstance)) {
         throw new BadRequestException("The file is not a snapshot");
       }
+    }
+    checkRoom(projectId);
+    String name =
+        file.get("name") instanceof String text && !text.isBlank() ? text.strip() : "Importado";
+    Snapshot snapshot = start(projectId, cut(name, NAME_MAX), SnapshotKind.MANUAL, null, null);
+    int position = 0;
+    for (Object item : list) {
+      Map<?, ?> resource = (Map<?, ?>) item;
+      String basePath = (String) resource.get("basePath");
       String idField =
           resources
               .findByProjectIdAndBasePath(projectId, basePath)
               .map(MockResource::getIdField)
               .orElse("id");
-      String name = resource.get("name") instanceof String text ? text : basePath;
+      String resourceName = resource.get("name") instanceof String text ? text : basePath;
+      position++;
+      addResource(snapshot, position, resourceName, basePath, idField);
       @SuppressWarnings("unchecked")
-      List<Map<String, Object>> typed = (List<Map<String, Object>>) records;
-      saved.add(new SavedResource(name, basePath, idField, typed));
+      List<Map<String, Object>> typed = (List<Map<String, Object>>) resource.get("records");
+      addRecords(snapshot, position, idField, typed);
     }
-    String name =
-        file.get("name") instanceof String text && !text.isBlank() ? text.strip() : "Importado";
-    return summary(store(projectId, cut(name, NAME_MAX), saved, SnapshotKind.MANUAL, null, null));
+    return summary(finish(snapshot));
   }
 
   /** Renames a snapshot. Named by hand, it is no longer a backup that can be dropped. */
@@ -130,7 +151,7 @@ public class SnapshotService {
   @Transactional
   public SnapshotRestoreResponse restore(UUID projectId, UUID id, User owner) {
     Snapshot snapshot = owned(projectId, id, owner);
-    List<SavedResource> saved = load(snapshot);
+    List<SavedResource> saved = saved(snapshot.getId());
     Optional<Snapshot> backup = autoSnapshot(projectId, SnapshotAction.RESTORE, snapshot.getName());
     int restored = 0;
     for (SavedResource resource : saved) {
@@ -140,10 +161,9 @@ public class SnapshotService {
         continue;
       }
       MockResource current = target.get();
-      data.replaceAll(current, ResourceService.checkedList(current, resource.records()));
+      restored += copy(snapshot.getId(), resource, current, MockRecord.REAL);
       current.touch(clock.instant());
       resources.save(current);
-      restored += resource.records().size();
     }
     return new SnapshotRestoreResponse(restored, backup.map(SnapshotService::summary).orElse(null));
   }
@@ -151,7 +171,7 @@ public class SnapshotService {
   /** How the records changed since the snapshot, resource by resource. */
   public SnapshotCompareResponse compare(UUID projectId, UUID id, User owner) {
     Snapshot snapshot = owned(projectId, id, owner);
-    List<SavedResource> saved = load(snapshot);
+    List<SavedResource> saved = saved(snapshot.getId());
     List<MockResource> now = resources.findAllByProjectIdOrderByBasePathAsc(projectId);
     List<SnapshotResourceDiff> diffs = new ArrayList<>();
     for (SavedResource before : saved) {
@@ -170,23 +190,32 @@ public class SnapshotService {
                 0,
                 0,
                 0,
-                before.records().size(),
+                before.count(),
                 0));
         continue;
       }
-      Map<String, String> old = keyed(before.records(), before.idField());
-      Map<String, String> current = keyed(data.records(resource), resource.getIdField());
-      int added = 0;
-      int changed = 0;
-      for (Map.Entry<String, String> entry : current.entrySet()) {
-        String was = old.get(entry.getKey());
-        if (was == null) {
-          added++;
-        } else if (!was.equals(entry.getValue())) {
-          changed++;
-        }
-      }
-      int removed = (int) old.keySet().stream().filter(key -> !current.containsKey(key)).count();
+      // Records by key on both sides: only in the current ones, only in the snapshot, or in both
+      // with other values.
+      Map<String, Object> counts =
+          jdbc.queryForMap(
+              "SELECT count(*) FILTER (WHERE s.record_key IS NULL) AS added,"
+                  + " count(*) FILTER (WHERE c.record_key IS NULL) AS removed,"
+                  + " count(*) FILTER (WHERE s.record_key IS NOT NULL AND c.record_key IS NOT NULL"
+                  + " AND s.data::jsonb IS DISTINCT FROM c.data::jsonb) AS changed,"
+                  + " count(c.record_key) AS current"
+                  + " FROM (SELECT record_key, data FROM snapshot_records"
+                  + " WHERE snapshot_id = :snapshot AND resource_position = :position) s"
+                  + " FULL JOIN (SELECT record_key, data FROM resource_records"
+                  + " WHERE resource_id = :resource AND dataset = :real) c"
+                  + " ON s.record_key = c.record_key",
+              new MapSqlParameterSource()
+                  .addValue("snapshot", snapshot.getId())
+                  .addValue("position", before.position())
+                  .addValue("resource", resource.getId())
+                  .addValue("real", MockRecord.REAL));
+      int added = number(counts.get("added"));
+      int removed = number(counts.get("removed"));
+      int changed = number(counts.get("changed"));
       diffs.add(
           new SnapshotResourceDiff(
               resource.getId(),
@@ -196,8 +225,8 @@ public class SnapshotService {
               added,
               removed,
               changed,
-              before.records().size(),
-              current.size()));
+              before.count(),
+              number(counts.get("current"))));
     }
     for (MockResource resource : now) {
       if (saved.stream().anyMatch(before -> before.basePath().equals(resource.getBasePath()))) {
@@ -219,16 +248,34 @@ public class SnapshotService {
     return new SnapshotCompareResponse(diffs);
   }
 
-  public SnapshotFile export(UUID projectId, UUID id, User owner) {
+  /**
+   * Writes the snapshot as a file that import takes, its records a chunk at a time as they are
+   * stored, so a large snapshot is never held at once.
+   */
+  public void export(UUID projectId, UUID id, User owner, OutputStream out) throws IOException {
     Snapshot snapshot = owned(projectId, id, owner);
-    return new SnapshotFile(
-        SnapshotFile.FORMAT,
-        SnapshotFile.VERSION,
-        snapshot.getName(),
-        snapshot.getCreatedAt(),
-        load(snapshot).stream()
-            .map(saved -> new SnapshotFileResource(saved.name(), saved.basePath(), saved.records()))
-            .toList());
+    List<SavedResource> saved = saved(snapshot.getId());
+    try (JsonGenerator json = jsonMapper.createGenerator(out)) {
+      json.writeStartObject();
+      json.writeStringProperty("format", SnapshotFile.FORMAT);
+      json.writeNumberProperty("version", SnapshotFile.VERSION);
+      json.writeStringProperty("name", snapshot.getName());
+      json.writeName("createdAt");
+      json.writeRawValue(jsonMapper.writeValueAsString(snapshot.getCreatedAt()));
+      json.writeArrayPropertyStart("resources");
+      for (SavedResource resource : saved) {
+        json.writeStartObject();
+        json.writeStringProperty("name", resource.name());
+        json.writeStringProperty("basePath", resource.basePath());
+        json.writeArrayPropertyStart("records");
+        forEachText(
+            snapshot.getId(), resource.position(), texts -> texts.forEach(json::writeRawValue));
+        json.writeEndArray();
+        json.writeEndObject();
+      }
+      json.writeEndArray();
+      json.writeEndObject();
+    }
   }
 
   /**
@@ -243,14 +290,9 @@ public class SnapshotService {
     if (project == null || !project.getSettings().isAutoSnapshots()) {
       return Optional.empty();
     }
-    Snapshot snapshot =
-        store(
-            projectId,
-            cut(target, NAME_MAX),
-            current(projectId),
-            SnapshotKind.AUTO,
-            action,
-            target);
+    Snapshot snapshot = start(projectId, cut(target, NAME_MAX), SnapshotKind.AUTO, action, target);
+    copyCurrent(projectId, snapshot);
+    finish(snapshot);
     List<Snapshot> autos =
         snapshots.findAllByProjectIdAndKindOrderByCreatedAtDesc(projectId, SnapshotKind.AUTO);
     int keep = project.getSettings().getAutoSnapshotsKeep();
@@ -261,18 +303,26 @@ public class SnapshotService {
     return Optional.of(snapshot);
   }
 
-  /** A snapshot's name and its records by base path, for a scenario that serves them. */
-  public Map.Entry<Snapshot, Map<String, List<Map<String, Object>>>> recordsOf(
-      UUID projectId, UUID id) {
-    Snapshot snapshot =
-        snapshots
-            .findByIdAndProjectId(id, projectId)
-            .orElseThrow(() -> ResourceNotFoundException.of("Snapshot", id));
-    Map<String, List<Map<String, Object>>> byPath = new LinkedHashMap<>();
-    for (SavedResource resource : load(snapshot)) {
-      byPath.put(resource.basePath(), resource.records());
-    }
-    return Map.entry(snapshot, byPath);
+  /** A snapshot of the project, for a scenario that serves its records. */
+  public Snapshot snapshotOf(UUID projectId, UUID id) {
+    return snapshots
+        .findByIdAndProjectId(id, projectId)
+        .orElseThrow(() -> ResourceNotFoundException.of("Snapshot", id));
+  }
+
+  /**
+   * Puts the records the snapshot kept for a resource's base path in a dataset of it, in place of
+   * the ones there; none when the snapshot has no resource at that path.
+   *
+   * @return how many records the dataset keeps now
+   */
+  @Transactional
+  public int copyInto(Snapshot snapshot, MockResource resource, UUID dataset) {
+    return saved(snapshot.getId()).stream()
+        .filter(saved -> saved.basePath().equals(resource.getBasePath()))
+        .findFirst()
+        .map(saved -> copy(snapshot.getId(), saved, resource, dataset))
+        .orElseGet(() -> data.replaceAll(resource, dataset, List.of()));
   }
 
   private Snapshot owned(UUID projectId, UUID id, User owner) {
@@ -288,52 +338,211 @@ public class SnapshotService {
     }
   }
 
-  /** The records of every resource of the project, as they are now. */
-  private List<SavedResource> current(UUID projectId) {
-    return resources.findAllByProjectIdOrderByBasePathAsc(projectId).stream()
-        .map(resource ->
-            new SavedResource(
-                resource.getName(),
-                resource.getBasePath(),
-                resource.getIdField(),
-                data.records(resource)))
-        .toList();
-  }
+  // ---------------------------------------------------------------- storing
 
-  private Snapshot store(
+  private Snapshot start(
       UUID projectId,
       String name,
-      List<SavedResource> saved,
       SnapshotKind kind,
       @Nullable SnapshotAction action,
       @Nullable String target) {
-    String json = data.write(saved);
     Snapshot snapshot = new Snapshot(projectId, name, kind);
     snapshot.setAction(action);
     snapshot.setActionTarget(target == null ? null : cut(target, 100));
-    snapshot.setResourceCount(saved.size());
-    snapshot.setRecordCount(saved.stream().mapToInt(resource -> resource.records().size()).sum());
-    snapshot.setSizeBytes(json.getBytes(StandardCharsets.UTF_8).length);
-    Snapshot stored = snapshots.saveAndFlush(snapshot);
-    snapshotData.save(new SnapshotData(stored.getId(), json));
-    return stored;
+    return snapshots.saveAndFlush(snapshot);
   }
 
-  private List<SavedResource> load(Snapshot snapshot) {
-    return snapshotData
-        .findById(snapshot.getId())
-        .map(found -> data.parse(found.getData(), SAVED))
-        .orElseThrow(() ->
-            new BusinessRuleException("The records of this snapshot are no longer available"));
+  /** Counts what the snapshot keeps, once its records are in. */
+  private Snapshot finish(Snapshot snapshot) {
+    Map<String, Object> totals =
+        jdbc.queryForMap(
+            "SELECT (SELECT count(*) FROM snapshot_resources WHERE snapshot_id = :snapshot)"
+                + " AS resources, count(*) AS records,"
+                + " coalesce(sum(octet_length(data)), 0) AS size"
+                + " FROM snapshot_records WHERE snapshot_id = :snapshot",
+            new MapSqlParameterSource("snapshot", snapshot.getId()));
+    snapshot.setResourceCount(number(totals.get("resources")));
+    snapshot.setRecordCount(number(totals.get("records")));
+    snapshot.setSizeBytes(((Number) totals.get("size")).longValue());
+    return snapshots.saveAndFlush(snapshot);
   }
 
-  /** Each record as JSON, by its key. */
-  private Map<String, String> keyed(List<Map<String, Object>> records, String idField) {
-    Map<String, String> keyed = new LinkedHashMap<>();
-    for (Map<String, Object> record : records) {
-      keyed.put(ResourceData.keyOf(record.get(idField)), data.write(record));
+  /** Copies the real records of every resource of the project into the snapshot. */
+  private void copyCurrent(UUID projectId, Snapshot snapshot) {
+    int position = 0;
+    for (MockResource resource : resources.findAllByProjectIdOrderByBasePathAsc(projectId)) {
+      position++;
+      addResource(
+          snapshot, position, resource.getName(), resource.getBasePath(), resource.getIdField());
+      jdbc.update(
+          "INSERT INTO snapshot_records"
+              + " (snapshot_id, resource_position, position, record_key, data)"
+              + " SELECT :snapshot, :position, row_number() OVER (ORDER BY r.position),"
+              + " r.record_key, r.data FROM resource_records r"
+              + " WHERE r.resource_id = :resource AND r.dataset = :real",
+          new MapSqlParameterSource()
+              .addValue("snapshot", snapshot.getId())
+              .addValue("position", position)
+              .addValue("resource", resource.getId())
+              .addValue("real", MockRecord.REAL));
     }
-    return keyed;
+  }
+
+  private void addResource(
+      Snapshot snapshot, int position, String name, String basePath, String idField) {
+    jdbc.update(
+        "INSERT INTO snapshot_resources (snapshot_id, position, name, base_path, id_field)"
+            + " VALUES (:snapshot, :position, :name, :basePath, :idField)",
+        new MapSqlParameterSource()
+            .addValue("snapshot", snapshot.getId())
+            .addValue("position", position)
+            .addValue("name", cut(name, 255))
+            .addValue("basePath", cut(basePath, 255))
+            .addValue("idField", cut(idField, 255)));
+  }
+
+  /**
+   * Adds records from a file, a chunk at a time; each needs an id, none repeated, and no more than
+   * a resource keeps.
+   */
+  private void addRecords(
+      Snapshot snapshot, int resourcePosition, String idField, List<Map<String, Object>> list) {
+    if (list.size() > data.maxRecords()) {
+      throw ResourceData.tooMany(data.maxRecords());
+    }
+    Set<String> keys = new HashSet<>();
+    List<Object[]> rows = new ArrayList<>(Math.min(list.size(), ResourceData.CHUNK));
+    long position = 0;
+    for (Map<String, Object> record : list) {
+      String key = ResourceData.keyOf(record.get(idField));
+      if (key.isEmpty() || key.length() > 255) {
+        throw new BusinessRuleException(
+            "Every record needs " + idField + ", of at most 255 characters");
+      }
+      if (!keys.add(key)) {
+        throw new BusinessRuleException(
+            idField + " must not repeat: " + key + " is in two records");
+      }
+      rows.add(
+          new Object[] {snapshot.getId(), resourcePosition, ++position, key, data.write(record)});
+      if (rows.size() >= ResourceData.CHUNK) {
+        insert(rows);
+      }
+    }
+    insert(rows);
+  }
+
+  private void insert(List<Object[]> rows) {
+    if (rows.isEmpty()) {
+      return;
+    }
+    jdbc.getJdbcTemplate().batchUpdate(INSERT_RECORD, rows);
+    rows.clear();
+  }
+
+  // ---------------------------------------------------------------- reading
+
+  private List<SavedResource> saved(UUID snapshotId) {
+    return jdbc.query(
+        "SELECT p.position, p.name, p.base_path, p.id_field,"
+            + " (SELECT count(*) FROM snapshot_records r WHERE r.snapshot_id = p.snapshot_id"
+            + " AND r.resource_position = p.position) AS records"
+            + " FROM snapshot_resources p WHERE p.snapshot_id = :snapshot ORDER BY p.position",
+        new MapSqlParameterSource("snapshot", snapshotId),
+        (row, index) ->
+            new SavedResource(
+                row.getInt(1),
+                row.getString(2),
+                row.getString(3),
+                row.getString(4),
+                row.getInt(5)));
+  }
+
+  /**
+   * Puts a resource's records from the snapshot in a dataset, in place of the ones there, a chunk
+   * at a time; each gets its key from the resource's id field as it is now.
+   */
+  private int copy(UUID snapshotId, SavedResource saved, MockResource resource, UUID dataset) {
+    if (saved.count() > data.maxRecords()) {
+      throw ResourceData.tooMany(data.maxRecords());
+    }
+    return data.replaceAll(resource, dataset, records(snapshotId, saved.position()));
+  }
+
+  /** A resource's records in the snapshot, in order, read a chunk at a time as they are needed. */
+  private Iterator<Map<String, Object>> records(UUID snapshotId, int resourcePosition) {
+    return new Iterator<>() {
+      private final Deque<String> buffer = new ArrayDeque<>();
+      private long after = Long.MIN_VALUE;
+      private boolean done;
+
+      @Override
+      public boolean hasNext() {
+        if (buffer.isEmpty() && !done) {
+          List<Long> positions = new ArrayList<>();
+          jdbc.query(
+              "SELECT position, data FROM snapshot_records"
+                  + " WHERE snapshot_id = :snapshot AND resource_position = :resource"
+                  + " AND position > :after ORDER BY position LIMIT :chunk",
+              new MapSqlParameterSource()
+                  .addValue("snapshot", snapshotId)
+                  .addValue("resource", resourcePosition)
+                  .addValue("after", after)
+                  .addValue("chunk", ResourceData.CHUNK),
+              row -> {
+                positions.add(row.getLong(1));
+                buffer.add(row.getString(2));
+              });
+          done = positions.size() < ResourceData.CHUNK;
+          if (!positions.isEmpty()) {
+            after = positions.getLast();
+          }
+        }
+        return !buffer.isEmpty();
+      }
+
+      @Override
+      public Map<String, Object> next() {
+        if (!hasNext()) {
+          throw new NoSuchElementException();
+        }
+        return data.read(buffer.removeFirst());
+      }
+    };
+  }
+
+  private void forEachText(
+      UUID snapshotId, int resourcePosition, java.util.function.Consumer<List<String>> chunk) {
+    long after = Long.MIN_VALUE;
+    while (true) {
+      List<String> texts = new ArrayList<>(ResourceData.CHUNK);
+      long[] last = {after};
+      jdbc.query(
+          "SELECT position, data FROM snapshot_records"
+              + " WHERE snapshot_id = :snapshot AND resource_position = :resource"
+              + " AND position > :after ORDER BY position LIMIT :chunk",
+          new MapSqlParameterSource()
+              .addValue("snapshot", snapshotId)
+              .addValue("resource", resourcePosition)
+              .addValue("after", after)
+              .addValue("chunk", ResourceData.CHUNK),
+          row -> {
+            last[0] = row.getLong(1);
+            texts.add(row.getString(2));
+          });
+      if (texts.isEmpty()) {
+        return;
+      }
+      chunk.accept(texts);
+      if (texts.size() < ResourceData.CHUNK) {
+        return;
+      }
+      after = last[0];
+    }
+  }
+
+  private static int number(@Nullable Object value) {
+    return value == null ? 0 : ((Number) value).intValue();
   }
 
   private static String cut(String text, int max) {

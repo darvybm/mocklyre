@@ -7,8 +7,7 @@ import com.darvybm.mockupapi.exception.BadRequestException;
 import com.darvybm.mockupapi.model.entity.MockEndpoint;
 import com.darvybm.mockupapi.model.entity.User;
 import com.darvybm.mockupapi.repository.MockEndpointRepository;
-import com.darvybm.mockupapi.repository.RequestLogRepository;
-import com.darvybm.mockupapi.repository.RequestLogRepository.UsageRow;
+import com.darvybm.mockupapi.service.EndpointUsageStore.Row;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -26,8 +25,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Usage of a project's endpoints per day, counted from the inspector's request logs. Days are UTC
- * dates, today included. Logs are kept for a limited time, so the report cannot go further back.
+ * Usage of a project's endpoints per day, from the counters kept for each request answered. Days
+ * are UTC dates, today included; counters go back {@value #MAX_DAYS} days.
  */
 @Service
 @RequiredArgsConstructor
@@ -35,7 +34,7 @@ public class UsageService {
 
   public static final int MAX_DAYS = 30;
 
-  private final RequestLogRepository logs;
+  private final EndpointUsageStore usage;
   private final MockEndpointRepository endpoints;
   private final ProjectService projectService;
   private final Clock clock;
@@ -50,39 +49,34 @@ public class UsageService {
     LocalDate first = today.minusDays(days - 1L);
     List<LocalDate> dates = Stream.iterate(first, day -> day.plusDays(1)).limit(days).toList();
 
-    Map<UUID, List<UsageRow>> byEndpoint =
-        logs.findUsageSince(projectId, first.atStartOfDay(ZoneOffset.UTC).toInstant()).stream()
-            .collect(Collectors.groupingBy(UsageRow::endpointId));
+    Map<UUID, List<Row>> byEndpoint =
+        usage.since(projectId, first).stream().collect(Collectors.groupingBy(Row::endpointId));
 
-    List<EndpointUsage> usage =
+    List<EndpointUsage> report =
         endpoints.findAllByProjectId(projectId, Pageable.unpaged()).stream()
             .map(endpoint ->
                 usage(endpoint, byEndpoint.getOrDefault(endpoint.getId(), List.of()), first, days))
             .toList();
-    return new UsageReportResponse(dates, usage);
+    return new UsageReportResponse(dates, report);
   }
 
   private static EndpointUsage usage(
-      MockEndpoint endpoint, List<UsageRow> rows, LocalDate first, int days) {
+      MockEndpoint endpoint, List<Row> rows, LocalDate first, int days) {
     int[] daily = new int[days];
     Map<UUID, Integer> perResponse = new HashMap<>();
+    int requests = 0;
     int errors = 0;
     long latency = 0;
-    for (UsageRow row : rows) {
-      long index =
-          ChronoUnit.DAYS.between(first, LocalDate.ofInstant(row.handledAt(), ZoneOffset.UTC));
+    for (Row row : rows) {
+      long index = ChronoUnit.DAYS.between(first, row.day());
       if (index >= 0 && index < days) {
-        daily[(int) index]++;
+        daily[(int) index] += row.requests();
       }
-      if (row.responseId() != null) {
-        perResponse.merge(row.responseId(), 1, Integer::sum);
-      }
-      if (row.status() >= 400) {
-        errors++;
-      }
-      latency += row.durationMs();
+      perResponse.merge(row.responseId(), row.requests(), Integer::sum);
+      requests += row.requests();
+      errors += row.errors();
+      latency += row.latencyMs();
     }
-    int requests = rows.size();
     List<ResponseCount> responses =
         endpoint.getResponses().stream()
             .map(response ->

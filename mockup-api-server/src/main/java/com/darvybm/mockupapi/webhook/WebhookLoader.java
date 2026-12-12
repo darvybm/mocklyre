@@ -120,12 +120,13 @@ public class WebhookLoader {
       case WebhookTrigger.Resource resource -> {
         MockResource found =
             setup.resourceId() == null ? null : resources.findById(setup.resourceId()).orElse(null);
-        List<Map<String, Object>> records =
-            found == null ? List.of() : data.records(found, setup.dataset());
-        if (records.isEmpty()) {
+        Object record =
+            found == null
+                ? null
+                : data.any(found, setup.dataset(), ThreadLocalRandom.current()).orElse(null);
+        if (record == null) {
           yield Map.of();
         }
-        Object record = records.get(ThreadLocalRandom.current().nextInt(records.size()));
         yield setup.names().out(record) instanceof Map<?, ?> map
             ? (Map<String, Object>) map
             : Map.of();

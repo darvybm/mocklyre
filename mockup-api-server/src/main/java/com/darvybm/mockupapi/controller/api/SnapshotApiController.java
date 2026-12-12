@@ -8,13 +8,20 @@ import com.darvybm.mockupapi.dto.response.SnapshotSummaryResponse;
 import com.darvybm.mockupapi.security.CurrentUserProvider;
 import com.darvybm.mockupapi.service.SnapshotService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -102,10 +109,23 @@ public class SnapshotApiController {
     return snapshotService.compare(projectId, id, currentUser.getCurrentUser());
   }
 
-  @Operation(summary = "Export a snapshot", description = "As a file that import takes.")
+  @Operation(
+      summary = "Export a snapshot",
+      description = "As a file that import takes, written as its records are read.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "OK",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              schema = @Schema(implementation = SnapshotFile.class)))
   @ProblemResponses({400, 404, 422})
   @GetMapping("/{id}/export")
-  public SnapshotFile exportSnapshot(@PathVariable UUID projectId, @PathVariable UUID id) {
-    return snapshotService.export(projectId, id, currentUser.getCurrentUser());
+  public void exportSnapshot(
+      @PathVariable UUID projectId, @PathVariable UUID id, HttpServletResponse response)
+      throws IOException {
+    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+    response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+    snapshotService.export(projectId, id, currentUser.getCurrentUser(), response.getOutputStream());
   }
 }
