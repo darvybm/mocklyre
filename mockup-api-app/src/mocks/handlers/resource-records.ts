@@ -24,8 +24,8 @@ import { autoSnapshot } from "./snapshots";
 type ResourceRecord = Schemas["ResourceRecord"];
 
 const PATH = "/api/projects/:projectId/resources/:id/records";
-/** Most records a resource keeps; regenerating or importing more is refused. */
-export const MAX_RECORDS = 1000;
+/** Most records a resource keeps, as the server keeps by default; past it, more are refused. */
+export const MAX_RECORDS = 100_000;
 
 /** The resource of a request, or the response that says why there is none. */
 function resourceOf(params: Record<string, string | readonly string[] | undefined>) {
@@ -68,7 +68,10 @@ function touch(resource: StoredResource) {
   db.commit();
 }
 
-const toDetail = ({ records: _records, ...resource }: StoredResource) => resource;
+const toDetail = ({ records: _records, ...resource }: StoredResource) => ({
+  ...resource,
+  recordLimit: MAX_RECORDS,
+});
 
 const normalize = (text: string) =>
   text

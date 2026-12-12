@@ -55,8 +55,8 @@ import { RecordPanel } from "./RecordPanel";
 
 type View = "table" | "json";
 
-/** Most records regenerating can make, as the server allows. */
-const MAX_RECORDS = 1000;
+/** Most records the JSON view opens: past it they stay in the server, paged in the table. */
+export const JSON_VIEW_MAX = 5000;
 
 const errorText = (error: unknown, fallback: string) =>
   error instanceof ApiError ? (error.detail ?? fallback) : fallback;
@@ -419,7 +419,13 @@ export function DataTab({
       {toolbar}
 
       {view === "json" ? (
-        <JsonView projectId={projectId} resource={resource} />
+        resource.recordCount > JSON_VIEW_MAX ? (
+          <Alert tone="info">
+            {t("resources.data.jsonTooMany", { max: JSON_VIEW_MAX.toLocaleString() })}
+          </Alert>
+        ) : (
+          <JsonView projectId={projectId} resource={resource} />
+        )
       ) : records.isPending ? (
         <Skeleton className="h-96 w-full rounded-2xl" />
       ) : records.isError ? (
@@ -703,7 +709,9 @@ export function DataTab({
               </DialogClose>
               <Button
                 disabled={
-                  regenerate.isPending || !/^\d+$/.test(count) || Number(count) > MAX_RECORDS
+                  regenerate.isPending ||
+                  !/^\d+$/.test(count) ||
+                  Number(count) > resource.recordLimit
                 }
                 onClick={() =>
                   regenerate.mutate(Number(count), {
@@ -731,10 +739,10 @@ export function DataTab({
             <input
               type="number"
               min={0}
-              max={MAX_RECORDS}
+              max={resource.recordLimit}
               value={count}
               onChange={(event) => setCount(event.target.value)}
-              aria-invalid={!/^\d+$/.test(count) || Number(count) > MAX_RECORDS}
+              aria-invalid={!/^\d+$/.test(count) || Number(count) > resource.recordLimit}
               className={cn(INPUT_CLASS, "h-10 w-40 font-mono tabular-nums")}
             />
           </label>

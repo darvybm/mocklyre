@@ -18,7 +18,8 @@ import {
 } from "../http";
 import type { StoredProject, StoredScenario } from "../types";
 import { ownedProject } from "./projects";
-import { MAX_RECORDS } from "./resource-records";
+/** Records the bulk template makes for each resource, as the server does. */
+const BULK_RECORDS = 5000;
 import { stopSequences, syncSequences } from "./scenario-sequences";
 
 type ScenarioTemplate = Schemas["ScenarioTemplate"];
@@ -103,7 +104,7 @@ function dataFor(projectId: string, request: ScenarioDataRequest): ScenarioData 
   const perResource = (count: number) => {
     if (template === "EMPTY") return 0;
     if (template === "SINGLE") return Math.min(1, count);
-    if (template === "BULK") return MAX_RECORDS;
+    if (template === "BULK") return BULK_RECORDS;
     return count;
   };
   return {
