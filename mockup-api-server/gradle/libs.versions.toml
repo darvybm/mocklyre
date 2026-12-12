@@ -6,6 +6,10 @@ springdoc = "3.2.1"
 spotless = "8.12.0"
 google-java-format = "2.0.0"
 datafaker = "3.0.0"
+jnats = "2.27.0"
+paho-mqtt = "1.2.5"
+avro = "1.12.2"
+zstd-jni = "1.5.7-17"
 
 [libraries]
 jjwt-api = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
@@ -15,6 +19,11 @@ jjwt-jackson = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
 datafaker = { module = "net.datafaker:datafaker", version.ref = "datafaker" }
 
 springdoc-openapi = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+
+jnats = { module = "io.nats:jnats", version.ref = "jnats" }
+paho-mqtt = { module = "org.eclipse.paho:org.eclipse.paho.client.mqttv3", version.ref = "paho-mqtt" }
+avro = { module = "org.apache.avro:avro", version.ref = "avro" }
+zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstd-jni" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

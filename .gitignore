@@ -35,3 +35,6 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Mockeus server data (the generated secret key) ###
+mockup-api-server/data/

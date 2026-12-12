@@ -36,6 +36,16 @@ dependencies {
     // Fake data for the records of mock resources
     implementation(libs.datafaker)
 
+    // Drivers of the services that connections reach (Connectors and destinations)
+    implementation("org.apache.kafka:kafka-clients")
+    implementation("com.rabbitmq:amqp-client")
+    implementation("io.lettuce:lettuce-core")
+    implementation(libs.jnats)
+    implementation(libs.paho.mqtt)
+    implementation(libs.avro)
+    implementation(libs.zstd.jni)
+    runtimeOnly("com.mysql:mysql-connector-j")
+
     implementation(libs.jjwt.api)
     runtimeOnly(libs.jjwt.impl)
     runtimeOnly(libs.jjwt.jackson)
@@ -54,6 +64,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-kafka")
+    testImplementation("org.testcontainers:testcontainers-rabbitmq")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

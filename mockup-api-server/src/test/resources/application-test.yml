@@ -17,3 +17,9 @@ mockupapi:
   inspector:
     # Record requests in place, inside the test transaction
     async: false
+
+  connectors:
+    # A fixed key, so tests never write a key file
+    secret-key: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+    timeout-ms: 5000
+    attempts: 2
