@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { recordsRanges } from "./document";
+import { recordsRanges, serializeDocument } from "./document";
 
 const folded = (text: string) =>
   recordsRanges(text).map(({ from, to }) => text.slice(0, from) + "…" + text.slice(to));
@@ -31,5 +31,14 @@ describe("recordsRanges", () => {
 
   it("leaves documents without records alone", () => {
     expect(recordsRanges('{\n  "name": "A"\n}\n')).toEqual([]);
+  });
+});
+
+describe("serializeDocument", () => {
+  it("writes an object used twice in full, without YAML anchors", () => {
+    const shared = { active: [], percent: 2 };
+    const text = serializeDocument({ a: shared, b: shared }, "YAML");
+    expect(text).not.toMatch(/[&*]a1/);
+    expect(text).toBe("a:\n  active: []\n  percent: 2\nb:\n  active: []\n  percent: 2\n");
   });
 });

@@ -179,11 +179,14 @@ export function parseDocument(
   return { ok: true, format, document: raw as PortableDocument };
 }
 
-/** Writes a document as pretty JSON or as YAML. */
+/**
+ * Writes a document as pretty JSON or as YAML. An object used twice is written twice, not as an
+ * anchor and an alias: the document is read and edited by people.
+ */
 export function serializeDocument(document: unknown, format: PortableFormat) {
   return format === "JSON"
     ? `${JSON.stringify(document, null, 2)}\n`
-    : stringifyYaml(document, { lineWidth: 0 });
+    : stringifyYaml(document, { lineWidth: 0, aliasDuplicateObjects: false });
 }
 
 /** The pieces a document carries, the project's included. */
