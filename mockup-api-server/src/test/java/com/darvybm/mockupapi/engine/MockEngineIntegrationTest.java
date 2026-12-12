@@ -170,6 +170,54 @@ class MockEngineIntegrationTest {
   }
 
   @Test
+  void fillsTheVariablesOfTemplatedBodies() throws Exception {
+    String body =
+        """
+        {"id": {{request.path.id}}, "page": {{request.query.page}}, "role": "{{request.header.X-Role}}",
+         "name": {{request.body.user.name}}, "tags": {{request.body.tags}}, "missing": {{request.query.none}},
+         "greeting": "Hola {{request.body.user.name}}", "author": {{faker.person.fullName}},
+         "ref": "{{uuid}}", "at": "{{now}}", "raw": "{{nope.thing}}"}
+        """;
+    endpoint(
+        HttpMethod.POST,
+        "/books/{id}",
+        new ResponseRequest(
+            "Default",
+            true,
+            1,
+            null,
+            200,
+            "application/json",
+            null,
+            body,
+            true,
+            0,
+            0,
+            0,
+            null,
+            null));
+
+    mockMvc
+        .perform(
+            post(base + "/books/42?page=3")
+                .header("X-Role", "a\"dmin")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"user\": {\"name\": \"Ana \\\"A\\\"\"}, \"tags\": [\"x\", 2]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(42))
+        .andExpect(jsonPath("$.page").value(3))
+        .andExpect(jsonPath("$.role").value("a\"dmin"))
+        .andExpect(jsonPath("$.name").value("Ana \"A\""))
+        .andExpect(jsonPath("$.tags[1]").value(2))
+        .andExpect(jsonPath("$.missing").isEmpty())
+        .andExpect(jsonPath("$.greeting").value("Hola Ana \"A\""))
+        .andExpect(jsonPath("$.author").isString())
+        .andExpect(jsonPath("$.ref").value(org.hamcrest.Matchers.hasLength(36)))
+        .andExpect(jsonPath("$.at").isString())
+        .andExpect(jsonPath("$.raw").value("{{nope.thing}}"));
+  }
+
+  @Test
   void prefersLiteralRoutesOverParameters() throws Exception {
     endpoint(HttpMethod.GET, "/books/{id}", "{\"kind\": \"by-id\"}");
     endpoint(HttpMethod.GET, "/books/featured", "{\"kind\": \"featured\"}");

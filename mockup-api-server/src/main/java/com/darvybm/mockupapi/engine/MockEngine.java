@@ -142,13 +142,8 @@ public class MockEngine {
     byte[] body =
         "HEAD".equals(request.method()) || plan.body() == null
             ? new byte[0]
-            : render(plan.body()).getBytes(StandardCharsets.UTF_8);
+            : plan.body().getBytes(StandardCharsets.UTF_8);
     return new EngineResponse(plan.status(), headers, body);
-  }
-
-  /** Extension point for response templates; bodies are currently sent as defined. */
-  private String render(String body) {
-    return body;
   }
 
   private EngineResponse withCors(
