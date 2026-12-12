@@ -35,6 +35,7 @@ dependencies {
 
     // Fake data for the records of mock resources
     implementation(libs.datafaker)
+    implementation("tools.jackson.dataformat:jackson-dataformat-yaml")
 
     // Drivers of the services that connections reach (Connectors and destinations)
     implementation("org.apache.kafka:kafka-clients")
@@ -75,6 +76,14 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+// Packages a built web app (the dist folder of mockup-api-app) inside the jar, so one process
+// serves the app, its API and the mocks: ./gradlew bootJar -PappDist=../mockup-api-app/dist
+providers.gradleProperty("appDist").orNull?.let { dist ->
+    tasks.processResources {
+        from(dist) { into("static") }
+    }
 }
 
 spotless {

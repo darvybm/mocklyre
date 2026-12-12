@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/.vitest
+**/build
+**/.gradle
+**/data
+.git
+.impeccable
+docs

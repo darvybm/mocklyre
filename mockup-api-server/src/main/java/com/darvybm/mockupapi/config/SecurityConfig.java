@@ -54,9 +54,14 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 @EnableMethodSecurity
 public class SecurityConfig {
 
+  /**
+   * The packaged web app keeps its scripts to its own files; its editor and popovers set styles at
+   * runtime, so inline styles are allowed.
+   */
   static final String CONTENT_SECURITY_POLICY =
-      "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; "
-          + "form-action 'self'; frame-ancestors 'none'";
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+          + "font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; "
+          + "frame-ancestors 'none'";
 
   /** Swagger UI sets inline styles at runtime; scripts stay restricted to the application. */
   static final String DOCS_CONTENT_SECURITY_POLICY =
@@ -125,7 +130,7 @@ public class SecurityConfig {
       throws Exception {
     return http.securityMatcher("/api/**")
         .authorizeHttpRequests(auth ->
-            auth.requestMatchers("/api/auth/**")
+            auth.requestMatchers("/api/auth/**", "/api/public/**")
                 .permitAll()
                 .requestMatchers("/api/admin/**")
                 .hasRole(ADMIN)
@@ -158,7 +163,7 @@ public class SecurityConfig {
   @Bean
   @Order(3)
   public SecurityFilterChain fallbackSecurityFilterChain(HttpSecurity http) throws Exception {
-    // Nothing is served outside the chains above, so there is no state or data to protect here.
+    // Outside the chains above there are only the web app's files: no state or data to protect.
     return http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
         .csrf(AbstractHttpConfigurer::disable)
         .sessionManagement(
