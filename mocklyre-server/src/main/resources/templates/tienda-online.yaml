@@ -1,0 +1,121 @@
+mocklyre: 1
+kind: project
+template:
+  id: tienda-online
+  title: Tienda online
+  description: Catálogo de productos, pedidos que se guardan al crearlos y pagarlos, y un cupón de descuento para probar el carrito.
+  category: comercio
+  icon: cart
+  tags: [e-commerce, catálogo, pedidos]
+  variables:
+    - key: storeName
+      label: Nombre de la tienda
+      default: Mi tienda
+    - key: currency
+      label: Moneda
+      default: MXN
+      options: [MXN, USD, EUR]
+    - key: coupon
+      label: Cupón válido
+      default: DESCUENTO10
+spec:
+  name: "{{template.storeName}}"
+  description: Tienda online creada desde la plantilla.
+  settings: null
+items:
+  - kind: resource
+    spec:
+      name: Productos
+      icon: null
+      basePath: /products
+      operations: [LIST, GET, CREATE, REPLACE, UPDATE, DELETE]
+      fields:
+        - { name: id, type: INTEGER, generator: null, args: [], required: true, unique: true, references: null }
+        - { name: name, type: STRING, generator: commerce.productName, args: [], required: true, unique: false, references: null }
+        - { name: category, type: STRING, generator: commerce.department, args: [], required: true, unique: false, references: null }
+        - { name: price, type: NUMBER, generator: commerce.price, args: [5, 500, 2], required: true, unique: false, references: null }
+        - { name: currency, type: STRING, generator: fixed, args: [], value: "{{template.currency}}", required: true, unique: false, references: null }
+        - { name: stock, type: INTEGER, generator: number.int, args: [0, 200], required: true, unique: false, references: null }
+  - kind: resource
+    spec:
+      name: Pedidos
+      icon: null
+      basePath: /orders
+      operations: []
+      fields:
+        - { name: id, type: INTEGER, generator: null, args: [], required: true, unique: true, references: null }
+        - { name: customer, type: STRING, generator: person.fullName, args: [], required: true, unique: false, references: null }
+        - { name: email, type: STRING, generator: internet.email, args: [], required: true, unique: false, references: null }
+        - { name: productId, type: INTEGER, generator: null, args: [], required: true, unique: false, references: /products }
+        - { name: total, type: NUMBER, generator: commerce.price, args: [20, 2000, 2], required: true, unique: false, references: null }
+        - { name: status, type: STRING, generator: oneOf, args: [pendiente, pagado, enviado, entregado], required: true, unique: false, references: null }
+  - kind: endpoint
+    spec:
+      name: Listar pedidos
+      collection: Pedidos
+      method: GET
+      pathTemplate: /orders
+      enabled: true
+      authMode: INHERIT
+      responses:
+        - { name: OK, defaultResponse: true, statusCode: 200, contentType: application/json, rules: [],
+            source: { resourcePath: /orders, action: LIST, key: null, filters: null, fields: null, changes: null } }
+  - kind: endpoint
+    spec:
+      name: Un pedido
+      collection: Pedidos
+      method: GET
+      pathTemplate: /orders/{id}
+      enabled: true
+      authMode: INHERIT
+      responses:
+        - { name: OK, defaultResponse: true, statusCode: 200, contentType: application/json, rules: [],
+            source: { resourcePath: /orders, action: GET, key: "{{request.path.id}}", filters: null, fields: null, changes: null } }
+  - kind: endpoint
+    spec:
+      name: Crear pedido
+      collection: Pedidos
+      method: POST
+      pathTemplate: /orders
+      enabled: true
+      authMode: INHERIT
+      responses:
+        - { name: Creado, defaultResponse: true, statusCode: 201, contentType: application/json, rules: [],
+            source: { resourcePath: /orders, action: CREATE, key: null, filters: null, fields: null, changes: null } }
+  - kind: endpoint
+    spec:
+      name: Pagar pedido
+      description: Marca el pedido como pagado y lo devuelve.
+      collection: Pedidos
+      method: POST
+      pathTemplate: /orders/{id}/pay
+      enabled: true
+      authMode: INHERIT
+      responses:
+        - { name: Pagado, defaultResponse: true, statusCode: 200, contentType: application/json, rules: [],
+            source: { resourcePath: /orders, action: UPDATE, key: "{{request.path.id}}", filters: null, fields: null, changes: '{"status": "pagado"}' } }
+  - kind: endpoint
+    spec:
+      name: Aplicar cupón
+      description: "Acepta el cupón {{template.coupon}}; cualquier otro responde 422."
+      collection: Carrito
+      method: POST
+      pathTemplate: /cart/coupons
+      enabled: true
+      authMode: INHERIT
+      responses:
+        - name: Cupón no válido
+          defaultResponse: true
+          statusCode: 422
+          contentType: application/json
+          body: '{"error": "El cupón no es válido"}'
+          rules: []
+        - name: Cupón aplicado
+          defaultResponse: false
+          priority: 1
+          matchMode: ALL
+          statusCode: 200
+          contentType: application/json
+          body: '{"code": "{{template.coupon}}", "discountPercent": 10}'
+          rules:
+            - { source: BODY, key: $.code, operator: EQUALS, value: "{{template.coupon}}" }

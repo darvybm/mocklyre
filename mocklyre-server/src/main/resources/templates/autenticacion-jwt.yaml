@@ -1,0 +1,115 @@
+mocklyre: 1
+kind: project
+template:
+  id: autenticacion-jwt
+  title: Autenticación con JWT
+  description: Login con usuario y contraseña, perfil que pide el token, renovarlo y cerrar sesión, con sus errores.
+  category: autenticación
+  icon: lock
+  tags: [login, jwt, sesión]
+  variables:
+    - key: email
+      label: Correo que entra
+      default: ana@ejemplo.com
+    - key: password
+      label: Contraseña que entra
+      default: secreto123
+spec:
+  name: Autenticación
+  description: Un login con JWT creado desde la plantilla.
+  settings: null
+items:
+  - kind: endpoint
+    spec:
+      name: Iniciar sesión
+      description: "Entra con {{template.email}} y {{template.password}}; cualquier otra combinación responde 401."
+      collection: Sesión
+      method: POST
+      pathTemplate: /auth/login
+      enabled: true
+      authMode: NONE
+      responses:
+        - name: Credenciales incorrectas
+          defaultResponse: true
+          statusCode: 401
+          contentType: application/json
+          body: '{"error": "invalid_credentials", "message": "Correo o contraseña incorrectos"}'
+          rules: []
+        - name: Sesión iniciada
+          defaultResponse: false
+          priority: 1
+          matchMode: ALL
+          statusCode: 200
+          contentType: application/json
+          templated: true
+          body: |-
+            {
+              "accessToken": "eyJhbGciOiJIUzI1NiJ9.{{uuid}}",
+              "refreshToken": "{{uuid}}",
+              "tokenType": "Bearer",
+              "expiresIn": 3600
+            }
+          rules:
+            - { source: BODY, key: $.email, operator: EQUALS, value: "{{template.email}}" }
+            - { source: BODY, key: $.password, operator: EQUALS, value: "{{template.password}}" }
+  - kind: endpoint
+    spec:
+      name: Mi perfil
+      description: Responde el perfil cuando la petición trae Authorization; sin él, 401.
+      collection: Sesión
+      method: GET
+      pathTemplate: /auth/me
+      enabled: true
+      authMode: NONE
+      responses:
+        - name: Sin token
+          defaultResponse: true
+          statusCode: 401
+          contentType: application/json
+          body: '{"error": "unauthorized", "message": "Falta el token"}'
+          rules: []
+        - name: Perfil
+          defaultResponse: false
+          priority: 1
+          matchMode: ALL
+          statusCode: 200
+          contentType: application/json
+          templated: true
+          body: |-
+            {
+              "id": "{{uuid}}",
+              "email": "{{template.email}}",
+              "name": "{{faker.person.fullName}}"
+            }
+          rules:
+            - { source: HEADER, key: Authorization, operator: CONTAINS, value: Bearer }
+  - kind: endpoint
+    spec:
+      name: Renovar token
+      collection: Sesión
+      method: POST
+      pathTemplate: /auth/refresh
+      enabled: true
+      authMode: NONE
+      responses:
+        - name: Token renovado
+          defaultResponse: true
+          statusCode: 200
+          contentType: application/json
+          templated: true
+          body: |-
+            {
+              "accessToken": "eyJhbGciOiJIUzI1NiJ9.{{uuid}}",
+              "expiresIn": 3600
+            }
+          rules: []
+  - kind: endpoint
+    spec:
+      name: Cerrar sesión
+      collection: Sesión
+      method: POST
+      pathTemplate: /auth/logout
+      enabled: true
+      authMode: NONE
+      responses:
+        - { name: Sesión cerrada, defaultResponse: true, statusCode: 204, contentType: application/json, rules: [] }

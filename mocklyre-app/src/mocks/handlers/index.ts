@@ -20,6 +20,7 @@ import { projectScenarioHandlers } from "./project-scenarios";
 import { sequenceHandlers } from "./scenario-sequences";
 import { snapshotHandlers } from "./snapshots";
 import { webhookHandlers } from "./webhooks";
+import { templateHandlers } from "./templates";
 
 /**
  * Applies the active scenario before the real handlers run. Returning nothing lets the request
@@ -44,6 +45,7 @@ export const handlers = [
   ...portabilityHandlers,
   ...docsHandlers,
   ...overviewHandlers,
+  ...templateHandlers,
   ...projectHandlers,
   ...endpointHandlers,
   ...resourceRecordHandlers,

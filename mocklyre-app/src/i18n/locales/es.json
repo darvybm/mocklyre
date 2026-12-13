@@ -399,6 +399,20 @@
       "description": "Ningún proyecto coincide con «{{query}}».",
       "filtered": "Ningún proyecto coincide con este filtro."
     },
+    "templates": {
+      "choose": "Plantilla",
+      "loadError": "No pudimos cargar las plantillas. Inténtalo de nuevo.",
+      "pieces": {
+        "resources_one": "{{count}} recurso",
+        "resources_other": "{{count}} recursos",
+        "endpoints_one": "{{count}} p-endpoint",
+        "endpoints_other": "{{count}} p-endpoints",
+        "streams_one": "{{count}} stream",
+        "streams_other": "{{count}} streams",
+        "webhooks_one": "{{count}} webhook",
+        "webhooks_other": "{{count}} webhooks"
+      }
+    },
     "create": {
       "title": "Crea tu API simulada",
       "description": "Un proyecto agrupa los recursos y p-endpoints de una API, con su propia URL de mock.",
