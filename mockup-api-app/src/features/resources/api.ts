@@ -229,6 +229,28 @@ export function useReplaceRecords(projectId: string, id: string) {
   });
 }
 
+/**
+ * Imports a JSON file of records as it is: the server reads it as it arrives and streams the
+ * records to the database, so the browser never sends them as a parsed list. REPLACE keeps the old
+ * records as an automatic snapshot; APPEND adds the file's after them.
+ */
+export function useImportRecords(projectId: string, id: string) {
+  const refresh = useRefreshRecords(projectId, id);
+  return useMutation({
+    mutationFn: ({ file, mode = "REPLACE" }: { file: File; mode?: "REPLACE" | "APPEND" }) =>
+      withSnapshot(
+        api.POST("/api/projects/{projectId}/resources/{id}/records/import", {
+          params: { path: { projectId, id }, query: { mode } },
+          // The file goes as it is, not serialized again.
+          body: [],
+          bodySerializer: () => file,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    onSuccess: ({ data }) => refresh(data),
+  });
+}
+
 /** A change to the records, with the snapshot the server took just before it, if any. */
 async function withSnapshot<T>(call: Parameters<typeof requestWithResponse<T>>[0]) {
   const { data, response } = await requestWithResponse(call);

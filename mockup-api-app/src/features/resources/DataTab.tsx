@@ -43,6 +43,7 @@ import {
   useRecord,
   useRecords,
   useRegenerateRecords,
+  useImportRecords,
   useReplaceRecords,
   type ResourceDetail,
   type ResourceRecord,
@@ -249,7 +250,8 @@ export function DataTab({
   const [confirmDelete, setConfirmDelete] = useState<string[] | null>(null);
   const [regenerating, setRegenerating] = useState(false);
   const [count, setCount] = useState(String(resource.recordCount || 20));
-  const [importing, setImporting] = useState<ResourceRecord[] | null>(null);
+  // The file to import and how many records it has, counted when it was checked.
+  const [importing, setImporting] = useState<{ file: File; count: number } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const records = useRecords(projectId, resource.id, { page, size, q });
@@ -257,7 +259,7 @@ export function DataTab({
   const create = useCreateRecord(projectId, resource.id);
   const remove = useDeleteRecords(projectId, resource.id);
   const regenerate = useRegenerateRecords(projectId, resource.id);
-  const replace = useReplaceRecords(projectId, resource.id);
+  const importRecords = useImportRecords(projectId, resource.id);
   const undo = useUndoToast(projectId);
 
   const idField = resource.idField;
@@ -312,7 +314,7 @@ export function DataTab({
       const list: unknown[] = Array.isArray(parsed) ? parsed : [parsed];
       const imported = list.filter(isRecord);
       if (imported.length !== list.length) throw new Error("shape");
-      setImporting(imported);
+      setImporting({ file, count: imported.length });
     } catch {
       toast.error(t("resources.data.importInvalid"));
     }
@@ -759,7 +761,7 @@ export function DataTab({
           title={t("resources.data.importTitle")}
           description={t("resources.data.importDescription", {
             current: resource.recordCount,
-            count: importing?.length ?? 0,
+            count: importing?.count ?? 0,
           })}
           footer={
             <>
@@ -767,17 +769,21 @@ export function DataTab({
                 <Button variant="secondary">{t("common.cancel")}</Button>
               </DialogClose>
               <Button
-                disabled={replace.isPending}
+                disabled={importRecords.isPending || importing === null}
                 onClick={() =>
-                  replace.mutate(importing ?? [], {
-                    onSuccess: ({ snapshotId }) => {
-                      setImporting(null);
-                      setSelected(new Set());
-                      setPage(0);
-                      undo(t("resources.data.replaced"), undefined, snapshotId);
+                  importing &&
+                  importRecords.mutate(
+                    { file: importing.file },
+                    {
+                      onSuccess: ({ snapshotId }) => {
+                        setImporting(null);
+                        setSelected(new Set());
+                        setPage(0);
+                        undo(t("resources.data.replaced"), undefined, snapshotId);
+                      },
+                      onError: (error) => toast.error(errorText(error, t("errors.unexpected"))),
                     },
-                    onError: (error) => toast.error(errorText(error, t("errors.unexpected"))),
-                  })
+                  )
                 }
               >
                 {t("resources.data.importConfirm")}
