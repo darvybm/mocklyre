@@ -1,0 +1,60 @@
+export const description = "Dispara un flujo de Zapier con cada evento, por su webhook.";
+
+# Zapier
+
+Zapier es la plataforma de automatización más conocida: conecta miles de apps con _Zaps_ que se disparan con un trigger. Con este conector, cada evento de Mocklyre llega a un webhook de Zapier y dispara tu flujo.
+
+## Qué puedes probar
+
+- Probar un flujo de Zapier de punta a punta con datos realistas, sin esperar a la app real.
+- Ver cómo se porta el flujo con muchos eventos seguidos, o con eventos raros.
+- Conectar Mocklyre con cualquier app que el flujo sepa usar: hojas de cálculo, CRM, correo.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Zapier**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo           | Qué poner                                 |
+| --------------- | ----------------------------------------- |
+| URL del webhook | La URL del webhook de Zapier. Es secreta. |
+
+**Probar conexión** hace un `HEAD` a la URL: solo falla si no responde o rechaza el acceso.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Zapier:
+
+| Opción  | Valor                                                                                |
+| ------- | ------------------------------------------------------------------------------------ |
+| Evento  | Un nombre que viaja con cada evento, como `lectura`, para distinguirlos en el flujo. |
+| Formato | JSON                                                                                 |
+| Envío   | De uno en uno, sin comprimir, en cuanto ocurre cada evento.                          |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada evento es una petición `POST` con un JSON que envuelve el evento y el nombre que le diste en el destino:
+
+```json
+{
+  "event": "lectura",
+  "data": {
+    "sensorId": "hum-01",
+    "zone": "norte",
+    "humidity": 51.2,
+    "temperature": 22.4,
+    "battery": 87
+  }
+}
+```
+
+## Pruébalo en local
+
+Crea un Zap con el trigger **Webhooks by Zapier > Catch Hook** y copia su URL. Los eventos aparecen en el historial del Zap.
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de Zapier, pero todavía no se ha probado contra el
+  servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mocklyre/issues).
+</Callout>

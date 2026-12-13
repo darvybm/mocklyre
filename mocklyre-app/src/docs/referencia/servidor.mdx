@@ -1,0 +1,69 @@
+export const description =
+  "Las variables de entorno que ajustan tu instalación de Mocklyre: límites, seguridad y rendimiento.";
+
+# Configuración del servidor
+
+Mocklyre se configura con variables de entorno; las que no definas toman su valor por defecto.
+
+Con Docker Compose, `MOCKLYRE_PORT`, `POSTGRES_PASSWORD`, `MOCKLYRE_ADMIN_PASSWORD`, `MOCKLYRE_SECRET_KEY` y `MOCKLYRE_RESOURCES_MAX_RECORDS` se leen de un archivo `.env` junto a `compose.yaml` o del propio comando. Para cualquier otra, añádela al bloque `environment` del servicio `mocklyre`:
+
+```yaml
+services:
+  mocklyre:
+    environment:
+      MOCKLYRE_WEBHOOKS_ALLOW_PRIVATE_TARGETS: "false"
+```
+
+## Instalación
+
+| Variable            | Por defecto | Para qué sirve                     |
+| ------------------- | ----------- | ---------------------------------- |
+| `MOCKLYRE_PORT`     | `8080`      | Puerto en tu máquina               |
+| `POSTGRES_PASSWORD` | `mocklyre`  | Clave de la base de datos incluida |
+
+Para usar otra base de datos PostgreSQL en lugar de la incluida, cambia `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD` en `compose.yaml`.
+
+## Primer administrador
+
+| Variable                           | Por defecto         | Para qué sirve                                                    |
+| ---------------------------------- | ------------------- | ----------------------------------------------------------------- |
+| `MOCKLYRE_ADMIN_PASSWORD`          | generada            | Su clave; si falta, se genera y se escribe una vez en el registro |
+| `MOCKLYRE_ADMIN_USERNAME`          | `admin`             | Su usuario                                                        |
+| `MOCKLYRE_ADMIN_EMAIL`             | `admin@example.com` | Su correo                                                         |
+| `MOCKLYRE_ADMIN_BOOTSTRAP_ENABLED` | `true`              | Si se crea al arrancar cuando no hay ninguno                      |
+
+## Datos
+
+| Variable                         | Por defecto | Para qué sirve                                                                                        |
+| -------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| `MOCKLYRE_RESOURCES_MAX_RECORDS` | `100000`    | Registros por recurso como máximo, en los datos reales y en los de cada escenario (hasta 10 millones) |
+
+Los registros viven en la base de datos, así que subir el límite cuesta disco y tiempo de generación, no memoria.
+
+## Conectores
+
+| Variable                         | Por defecto       | Para qué sirve                                                     |
+| -------------------------------- | ----------------- | ------------------------------------------------------------------ |
+| `MOCKLYRE_SECRET_KEY`            | generada          | Clave que cifra los secretos de las conexiones: 32 bytes en Base64 |
+| `MOCKLYRE_CONNECTORS_KEY_FILE`   | `data/secret.key` | Dónde se guarda la clave generada                                  |
+| `MOCKLYRE_CONNECTORS_TIMEOUT_MS` | `10000`           | Cuánto espera una prueba o un envío al servicio (1 000 a 120 000)  |
+| `MOCKLYRE_CONNECTORS_ATTEMPTS`   | `3`               | Intentos por lote antes de mostrar el error y seguir (1 a 10)      |
+
+<Callout type="aviso" title="Guarda la clave de cifrado">
+  Si pierdes la clave, los secretos guardados no se pueden recuperar y tendrás que escribirlos de
+  nuevo. Guarda el archivo de la clave o define `MOCKLYRE_SECRET_KEY` tú mismo.
+</Callout>
+
+## Webhooks
+
+| Variable                                  | Por defecto | Para qué sirve                                                                  |
+| ----------------------------------------- | ----------- | ------------------------------------------------------------------------------- |
+| `MOCKLYRE_WEBHOOKS_ALLOW_PRIVATE_TARGETS` | `true`      | Si pueden enviar a `localhost` y redes privadas. Apágalo en un servidor público |
+| `MOCKLYRE_WEBHOOKS_PER_SECOND`            | `20`        | Eventos por segundo que envía cada webhook, como máximo (1 a 1 000)             |
+| `MOCKLYRE_WEBHOOKS_IN_FLIGHT`             | `64`        | Peticiones en camino a la vez, entre todos los webhooks (1 a 1 024)             |
+
+## Inspector
+
+| Variable                   | Por defecto | Para qué sirve                                                |
+| -------------------------- | ----------- | ------------------------------------------------------------- |
+| `MOCKLYRE_INSPECTOR_ASYNC` | `true`      | Guarda las peticiones sin hacer esperar la respuesta del mock |

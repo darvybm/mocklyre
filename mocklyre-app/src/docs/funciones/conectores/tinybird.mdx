@@ -1,0 +1,63 @@
+export const description =
+  "Envía los eventos a un data source de Tinybird por su Events API, en lotes NDJSON.";
+
+# Tinybird
+
+Tinybird convierte datos en tiempo real en APIs: ingiere eventos en _data sources_ sobre ClickHouse y los publica como endpoints SQL. Con este conector, Mocklyre envía los eventos a su Events API en lotes.
+
+## Qué puedes probar
+
+- Construir y probar tus pipes y endpoints con datos que llegan sin parar.
+- Medir la latencia de tus consultas con el volumen real que esperas.
+- Ver qué pasa cuando llegan eventos con campos que el esquema no espera.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Tinybird**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo | Qué poner                                                                                                        |
+| ----- | ---------------------------------------------------------------------------------------------------------------- |
+| URL   | El host de la API de tu workspace, como `https://api.tinybird.co`, o `http://localhost:7181` con Tinybird Local. |
+| Token | Un token con permiso de escritura (`DATASOURCES:APPEND` o `CREATE`).                                             |
+
+**Probar conexión** lista los data sources del workspace con el token.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Tinybird:
+
+| Opción      | Valor                                                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| Data source | El nombre del data source, como `lecturas`. Su esquema debe tener los campos del evento.                            |
+| Formato     | NDJSON                                                                                                              |
+| Envío       | En lotes: por defecto 500 eventos o cada 5 segundos, lo que llegue antes. Los dos valores se cambian en el destino. |
+| Compresión  | Ninguna o gzip.                                                                                                     |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada lote es un `POST` a `/v0/events?name=<data source>` con un evento por línea (NDJSON):
+
+```json title="Cuerpo"
+{"sensorId": "hum-01", "zone": "norte", "humidity": 51.2, "temperature": 22.4, "battery": 87}
+{"sensorId": "hum-02", "zone": "norte", "humidity": 48.7, "temperature": 22.4, "battery": 87}
+```
+
+## Pruébalo en local
+
+```bash
+docker run -d --name mk-tinybird -p 7181:7181 tinybirdco/tinybird-local
+```
+
+Crea un data source con los campos del stream, y usa `http://localhost:7181` y un token del workspace local en la conexión. También sirve un workspace gratuito en la nube.
+
+## Limitaciones
+
+Tinybird no crea el data source por ti, y rechaza los eventos con campos que su esquema no tiene.
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de Tinybird, pero todavía no se ha probado contra el
+  servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mocklyre/issues).
+</Callout>

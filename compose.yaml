@@ -1,23 +1,23 @@
-# Mockeus with its database, in one command:
+# Mocklyre with its database, in one command:
 #   docker compose up -d
 # Then open http://localhost:8080 and sign in as admin. Choose the password with
-# MOCKUPAPI_ADMIN_PASSWORD; without one, a generated password is written once to the log
-# (docker compose logs mockeus).
+# MOCKLYRE_ADMIN_PASSWORD; without one, a generated password is written once to the log
+# (docker compose logs mocklyre).
 services:
-  mockeus:
+  mocklyre:
     build: .
-    image: mockeus
+    image: mocklyre
     ports:
-      - "${MOCKEUS_PORT:-8080}:8080"
+      - "${MOCKLYRE_PORT:-8080}:8080"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/mockeus
-      SPRING_DATASOURCE_USERNAME: mockeus
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-mockeus}
-      MOCKUPAPI_ADMIN_PASSWORD: ${MOCKUPAPI_ADMIN_PASSWORD:-}
-      MOCKEUS_SECRET_KEY: ${MOCKEUS_SECRET_KEY:-}
-      MOCKUPAPI_RESOURCES_MAX_RECORDS: ${MOCKUPAPI_RESOURCES_MAX_RECORDS:-100000}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/mocklyre
+      SPRING_DATASOURCE_USERNAME: mocklyre
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-mocklyre}
+      MOCKLYRE_ADMIN_PASSWORD: ${MOCKLYRE_ADMIN_PASSWORD:-}
+      MOCKLYRE_SECRET_KEY: ${MOCKLYRE_SECRET_KEY:-}
+      MOCKLYRE_RESOURCES_MAX_RECORDS: ${MOCKLYRE_RESOURCES_MAX_RECORDS:-100000}
     volumes:
-      - mockeus-data:/app/data
+      - mocklyre-data:/app/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -26,18 +26,18 @@ services:
   postgres:
     image: postgres:18-alpine
     environment:
-      POSTGRES_DB: mockeus
-      POSTGRES_USER: mockeus
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mockeus}
+      POSTGRES_DB: mocklyre
+      POSTGRES_USER: mocklyre
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mocklyre}
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mockeus -d mockeus"]
+      test: ["CMD-SHELL", "pg_isready -U mocklyre -d mocklyre"]
       interval: 5s
       timeout: 5s
       retries: 10
     restart: unless-stopped
 
 volumes:
-  mockeus-data:
+  mocklyre-data:
   postgres-data:

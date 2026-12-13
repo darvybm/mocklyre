@@ -1,0 +1,61 @@
+export const description =
+  "Publica los eventos en un canal de Ably para que lleguen en vivo a navegadores y apps.";
+
+# Ably
+
+Ably es una plataforma de mensajería en tiempo real: los clientes se suscriben a canales y reciben los mensajes al instante, con reconexión y orden garantizados. Con este conector, Mocklyre publica los eventos en un canal por su API REST.
+
+## Qué puedes probar
+
+- Probar una interfaz en vivo (un mapa, un marcador, un chat) con mensajes que llegan solos.
+- Ver cómo se comporta tu app con muchos mensajes por segundo.
+- Ensayar qué hace tu cliente con mensajes repetidos o desordenados.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Ably**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo   | Qué poner                                               |
+| ------- | ------------------------------------------------------- |
+| API key | La API key completa, con la forma `appId.keyId:secret`. |
+
+**Probar conexión** lista los canales de la app con la key.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Ably:
+
+| Opción  | Valor                                                       |
+| ------- | ----------------------------------------------------------- |
+| Canal   | El canal donde se publica, como `lecturas`.                 |
+| Formato | JSON                                                        |
+| Envío   | De uno en uno, sin comprimir, en cuanto ocurre cada evento. |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Los eventos de un lote se publican juntos en `/channels/<canal>/messages`. Cada mensaje lleva como nombre el tipo del evento (o `event` si no tiene) y el evento como datos:
+
+```json title="Un mensaje"
+{
+  "name": "event",
+  "data": {
+    "sensorId": "hum-01",
+    "zone": "norte",
+    "humidity": 51.2,
+    "temperature": 22.4,
+    "battery": 87
+  }
+}
+```
+
+## Pruébalo en local
+
+Ably solo existe en la nube. Con una app gratuita, la **Dev console** del panel muestra los mensajes del canal.
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de Ably, pero todavía no se ha probado contra el
+  servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mocklyre/issues).
+</Callout>

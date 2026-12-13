@@ -1,0 +1,130 @@
+export const description =
+  "Entidades con datos generados y un CRUD completo, con paginación, filtros, búsqueda y relaciones.";
+
+# Recursos
+
+Un recurso es una entidad de tu API, como `books`, `orders` o `users`. Defines sus campos y Mocklyre genera los registros y todas las rutas para leerlos y cambiarlos. Los registros se guardan en la base de datos: lo que creas o cambias por la API sigue ahí en la siguiente petición.
+
+## Campos
+
+Cada campo tiene un nombre, un tipo y, opcionalmente, un generador que decide cómo se ven sus valores.
+
+| Tipo     | Ejemplo                   |
+| -------- | ------------------------- |
+| Texto    | `"La sombra del viento"`  |
+| Entero   | `42`                      |
+| Número   | `18.5`                    |
+| Booleano | `true`                    |
+| Fecha    | `"2001-04-17"`            |
+| UUID     | `"6f1c…"`                 |
+| Objeto   | `{ "city": "Monterrey" }` |
+| Lista    | `["novela", "clásico"]`   |
+
+Además, un campo puede ser **obligatorio**, **único** o una **referencia** a otro recurso: `authorId` apuntando a `authors` guarda el id de un autor que existe.
+
+## Plantilla del objeto
+
+Los campos se editan de dos formas, que puedes alternar: **Visual**, campo a campo, y **Plantilla**, donde escribes un registro tal como se verá. La plantilla es la forma más rápida de describir un recurso entero, y se puede copiar y pegar entre proyectos.
+
+```json
+{
+  "id": "$uuid",
+  "title": "$book.title",
+  "price": "$commerce.price(5, 60, 2)",
+  "status": "$oneOf(draft, published)",
+  "authorId": "$ref(/authors)",
+  "isbn": "$commerce.isbn|unique",
+  "subtitle?": "$lorem.sentence(4)",
+  "tags": ["$word.noun", 1, 3],
+  "publisher": { "name": "$company.name", "country": "$location.country" },
+  "format": "tapa dura"
+}
+```
+
+| Escribes                                                                   | Significa                                                              |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `"$book.title"`                                                            | Un [generador](/docs/referencia/generadores)                           |
+| `"$commerce.price(5, 60, 2)"`                                              | Un generador con sus argumentos, en orden                              |
+| `"$string"`, `"$integer"`, `"$number"`, `"$boolean"`, `"$date"`, `"$uuid"` | Un valor del tipo, sin generador                                       |
+| `"$oneOf(draft, published)"`                                               | Uno de esos valores al azar                                            |
+| `"$ref(/authors)"`                                                         | El id de un registro de otro recurso                                   |
+| `"…\|unique"`                                                              | Sin repetidos entre registros                                          |
+| `"subtitle?"` (en la clave)                                                | Campo opcional                                                         |
+| `["$word.noun", 1, 3]`                                                     | Una lista de 1 a 3 elementos; con un solo número, siempre esa cantidad |
+| `{ … }`                                                                    | Un objeto con sus propios campos, hasta 3 niveles                      |
+| Cualquier otro valor                                                       | Un valor fijo; si empieza por `$`, escríbelo `$$`                      |
+
+El campo id es obligatorio y debe ser `"$uuid"` o `"$integer"`. La plantilla marca los errores mientras escribes, como un generador que no existe o un argumento de más.
+
+### Desde un JSON de la API real
+
+Al crear un recurso, **Desde un JSON** acepta un objeto o una lista de objetos de ejemplo: Mocklyre deduce los campos, sus tipos y los generadores que mejor encajan, y guarda esos objetos como los primeros registros.
+
+## Rutas generadas
+
+Con la ruta base `/books`, el recurso responde:
+
+| Método   | Ruta          | Qué hace                     |
+| -------- | ------------- | ---------------------------- |
+| `GET`    | `/books`      | Lista paginada               |
+| `GET`    | `/books/{id}` | Un registro                  |
+| `POST`   | `/books`      | Crea, validando los campos   |
+| `PUT`    | `/books/{id}` | Reemplaza el registro entero |
+| `PATCH`  | `/books/{id}` | Cambia solo lo que envías    |
+| `DELETE` | `/books/{id}` | Borra                        |
+
+Las escrituras comprueban los tipos, los campos obligatorios, los valores únicos y que las referencias apunten a registros existentes. Si algo falla, la respuesta es un `400` o un `409` con el detalle, en el formato de errores del proyecto.
+
+### Operaciones
+
+Cada ruta se puede apagar por separado: un recurso de solo lectura responde a los dos `GET` y contesta `405` al resto, con la cabecera `Allow`.
+
+### Latencia y fallos
+
+En los ajustes del recurso fijas un rango de latencia (de 0 a 10 000 ms; cada llamada espera un valor al azar) y una tasa de fallos, del 0 al 100 %, con el código que elijas (`503` por defecto). Sin rango propio, se aplica la latencia por defecto del proyecto.
+
+## Listas
+
+### Paginación
+
+El estilo de paginación se elige en los ajustes del proyecto:
+
+| Estilo             | Parámetros        | Metadatos                                                                   |
+| ------------------ | ----------------- | --------------------------------------------------------------------------- |
+| Por página         | `page`, `size`    | `page`, `size`, `totalElements`, `totalPages` y la cabecera `X-Total-Count` |
+| Por desplazamiento | `offset`, `limit` | `offset`, `limit`, `total` y `X-Total-Count`                                |
+| Por cursor         | `cursor`, `limit` | `nextCursor` y la cabecera `X-Next-Cursor`                                  |
+
+El tamaño por defecto (20) y el máximo (100, hasta 1 000) se ajustan en cada recurso. Si el proyecto usa el envoltorio `data` y `meta`, los metadatos van en `meta`; si no, la respuesta es la lista y los totales llegan en las cabeceras.
+
+### Orden, búsqueda y filtros
+
+```bash
+# Los más caros primero
+curl "http://localhost:8080/m/k3x9q2m7/books?sort=price,desc"
+
+# Cualquier valor que contenga «viento»
+curl "http://localhost:8080/m/k3x9q2m7/books?q=viento"
+
+# Igualdad por campo; varios valores del mismo campo valen como «o»
+curl "http://localhost:8080/m/k3x9q2m7/books?authorId=3&authorId=7"
+```
+
+### Relaciones con expand
+
+Si un campo es una referencia, `expand` incluye el registro al que apunta, hasta tres niveles:
+
+```bash
+curl "http://localhost:8080/m/k3x9q2m7/books/42?expand=author"
+curl "http://localhost:8080/m/k3x9q2m7/orders?expand=customer.address.city"
+```
+
+## Datos
+
+En la pestaña **Datos** ves y editas los registros como tabla o como JSON. Desde ahí puedes:
+
+- **Regenerar** la lista con otra cantidad, hasta 100 000 registros por recurso (lo ajusta `MOCKLYRE_RESOURCES_MAX_RECORDS`).
+- **Importar** un archivo JSON para reemplazar la lista o añadir registros al final.
+- **Exportar** los registros a un archivo.
+
+Antes de reemplazar o borrar muchos registros, Mocklyre guarda un snapshot automático, así que siempre puedes deshacer. Guardarlo no cuesta nada: la lista anterior se conserva tal cual, sin copiarla.

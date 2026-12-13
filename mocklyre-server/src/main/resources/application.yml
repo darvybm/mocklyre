@@ -1,0 +1,103 @@
+# Base configuration shared by every environment. Environment-specific values live in the
+# profile documents below; secrets always come from environment variables.
+
+spring:
+  application:
+    name: mocklyre
+  profiles:
+    default: dev
+  threads:
+    virtual:
+      # Java 21 virtual threads: simulated mock latency does not block platform threads
+      enabled: true
+  jpa:
+    # Keep database sessions within service transactions only
+    open-in-view: false
+    hibernate:
+      # Flyway owns the schema; Hibernate only checks that it matches the entities
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      # Imported documents are read from disk as they stream (see RecordSpools), so a large file
+      # costs disk, not memory. Parts over the threshold go to a temporary file at once.
+      max-file-size: 1GB
+      max-request-size: 1GB
+      file-size-threshold: 1MB
+  jackson:
+    deserialization:
+      # Omitted numeric and boolean fields take their default (0 / false), as in Jackson 2
+      fail-on-null-for-primitives: false
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
+
+server:
+  servlet:
+    session:
+      cookie:
+        # The session cookie is never readable by JavaScript and is not sent on cross-site requests
+        http-only: true
+        same-site: lax
+  error:
+    # Custom error pages and problem details; never expose internal details
+    path: /error
+    whitelabel:
+      enabled: false
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+    include-exception: false
+
+springdoc:
+  # OpenAPI documentation of the management API, served by Swagger UI
+  paths-to-match: /api/**
+  default-produces-media-type: application/json
+  swagger-ui:
+    path: /swagger-ui.html
+    csrf:
+      enabled: true
+    operations-sorter: method
+    tags-sorter: alpha
+
+mocklyre:
+  admin:
+    # Initial administrator; set MOCKLYRE_ADMIN_PASSWORD to choose its password
+    bootstrap-enabled: true
+  sample-data:
+    enabled: false
+  resources:
+    # Records each resource keeps at most. They live in the database, so this is about disk and
+    # generation time; raise it with MOCKLYRE_RESOURCES_MAX_RECORDS.
+    max-records: 100000
+  webhooks:
+    # Webhooks may reach localhost and private networks, where the app being built usually runs.
+    # Set MOCKLYRE_WEBHOOKS_ALLOW_PRIVATE_TARGETS=false on a public instance, such as a demo.
+    allow-private-targets: true
+  connectors:
+    # Encrypts the connections' secrets. Without MOCKLYRE_SECRET_KEY the server makes a key the
+    # first time and keeps it in key-file: keep that file (or set the variable) to keep the secrets.
+    secret-key: ${MOCKLYRE_SECRET_KEY:}
+    key-file: data/secret.key
+
+---
+# Local development: PostgreSQL from compose.yaml (started by Spring Boot) and sample data.
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+mocklyre:
+  admin:
+    # Fixed development credentials, never used outside the dev profile
+    username: admin
+    password: admin123
+  sample-data:
+    enabled: true
+
+logging:
+  level:
+    com.darvybm.mocklyre: DEBUG

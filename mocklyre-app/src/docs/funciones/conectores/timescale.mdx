@@ -1,0 +1,65 @@
+export const description =
+  "Inserta los eventos en una tabla de TimescaleDB, la extensión de series temporales de PostgreSQL.";
+
+# TimescaleDB
+
+TimescaleDB es PostgreSQL con superpoderes para series temporales: hypertables, compresión y agregados continuos. Para Mocklyre es un PostgreSQL: los eventos se insertan como filas, con las mismas reglas que el conector de [PostgreSQL](/docs/funciones/conectores/postgresql).
+
+## Qué puedes probar
+
+- Llenar una hypertable con lecturas para probar agregados continuos y políticas de retención.
+- Alimentar un dashboard de Grafana sobre SQL con datos que no paran.
+- Probar tus consultas con `time_bucket` sobre volúmenes realistas.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **TimescaleDB**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo         | Qué poner                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| Host          | El servidor de la base de datos, como `localhost` o `db.example.com`.                                         |
+| Puerto        | Por defecto, `5432`.                                                                                          |
+| Base de datos | La base de datos donde están, o se crearán, las tablas.                                                       |
+| Usuario       | Un usuario que pueda insertar en la tabla, y crearla si no existe.                                            |
+| Contraseña    | La del usuario.                                                                                               |
+| Usar TLS      | Cifra la conexión y exige un certificado de una autoridad conocida. Desactívalo para una base de datos local. |
+
+**Probar conexión** ejecuta `SELECT 1` y responde con el nombre y la versión de la base de datos.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de TimescaleDB:
+
+| Opción     | Valor                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| Tabla      | La tabla donde se insertan los eventos, como `lecturas`.                                                            |
+| Formato    | JSON                                                                                                                |
+| Envío      | En lotes: por defecto 500 eventos o cada 5 segundos, lo que llegue antes. Los dos valores se cambian en el destino. |
+| Compresión | No aplica: son filas de la base de datos.                                                                           |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Los eventos se insertan como filas, en una transacción por lote. Lo que se escribe depende de la tabla:
+
+- **Si no existe**, Mocklyre la crea con dos columnas: `received_at`, la hora de llegada, y `event`, el evento entero como JSON.
+- **Si existe**, cada campo del evento va a la columna del mismo nombre (sin distinguir mayúsculas). Los campos sin columna se descartan, y una columna `event`, si la tiene, recibe el evento entero. Un evento sin ninguna columna donde caer hace fallar el envío.
+
+El nombre de la tabla admite letras, números y guiones bajos, con un esquema opcional delante: `lecturas` o `iot.lecturas`.
+
+Mocklyre no convierte la tabla en hypertable: créala tú antes, con `create_hypertable`, si la quieres así.
+
+## Pruébalo en local
+
+```bash
+docker run -d --name mk-timescale -p 5434:5432 -e POSTGRES_PASSWORD=s3cret timescale/timescaledb:latest-pg17
+```
+
+En la conexión: host `localhost`, puerto `5434`, base `postgres`, usuario `postgres`, TLS desactivado.
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de TimescaleDB, pero todavía no se ha probado contra
+  el servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mocklyre/issues).
+</Callout>

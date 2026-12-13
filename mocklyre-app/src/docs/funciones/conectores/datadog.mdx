@@ -1,0 +1,57 @@
+export const description = "Envía los eventos a Datadog como logs, con el servicio que elijas.";
+
+# Datadog
+
+Datadog es una plataforma de observabilidad: métricas, trazas y logs de toda tu infraestructura en un solo sitio. Con este conector, Mocklyre envía cada evento como un log a su API de ingesta.
+
+## Qué puedes probar
+
+- Probar monitores y alertas con logs que cruzan tus umbrales.
+- Construir dashboards y facetas sobre datos con la forma de los reales.
+- Ensayar pipelines de procesado de logs con eventos rotos o inesperados.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Datadog**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo   | Qué poner                                                                                          |
+| ------- | -------------------------------------------------------------------------------------------------- |
+| Sitio   | El sitio de tu cuenta: `datadoghq.com`, `us3.datadoghq.com`, `us5.datadoghq.com` o `datadoghq.eu`. |
+| API key | Una API key de la organización.                                                                    |
+
+**Probar conexión** valida la API key contra el sitio.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Datadog:
+
+| Opción     | Valor                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| Ruta       | El servicio con el que se etiquetan los logs, como `sensores`.                                                      |
+| Formato    | JSON                                                                                                                |
+| Envío      | En lotes: por defecto 500 eventos o cada 5 segundos, lo que llegue antes. Los dos valores se cambian en el destino. |
+| Compresión | Ninguna o gzip.                                                                                                     |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada lote es un `POST` a `https://http-intake.logs.<sitio>/api/v2/logs`, en gzip si lo pides. Cada evento es un log con su JSON como mensaje:
+
+```json title="Un log"
+{
+  "ddsource": "mocklyre",
+  "service": "sensores",
+  "message": "{\"sensorId\": \"hum-01\", \"zone\": \"norte\", \"humidity\": 51.2, \"temperature\": 22.4, \"battery\": 87}"
+}
+```
+
+## Pruébalo en local
+
+Datadog solo existe en la nube. Con una prueba gratuita, los logs aparecen en **Logs > Explorer**, filtrando por el servicio.
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de Datadog, pero todavía no se ha probado contra el
+  servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mocklyre/issues).
+</Callout>

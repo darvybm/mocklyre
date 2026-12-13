@@ -1,0 +1,60 @@
+export const description =
+  "Envía los eventos a Grafana Loki como líneas de log, para verlos en Grafana.";
+
+# Grafana Loki
+
+Loki es el sistema de logs de Grafana: guarda líneas de texto agrupadas por etiquetas y las consulta con LogQL. Con este conector, Mocklyre envía cada evento como una línea de log.
+
+## Qué puedes probar
+
+- Ver en Grafana un flujo de logs mientras pruebas consultas LogQL.
+- Probar alertas de Grafana sobre logs con errores o picos.
+- Simular los logs de un servicio que todavía no existe.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Grafana Loki**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo      | Qué poner                                                                    |
+| ---------- | ---------------------------------------------------------------------------- |
+| URL        | El servidor, como `http://localhost:3100`, o el de Grafana Cloud.            |
+| Usuario    | Si está detrás de autenticación básica (en Grafana Cloud, el id de usuario). |
+| Contraseña | La contraseña o el token.                                                    |
+
+**Probar conexión** pide a Loki la lista de etiquetas.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Grafana Loki:
+
+| Opción     | Valor                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| Stream     | El valor de la etiqueta `job` de las líneas, como `sensores`.                                                       |
+| Formato    | JSON                                                                                                                |
+| Envío      | En lotes: por defecto 500 eventos o cada 5 segundos, lo que llegue antes. Los dos valores se cambian en el destino. |
+| Compresión | Ninguna o gzip.                                                                                                     |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada lote es un `POST` a `/loki/api/v1/push`: un stream con las etiquetas `job` (el destino) y `source="mocklyre"`, y una línea por evento con su JSON.
+
+```text title="Consulta en Grafana"
+{job="sensores", source="mocklyre"}
+```
+
+## Pruébalo en local
+
+```bash
+docker run -d --name mk-loki -p 3100:3100 grafana/loki:3.5.0
+curl -G localhost:3100/loki/api/v1/query_range --data-urlencode 'query={source="mocklyre"}'
+```
+
+En la conexión: URL `http://localhost:3100`, sin usuario. El `curl` devuelve las líneas que han llegado.
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de Grafana Loki, pero todavía no se ha probado contra
+  el servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mocklyre/issues).
+</Callout>
