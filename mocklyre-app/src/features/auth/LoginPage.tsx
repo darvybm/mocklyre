@@ -9,6 +9,7 @@ import { FoldsPattern } from "@/components/brand/FoldsPattern";
 import { Logo } from "@/components/brand/Logo";
 import {
   IconArrowLeft,
+  IconError,
   IconEye,
   IconEyeClosed,
   IconInfo,
@@ -16,7 +17,6 @@ import {
   IconUser,
 } from "@/components/icons";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
-import { Alert } from "@/components/ui/Alert";
 import { Field } from "@/components/ui/Field";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { Input } from "@/components/ui/Input";
@@ -98,7 +98,7 @@ export function LoginPage() {
   };
 
   const { errors } = form.formState;
-  const bannerMessage = login.error ? loginErrorMessage(login.error, t) : undefined;
+  const banner = login.error ? loginErrorBanner(login.error, t) : undefined;
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-[linear-gradient(180deg,var(--color-canvas)_0%,var(--color-canvas)_50%,var(--color-warm)_100%)]">
@@ -150,7 +150,19 @@ export function LoginPage() {
               onSubmit={(event) => void onSubmit(event)}
               className="mt-7 flex flex-col gap-5"
             >
-              {bannerMessage && <Alert tone="danger">{bannerMessage}</Alert>}
+              {banner && (
+                <div
+                  role="alert"
+                  key={login.submittedAt}
+                  className="flex animate-pop-in items-start gap-2.5 rounded-2xl border border-danger/15 bg-danger/6 p-3.5"
+                >
+                  <IconError className="mt-px size-5 shrink-0 text-danger" aria-hidden />
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-sm font-semibold text-fg">{banner.title}</span>
+                    <span className="text-[13px] leading-5 text-fg-muted">{banner.detail}</span>
+                  </span>
+                </div>
+              )}
 
               <Field label={t("auth.login.username")} error={fieldError(errors, "username")}>
                 {(control) => (
@@ -262,18 +274,27 @@ export function LoginPage() {
   );
 }
 
-/** Banner text for a failed sign-in, or `undefined` when the errors are already shown per field. */
-function loginErrorMessage(error: Error, t: TFunction): string | undefined {
+/** What a failed sign-in shows above the form, or `undefined` when its errors sit by each field. */
+function loginErrorBanner(
+  error: Error,
+  t: TFunction,
+): { title: string; detail: string } | undefined {
   if (error instanceof ApiError) {
     if (error.is("invalid-credentials")) {
-      return t("auth.login.invalidCredentials");
+      return {
+        title: t("auth.login.errors.credentials"),
+        detail: t("auth.login.invalidCredentials"),
+      };
     }
     if (error.is(NETWORK_ERROR)) {
-      return t("errors.network");
+      return { title: t("auth.login.errors.network"), detail: t("errors.network") };
     }
     if (error.fieldErrors.length > 0) {
       return undefined;
     }
   }
-  return t("errors.unexpected");
+  return {
+    title: t("auth.login.errors.unexpected"),
+    detail: t("auth.login.errors.unexpectedDetail"),
+  };
 }

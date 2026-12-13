@@ -18,7 +18,6 @@ import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { toast } from "@/components/ui/toast";
-import { InDevelopment } from "@/features/landing/InDevelopment";
 import { ApiError, NETWORK_ERROR } from "@/lib/api/api-error";
 import { cn } from "@/lib/cn";
 
@@ -54,9 +53,9 @@ const MAX_LENGTHS: Record<keyof ProjectValues, number> = {
 };
 
 const STARTS = [
-  { key: "blank", icon: IconStartBlank, available: true },
-  { key: "template", icon: IconStartTemplate, available: true },
-  { key: "import", icon: IconStartImport, available: false },
+  { key: "blank", icon: IconStartBlank },
+  { key: "template", icon: IconStartTemplate },
+  { key: "import", icon: IconStartImport },
 ] as const;
 
 type Start = "blank" | "template";
@@ -161,11 +160,14 @@ function FolderPreview({
 export function ProjectFormDialog({
   project,
   onDone,
+  onImport,
 }: {
   /** The project to edit; without it the dialog creates one. */
   project?: ProjectSummary;
   /** Called after saving an edit, so the caller can close the dialog. */
   onDone?: () => void;
+  /** Starting from an import: the caller closes this dialog and opens the import one. */
+  onImport?: () => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -312,17 +314,16 @@ export function ProjectFormDialog({
                 <div className="flex flex-wrap gap-2">
                   {STARTS.map((option) => {
                     const Icon = option.icon;
-                    const selected = option.available && option.key === start;
+                    const selected = option.key === start;
                     return (
                       <label
                         key={option.key}
                         className={cn(
                           "flex h-10 items-center gap-2 rounded-xl border px-3 text-sm transition-colors",
-                          !option.available
-                            ? "cursor-not-allowed border-line text-fg-subtle"
-                            : selected
-                              ? "border-brand bg-brand-soft/40 font-medium text-fg has-focus-visible:outline-2 has-focus-visible:outline-brand"
-                              : "cursor-pointer border-line text-fg-muted hover:border-line-strong has-focus-visible:outline-2 has-focus-visible:outline-brand",
+                          "has-focus-visible:border-brand has-focus-visible:ring-1 has-focus-visible:ring-brand",
+                          selected
+                            ? "border-brand bg-brand-soft/40 font-medium text-fg"
+                            : "cursor-pointer border-line text-fg-muted hover:border-line-strong",
                         )}
                       >
                         <input
@@ -330,8 +331,10 @@ export function ProjectFormDialog({
                           name="project-start"
                           value={option.key}
                           checked={selected}
-                          onChange={() => option.available && setStart(option.key)}
-                          disabled={!option.available}
+                          onChange={() => {
+                            if (option.key === "import") onImport?.();
+                            else setStart(option.key);
+                          }}
                           className="sr-only"
                         />
                         <Icon
@@ -339,7 +342,6 @@ export function ProjectFormDialog({
                           aria-hidden
                         />
                         {t(`projects.create.starts.${option.key}`)}
-                        {!option.available && <InDevelopment />}
                       </label>
                     );
                   })}

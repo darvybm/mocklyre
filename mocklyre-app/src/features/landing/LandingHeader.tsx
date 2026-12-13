@@ -5,7 +5,6 @@ import { Link } from "react-router";
 
 import { Logo } from "@/components/brand/Logo";
 import { IconArrowRight, IconClose, IconMenu } from "@/components/icons";
-import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { cn } from "@/lib/cn";
 import { DOCS_PATH } from "@/lib/links";
 
@@ -95,7 +94,6 @@ export function LandingHeader() {
             </nav>
 
             <div className="flex items-center gap-1.5">
-              <ThemeToggle />
               <SignInButton className="hidden sm:inline-flex" />
               <Popover.Trigger asChild>
                 <button

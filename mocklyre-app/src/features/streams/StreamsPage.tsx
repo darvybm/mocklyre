@@ -12,10 +12,12 @@ import { SearchInput } from "@/components/ui/SearchInput";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ImportButton } from "@/features/portability/ImportButton";
 import { useResources } from "@/features/resources/api";
+import { PageActions } from "@/features/overview/PageActions";
 import { ScenarioNotice } from "@/features/scenarios/ScenarioNotice";
 
 import { useStreams, type StreamSummary } from "./api";
 import { NewStreamDialog } from "./NewStreamDialog";
+import { TEMPLATE_KEYS } from "./stream-templates";
 import { useStatusFollowsLive, useStreamsLive } from "./stream-monitor";
 import { StreamTile } from "./StreamTile";
 
@@ -40,7 +42,7 @@ export function StreamsPage() {
       (current) => {
         const next = new URLSearchParams(current);
         if (open) next.set("new", "1");
-        else next.delete("new");
+        else ["new", "template"].forEach((key) => next.delete(key));
         return next;
       },
       { replace: true },
@@ -153,6 +155,8 @@ export function StreamsPage() {
         </div>
       </div>
 
+      <PageActions page="streams" projectId={projectId} />
+
       <ScenarioNotice projectId={projectId} module="streams" />
 
       {streams.isPending ? (
@@ -183,7 +187,13 @@ export function StreamsPage() {
       )}
 
       <Dialog open={creating} onOpenChange={setCreating}>
-        {creating && <NewStreamDialog projectId={projectId} onCreated={() => setCreating(false)} />}
+        {creating && (
+          <NewStreamDialog
+            projectId={projectId}
+            initialTemplate={TEMPLATE_KEYS.find((key) => key === params.get("template"))}
+            onCreated={() => setCreating(false)}
+          />
+        )}
       </Dialog>
     </div>
   );

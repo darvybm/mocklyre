@@ -63,6 +63,30 @@ export const onRecord = (action: SourceAction) =>
 /** Actions that save values: the request's body or the response's own. */
 export const saves = (action: SourceAction) => action === "CREATE" || action === "UPDATE";
 
+/**
+ * The action a route most likely means, from its method and its parameters: GET /orders lists,
+ * GET /orders/{id} reads one, POST /orders creates, POST /orders/{id}/pay or PUT and PATCH
+ * change one, DELETE deletes. Only where a response starts reading a resource; the user can
+ * change it.
+ */
+export function actionFor(method: string, path: string): SourceAction {
+  const trimmed = path.trim();
+  const endsOnOne = /\{[^/}]+\}\/?$/.test(trimmed);
+  switch (method) {
+    case "GET":
+      return endsOnOne ? "GET" : "LIST";
+    case "POST":
+      return trimmed.includes("{") ? "UPDATE" : "CREATE";
+    case "PUT":
+    case "PATCH":
+      return "UPDATE";
+    case "DELETE":
+      return "DELETE";
+    default:
+      return "LIST";
+  }
+}
+
 /** The status each action answers with when it goes well. */
 export const SOURCE_STATUS: Record<SourceAction, number> = {
   LIST: 200,

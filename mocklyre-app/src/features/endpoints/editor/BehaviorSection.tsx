@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
+import { HelpHint } from "@/components/ui/HelpHint";
 import { Select } from "@/components/ui/Select";
 import { cn } from "@/lib/cn";
 
@@ -15,12 +16,13 @@ const percent = (value: number, max: number) => `${(value / max) * 100}%`;
 export function BehaviorSection({ index, error }: { index: number; error: string | undefined }) {
   const { t } = useTranslation();
   const { control, setValue } = useFormContext<EndpointFormValues>();
-  const [min, max, rate] = useWatch({
+  const [min, max, rate, sourced] = useWatch({
     control,
     name: [
       `responses.${index}.delayMinMs`,
       `responses.${index}.delayMaxMs`,
       `responses.${index}.failureRate`,
+      `responses.${index}.source.enabled`,
     ],
   });
   const set = (name: "delayMinMs" | "delayMaxMs" | "failureRate", value: number) =>
@@ -45,7 +47,12 @@ export function BehaviorSection({ index, error }: { index: number; error: string
       <div className="grid gap-8 md:grid-cols-2">
         <div className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm font-medium">{t("editor.behavior.latency")}</span>
+            <span className="flex items-center gap-1.5 text-sm font-medium">
+              {t("editor.behavior.latency")}
+              <HelpHint label={t("editor.behavior.latency")}>
+                {t(sourced ? "editor.behavior.whoRulesSourced" : "editor.behavior.whoRules")}
+              </HelpHint>
+            </span>
             <span className="font-mono text-sm text-brand-text tabular-nums">
               {mode === "fixed" || min === max
                 ? t("editor.behavior.fixedValue", { ms: min })

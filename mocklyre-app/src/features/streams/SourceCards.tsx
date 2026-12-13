@@ -38,7 +38,7 @@ export function SourceCards({
               key={option}
               className={cn(
                 "flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors",
-                "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
+                "has-focus-visible:border-brand has-focus-visible:ring-1 has-focus-visible:ring-brand",
                 selected ? "border-brand bg-brand-soft/40" : "border-line hover:border-line-strong",
               )}
             >

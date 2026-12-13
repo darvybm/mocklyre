@@ -189,7 +189,7 @@ export function NewEndpointDialog({
                         key={option}
                         className={cn(
                           "flex h-9 items-center rounded-xl border px-3.5 font-mono text-xs font-semibold transition-colors",
-                          "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
+                          "has-focus-visible:border-brand has-focus-visible:ring-1 has-focus-visible:ring-brand",
                           selected
                             ? cn("border-transparent", METHOD_SOFT[option])
                             : "border-line text-fg-muted hover:border-line-strong hover:text-fg",

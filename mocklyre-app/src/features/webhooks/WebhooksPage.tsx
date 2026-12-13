@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useResources } from "@/features/resources/api";
 import { useStreams } from "@/features/streams/api";
 import { ImportButton } from "@/features/portability/ImportButton";
+import { PageActions } from "@/features/overview/PageActions";
 import { ScenarioNotice } from "@/features/scenarios/ScenarioNotice";
 
 import { useWebhooks, type WebhookSummary } from "./api";
@@ -157,6 +158,8 @@ export function WebhooksPage() {
           </div>
         </div>
       </div>
+
+      <PageActions page="webhooks" projectId={projectId} />
 
       <ScenarioNotice projectId={projectId} module="webhooks" />
 

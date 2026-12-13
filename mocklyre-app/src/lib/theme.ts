@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 
 /** `system` follows the operating system; the others force a color scheme. */
 export type Theme = "light" | "dark" | "system";
@@ -50,4 +50,15 @@ function subscribe(listener: () => void) {
 export function useTheme(): [Theme, (theme: Theme) => void] {
   const theme = useSyncExternalStore(subscribe, readTheme, () => DEFAULT_THEME);
   return [theme, setTheme];
+}
+
+/**
+ * Shows the page in the light theme whatever the visitor chose, while it is mounted (the landing
+ * is designed for light only); leaving it brings their theme back.
+ */
+export function useLightOnly(): void {
+  useLayoutEffect(() => {
+    apply("light");
+    return () => apply(readTheme());
+  }, []);
 }

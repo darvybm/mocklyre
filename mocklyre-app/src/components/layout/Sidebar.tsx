@@ -293,17 +293,6 @@ function SidebarLink({
               aria-hidden
             />
             <span className={cn("flex-1 truncate", collapsed && "sr-only")}>{label}</span>
-            {item.upcoming && !isActive && (
-              <span
-                title={t("landing.inDevelopment")}
-                className={cn(
-                  "size-1.5 shrink-0 rounded-full border border-fg-subtle/70",
-                  collapsed && "absolute top-1.5 right-2",
-                )}
-              >
-                <span className="sr-only">{t("landing.inDevelopment")}</span>
-              </span>
-            )}
             {isActive && !collapsed && (
               <span aria-hidden className="inline-flex gap-[3px]">
                 <span className="size-1 rounded-full bg-brand" />

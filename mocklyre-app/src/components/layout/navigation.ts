@@ -41,8 +41,6 @@ export interface NavItem {
   /** Matches only this exact path, not its children (used by the project overview). */
   end?: boolean;
   adminOnly?: boolean;
-  /** The server does not offer this feature yet; the screen shows its design with sample data. */
-  upcoming?: boolean;
 }
 
 export const GLOBAL_NAV: NavItem[] = [
@@ -56,12 +54,12 @@ export const PROJECT_NAV: NavItem[] = [
   { labelKey: "nav.overview", icon: NavOverview, to: "", end: true },
   { labelKey: "nav.resources", icon: NavResources, to: "resources" },
   { labelKey: "nav.endpoints", icon: NavEndpoints, to: "endpoints" },
-  { labelKey: "nav.streams", icon: NavStreams, to: "streams", upcoming: true },
-  { labelKey: "nav.webhooks", icon: NavWebhooks, to: "webhooks", upcoming: true },
-  { labelKey: "nav.scenarios", icon: NavScenarios, to: "scenarios", upcoming: true },
+  { labelKey: "nav.streams", icon: NavStreams, to: "streams" },
+  { labelKey: "nav.webhooks", icon: NavWebhooks, to: "webhooks" },
+  { labelKey: "nav.scenarios", icon: NavScenarios, to: "scenarios" },
   { labelKey: "nav.console", icon: NavConsole, to: "console" },
   { labelKey: "nav.inspector", icon: NavInspector, to: "inspector" },
-  { labelKey: "nav.snapshots", icon: NavSnapshots, to: "snapshots", upcoming: true },
+  { labelKey: "nav.snapshots", icon: NavSnapshots, to: "snapshots" },
   { labelKey: "nav.docs", icon: NavDocs, to: "docs" },
   { labelKey: "nav.settings", icon: NavSettings, to: "settings" },
 ];

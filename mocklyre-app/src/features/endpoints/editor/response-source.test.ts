@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  actionFor,
   emptyEndpoint,
   emptySource,
   endpointFormSchema,
@@ -139,5 +140,17 @@ describe("responses that read a resource", () => {
       shape: '{"results": {{items}}}',
       changesMode: "request",
     });
+  });
+});
+
+describe("the action a route most likely means", () => {
+  it("follows the method and whether the route ends in a parameter", () => {
+    expect(actionFor("GET", "/orders")).toBe("LIST");
+    expect(actionFor("GET", "/orders/{id}")).toBe("GET");
+    expect(actionFor("POST", "/orders")).toBe("CREATE");
+    expect(actionFor("POST", "/orders/{id}")).toBe("UPDATE");
+    expect(actionFor("POST", "/orders/{id}/pay")).toBe("UPDATE");
+    expect(actionFor("PATCH", "/orders/{id}")).toBe("UPDATE");
+    expect(actionFor("DELETE", "/orders/{id}")).toBe("DELETE");
   });
 });

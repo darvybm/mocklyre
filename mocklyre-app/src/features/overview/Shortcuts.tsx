@@ -3,40 +3,33 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import {
-  IconArrowRight,
   IconChevronRight,
-  NavConsole,
-  NavDocs,
   NavEndpoints,
-  NavInspector,
   NavResources,
   NavScenarios,
   NavStreams,
   NavWebhooks,
 } from "@/components/icons";
+import { ActionPills } from "@/components/ui/ActionPills";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { cn } from "@/lib/cn";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
-type ActionKey =
-  "rest" | "custom" | "realtime" | "notify" | "failures" | "request" | "watch" | "share";
+type ActionKey = "rest" | "custom" | "realtime" | "notify" | "failures";
 
+/** The main things a project is for; each page offers its own, more specific ones. */
 const ACTIONS: { key: ActionKey; icon: Icon; to: string }[] = [
   { key: "rest", icon: NavResources, to: "resources?new=1" },
   { key: "custom", icon: NavEndpoints, to: "endpoints?new=1" },
   { key: "realtime", icon: NavStreams, to: "streams?new=1" },
   { key: "notify", icon: NavWebhooks, to: "webhooks?new=1" },
   { key: "failures", icon: NavScenarios, to: "scenarios?new=1&preset=FLAKY_SERVER" },
-  { key: "request", icon: NavConsole, to: "console" },
-  { key: "watch", icon: NavInspector, to: "inspector" },
-  { key: "share", icon: NavDocs, to: "docs" },
 ];
 
 /**
  * What people come to do, said as the goal and not as the section: a question, and the answers
- * as pills that flow in lines, each going straight to where it is done (with the dialog to create
- * it open when there is one). No card around: it sits on the page.
+ * as pills, each going straight to where it is done (with the dialog to create it open).
  */
 export function QuickActions({ base }: { base: string }) {
   const { t } = useTranslation();
@@ -45,27 +38,16 @@ export function QuickActions({ base }: { base: string }) {
       <h2 id="actions-title" className="text-[15px] font-semibold">
         {t("overview.actions.title")}
       </h2>
-      <ul className="flex flex-wrap gap-2.5">
-        {ACTIONS.map(({ key, icon: Glyph, to }) => (
-          <li key={key}>
-            <Link
-              to={`${base}/${to}`}
-              title={t(`overview.actions.items.${key}.hint`)}
-              className="group inline-flex h-11 items-center gap-2.5 rounded-full border border-line-strong bg-surface/70 pr-3 pl-4 text-sm font-medium text-fg backdrop-blur-sm transition-[border-color,color,box-shadow] duration-200 hover:border-brand hover:text-brand-text hover:shadow-card"
-            >
-              <Glyph
-                className="size-[18px] text-fg-subtle transition-colors duration-200 group-hover:text-brand-text"
-                aria-hidden
-              />
-              {t(`overview.actions.items.${key}.title`)}
-              <IconArrowRight
-                className="size-4 text-fg-subtle transition-[color,translate] duration-200 group-hover:translate-x-0.5 group-hover:text-brand-text"
-                aria-hidden
-              />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <ActionPills
+        label={t("overview.actions.title")}
+        items={ACTIONS.map(({ key, icon, to }) => ({
+          key,
+          icon,
+          to: `${base}/${to}`,
+          label: t(`overview.actions.items.${key}.title`),
+          hint: t(`overview.actions.items.${key}.hint`),
+        }))}
+      />
     </section>
   );
 }

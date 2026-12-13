@@ -12,6 +12,7 @@ import { SearchInput } from "@/components/ui/SearchInput";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import { ImportButton } from "@/features/portability/ImportButton";
+import { PageActions } from "@/features/overview/PageActions";
 
 import {
   useCreateScenario,
@@ -132,6 +133,8 @@ export function ScenariosPage() {
           </div>
         </div>
       </div>
+
+      <PageActions page="scenarios" projectId={projectId} />
 
       {scenarios.isPending ? (
         <div className="flex flex-col gap-3">
