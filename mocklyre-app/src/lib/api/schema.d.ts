@@ -2429,6 +2429,37 @@ export interface components {
             responses: components["schemas"]["ResponseRequest"][];
             /** Collection that groups it in the panel; null or blank for none. */
             collection?: string | null;
+            /** What it checks before answering: a signature, failing the first calls. Null for none. */
+            checks?: components["schemas"]["EndpointChecks"] | null;
+        };
+        /** @description What a p-endpoint checks before it answers, for testing a client's edge cases. */
+        EndpointChecks: {
+            /** @description Refuses with 401 a request whose signature does not match; null for none. */
+            signature: components["schemas"]["SignatureCheck"] | null;
+            /** @description Fails the first calls, then answers as usual; null for none. */
+            failFirst: components["schemas"]["FailFirst"] | null;
+        };
+        /** @description An HMAC of the request's body: the header carries it, optionally after a prefix. */
+        SignatureCheck: {
+            /** @description The header that carries it, such as "X-Signature". */
+            header: string;
+            /** @description Shared with whoever signs; never exported. */
+            secret: string;
+            algorithm: components["schemas"]["HmacAlgorithm"];
+            encoding: components["schemas"]["SignatureEncoding"];
+            /** @description Text before the HMAC, such as "sha256="; null or empty for none. */
+            prefix: string | null;
+        };
+        /** @enum {string} */
+        HmacAlgorithm: "SHA1" | "SHA256" | "SHA512";
+        /** @enum {string} */
+        SignatureEncoding: "HEX" | "BASE64";
+        /** @description The first `times` calls fail with `status`; saving the endpoint starts over. */
+        FailFirst: {
+            /** Format: int32 */
+            times: number;
+            /** Format: int32 */
+            status: number;
         };
         ResponseRequest: {
             name: string;
@@ -2485,6 +2516,10 @@ export interface components {
             responses: components["schemas"]["EndpointResponseDto"][];
             /** Collection that groups it; null when it is in none. */
             collection: string | null;
+            /** @description What it checks before answering; null for nothing. */
+            checks: components["schemas"]["EndpointChecks"] | null;
+            /** @description Sent in X-Control-Key to its control endpoints, from tests. */
+            controlKey: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -3202,7 +3237,7 @@ export interface components {
          */
         PortableWarning: {
             /** @enum {string} */
-            code: "SECRETS_REMOVED" | "AUTH_REMOVED" | "SNAPSHOT_DROPPED" | "REPLAY_DROPPED" | "MISSING_REFERENCE" | "PROJECT_SETTINGS" | "SKIPPED_OPERATION";
+            code: "SECRETS_REMOVED" | "AUTH_REMOVED" | "SNAPSHOT_DROPPED" | "REPLAY_DROPPED" | "MISSING_REFERENCE" | "PROJECT_SETTINGS" | "SIGNATURE_REMOVED" | "SKIPPED_OPERATION";
             /** @description The piece it is about, as its kind and path or name; null for the document. */
             item: string | null;
             /** @description What is missing, such as a connection's name. */

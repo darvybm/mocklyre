@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { relativeTime } from "@/lib/relative-time";
 
 import { pathParams, type EndpointFormValues } from "./endpoint-form";
+import { EndpointChecksFields } from "./EndpointChecksFields";
 import { EndpointMeta } from "./EndpointMeta";
 
 /**
@@ -15,21 +16,27 @@ import { EndpointMeta } from "./EndpointMeta";
  */
 export function EndpointSettings({
   projectAuthType,
+  publicId,
   fieldError,
 }: {
   projectAuthType: "NONE" | "API_KEY" | "BEARER" | "BASIC";
+  publicId: string;
   fieldError: (path: "name" | "description" | "expiresAt") => string | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const { control } = useFormContext<EndpointFormValues>();
-  const [name, authMode, auth, expiresAt, path, collection] = useWatch({
+  const [name, authMode, auth, expiresAt, path, collection, checks] = useWatch({
     control,
-    name: ["name", "authMode", "auth", "expiresAt", "pathTemplate", "collection"],
+    name: ["name", "authMode", "auth", "expiresAt", "pathTemplate", "collection", "checks"],
   });
-  const { errors } = useFormState({ control, name: "auth" });
+  const { errors } = useFormState({ control, name: ["auth", "checks"] });
   const [open, setOpen] = useState(false);
   const hasError = Boolean(
-    fieldError("name") ?? fieldError("description") ?? fieldError("expiresAt") ?? errors.auth,
+    fieldError("name") ??
+    fieldError("description") ??
+    fieldError("expiresAt") ??
+    errors.auth ??
+    errors.checks,
   );
   const unfolded = open || hasError;
   const params = pathParams(path);
@@ -47,6 +54,8 @@ export function EndpointSettings({
     ...(collection.trim()
       ? [t("endpoints.collections.inCollection", { name: collection.trim() })]
       : []),
+    ...(checks.signatureOn ? [t("editor.checks.signatureFact")] : []),
+    ...(checks.failFirstOn ? [t("editor.checks.failFirstFact", { count: checks.times })] : []),
   ];
 
   return (
@@ -87,6 +96,9 @@ export function EndpointSettings({
       {unfolded && (
         <div className="animate-pop-in border-t border-line pt-4">
           <EndpointMeta projectAuthType={projectAuthType} fieldError={fieldError} />
+          <div className="mt-5 border-t border-line pt-4">
+            <EndpointChecksFields publicId={publicId} />
+          </div>
         </div>
       )}
     </div>

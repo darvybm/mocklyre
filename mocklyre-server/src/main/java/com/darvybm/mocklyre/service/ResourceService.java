@@ -1,6 +1,7 @@
 package com.darvybm.mocklyre.service;
 
 import com.darvybm.mocklyre.datagen.RecordGenerator;
+import com.darvybm.mocklyre.dto.request.EndpointPaths;
 import com.darvybm.mocklyre.dto.request.ResourceFieldDto;
 import com.darvybm.mocklyre.dto.request.ResourceRequest;
 import com.darvybm.mocklyre.dto.request.WebhookPaths;
@@ -96,6 +97,7 @@ public class ResourceService {
       throw new ConflictException("A resource already uses " + request.basePath());
     }
     WebhookPaths.requireFree("basePath", request.basePath());
+    EndpointPaths.requireFree("basePath", request.basePath());
     streamLinks.requireFreeOfStreams(projectId, request.basePath());
     MockResource resource = new MockResource(projectId);
     apply(request, resource, null);
@@ -131,6 +133,7 @@ public class ResourceService {
     boolean moved = !previousPath.equals(request.basePath());
     if (moved) {
       WebhookPaths.requireFree("basePath", request.basePath());
+      EndpointPaths.requireFree("basePath", request.basePath());
       streamLinks.requireFreeOfStreams(projectId, request.basePath());
     }
     List<ResourceFieldDto> before = data.fields(resource);

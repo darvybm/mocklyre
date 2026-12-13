@@ -1692,6 +1692,8 @@ function createEndpoint(
     responses,
     // One collection in the sample data, so grouped and ungrouped endpoints both show.
     collection: pathTemplate.startsWith("/auth/") ? "Autenticación" : null,
+    checks: null,
+    controlKey: `ck_${faker.string.alphanumeric(24)}`,
     createdAt: daysAgo(created),
     updatedAt: daysAgo(faker.number.int({ min: 0, max: created })),
   };

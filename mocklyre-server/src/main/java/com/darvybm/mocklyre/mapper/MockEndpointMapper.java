@@ -1,5 +1,6 @@
 package com.darvybm.mocklyre.mapper;
 
+import com.darvybm.mocklyre.dto.request.EndpointChecks;
 import com.darvybm.mocklyre.dto.request.EndpointRequest;
 import com.darvybm.mocklyre.dto.request.ResponseRequest;
 import com.darvybm.mocklyre.dto.request.RuleRequest;
@@ -19,6 +20,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 @RequiredArgsConstructor
@@ -27,6 +29,18 @@ public class MockEndpointMapper {
   private static final int DEFAULT_FAILURE_STATUS = 503;
 
   private final ResourceSources sources;
+  private final JsonMapper jsonMapper;
+
+  /** What the endpoint checks before answering; null for nothing. */
+  public @Nullable EndpointChecks checks(MockEndpoint endpoint) {
+    String json = endpoint.getChecksJson();
+    return json == null ? null : jsonMapper.readValue(json, EndpointChecks.class);
+  }
+
+  private void setChecks(MockEndpoint endpoint, @Nullable EndpointChecks checks) {
+    endpoint.setChecksJson(
+        EndpointChecks.none(checks) ? null : jsonMapper.writeValueAsString(checks));
+  }
 
   public EndpointSummaryResponse toSummary(MockEndpoint endpoint) {
     return new EndpointSummaryResponse(
@@ -57,6 +71,8 @@ public class MockEndpointMapper {
             : null,
         endpoint.getResponses().stream().map(this::toDto).toList(),
         endpoint.getCollection(),
+        checks(endpoint),
+        endpoint.getControlKey(),
         endpoint.getCreatedAt(),
         endpoint.getUpdatedAt());
   }
@@ -73,6 +89,7 @@ public class MockEndpointMapper {
     endpoint.setName(request.name().strip());
     endpoint.setDescription(request.description());
     endpoint.setCollection(collectionName(request.collection()));
+    setChecks(endpoint, request.checks());
     endpoint.setMethod(request.method());
     endpoint.setPathTemplate(request.pathTemplate());
     endpoint.setEnabled(request.enabled());
@@ -93,6 +110,7 @@ public class MockEndpointMapper {
     MockEndpoint copy = new MockEndpoint(name, source.getMethod(), pathTemplate);
     copy.setDescription(source.getDescription());
     copy.setCollection(source.getCollection());
+    copy.setChecksJson(source.getChecksJson());
     copy.setEnabled(source.isEnabled());
     copy.setExpiresAt(source.getExpiresAt());
     copy.setAuthMode(source.getAuthMode());

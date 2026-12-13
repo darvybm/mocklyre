@@ -68,8 +68,19 @@ public sealed interface Resolution {
   record ProjectNotFound() implements Resolution {}
 
   /** The request is answered with an error (404, 405, 401, 403, 410, 429). */
-  record Rejected(ProjectContext project, int status, String message, HttpHeaders headers)
-      implements Resolution {}
+  record Rejected(
+      ProjectContext project,
+      int status,
+      String message,
+      HttpHeaders headers,
+      @Nullable UUID endpointId)
+      implements Resolution {
+
+    /** Refused before any endpoint was chosen. */
+    public Rejected(ProjectContext project, int status, String message, HttpHeaders headers) {
+      this(project, status, message, headers, null);
+    }
+  }
 
   /** A CORS preflight request for a path that exists. */
   record Preflight(ProjectContext project, Set<String> allowedMethods) implements Resolution {}

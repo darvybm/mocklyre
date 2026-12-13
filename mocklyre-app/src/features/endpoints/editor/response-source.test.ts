@@ -124,6 +124,8 @@ describe("responses that read a resource", () => {
         },
       ],
       collection: null,
+      checks: null,
+      controlKey: "ck_test",
       createdAt: "2026-12-13T00:00:00Z",
       updatedAt: "2026-12-13T00:00:00Z",
     } satisfies EndpointDetail;

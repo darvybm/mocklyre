@@ -241,6 +241,43 @@ const responseSchema = z
 
 export const AUTH_MODES = ["INHERIT", "NONE", "CUSTOM"] as const;
 
+/** HMAC hashes and encodings a signature check takes. */
+export const HMAC_ALGORITHMS = ["SHA256", "SHA1", "SHA512"] as const;
+export const SIGNATURE_ENCODINGS = ["HEX", "BASE64"] as const;
+
+/**
+ * What the endpoint checks before answering. Each check keeps its draft while it is off, so
+ * turning it on again brings back what was written.
+ */
+const checksSchema = z.object({
+  signatureOn: z.boolean(),
+  header: z.string().trim().max(100, "errors.maxLength"),
+  secret: z.string().max(500, "errors.maxLength"),
+  algorithm: z.enum(HMAC_ALGORITHMS),
+  encoding: z.enum(SIGNATURE_ENCODINGS),
+  prefix: z.string().max(40, "errors.maxLength"),
+  failFirstOn: z.boolean(),
+  times: z.number().int().min(1).max(1000),
+  status: z.number().int().min(400).max(599),
+});
+
+function checkChecks(values: { checks: z.infer<typeof checksSchema> }, ctx: z.RefinementCtx) {
+  const { checks } = values;
+  if (!checks.signatureOn) return;
+  if (!checks.header) {
+    ctx.addIssue({ code: "custom", path: ["checks", "header"], message: "errors.required" });
+  } else if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(checks.header)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["checks", "header"],
+      message: "editor.checks.badHeader",
+    });
+  }
+  if (!checks.secret.trim()) {
+    ctx.addIssue({ code: "custom", path: ["checks", "secret"], message: "errors.required" });
+  }
+}
+
 export const endpointFormSchema = z
   .object({
     method: z.enum(HTTP_METHODS),
@@ -263,8 +300,12 @@ export const endpointFormSchema = z
     /** ISO date-time, or "" for no expiry. */
     expiresAt: z.string(),
     responses: z.array(responseSchema).min(1).max(LIMITS.responses),
+    checks: checksSchema,
+    /** Sent by tests to its control endpoints; empty until the endpoint is saved. */
+    controlKey: z.string(),
   })
-  .superRefine(checkCustomAuth);
+  .superRefine(checkCustomAuth)
+  .superRefine(checkChecks);
 
 export type EndpointFormValues = z.infer<typeof endpointFormSchema>;
 export type ResponseFormValues = EndpointFormValues["responses"][number];
@@ -310,6 +351,41 @@ export function emptyEndpoint(defaultResponseName: string): EndpointFormValues {
     authSaved: null,
     expiresAt: "",
     responses: [{ ...newResponse(true), name: defaultResponseName }],
+    checks: checksOf(null),
+    controlKey: "",
+  };
+}
+
+/** The form's draft of the checks a saved endpoint has, with defaults for those it has not. */
+export function checksOf(checks: Schemas["EndpointChecks"] | null): EndpointFormValues["checks"] {
+  const signature = checks?.signature;
+  const failFirst = checks?.failFirst;
+  return {
+    signatureOn: !!signature,
+    header: signature?.header ?? "X-Signature",
+    secret: signature?.secret ?? "",
+    algorithm: signature?.algorithm ?? "SHA256",
+    encoding: signature?.encoding ?? "HEX",
+    prefix: signature?.prefix ?? "",
+    failFirstOn: !!failFirst,
+    times: failFirst?.times ?? 2,
+    status: failFirst?.status ?? 503,
+  };
+}
+
+function toChecksRequest(checks: EndpointFormValues["checks"]): Schemas["EndpointChecks"] | null {
+  if (!checks.signatureOn && !checks.failFirstOn) return null;
+  return {
+    signature: checks.signatureOn
+      ? {
+          header: checks.header,
+          secret: checks.secret,
+          algorithm: checks.algorithm,
+          encoding: checks.encoding,
+          prefix: checks.prefix.trim() || null,
+        }
+      : null,
+    failFirst: checks.failFirstOn ? { times: checks.times, status: checks.status } : null,
   };
 }
 
@@ -400,6 +476,8 @@ export function fromDetail(detail: EndpointDetail): EndpointFormValues {
     authSaved: detail.auth ?? null,
     expiresAt: detail.expiresAt ?? "",
     responses,
+    checks: checksOf(detail.checks),
+    controlKey: detail.controlKey,
   };
 }
 
@@ -427,6 +505,7 @@ export function toRequest(values: EndpointFormValues): Schemas["EndpointRequest"
     ...(values.authMode === "CUSTOM" && { auth: toAuthRequest(values.auth) }),
     ...(values.description.trim() && { description: values.description.trim() }),
     collection: values.collection.trim() || null,
+    checks: toChecksRequest(values.checks),
     ...(values.expiresAt && { expiresAt: values.expiresAt }),
     responses: values.responses.map((response) => {
       if (!response.defaultResponse) {

@@ -188,7 +188,10 @@ public class MockEngine {
         projectId = call.project().projectId();
         answeredBy = call.resourceName();
       }
-      case Resolution.Rejected rejected -> projectId = rejected.project().projectId();
+      case Resolution.Rejected rejected -> {
+        projectId = rejected.project().projectId();
+        endpointId = rejected.endpointId();
+      }
       case Resolution.Dropped dropped -> projectId = dropped.project().projectId();
       case Resolution.Preflight preflight -> projectId = preflight.project().projectId();
       case Resolution.ProjectNotFound notFound -> {

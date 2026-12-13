@@ -78,6 +78,8 @@ describe("endpoint form", () => {
       expiresAt: null,
       authMode: "INHERIT",
       collection: null,
+      checks: null,
+      controlKey: "ck_test",
       createdAt: "",
       updatedAt: "",
       responses: [

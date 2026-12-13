@@ -17,6 +17,10 @@ public interface RequestLogRepository
 
   List<RequestLog> findTop500ByProjectIdOrderByHandledAtDesc(UUID projectId);
 
+  /** The latest calls an endpoint received, newest first. */
+  List<RequestLog> findByEndpointIdOrderByHandledAtDesc(
+      UUID endpointId, org.springframework.data.domain.Pageable page);
+
   Optional<RequestLog> findByIdAndProjectId(UUID id, UUID projectId);
 
   @Modifying

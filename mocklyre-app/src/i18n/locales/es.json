@@ -965,6 +965,38 @@
         "item": "El registro",
         "field": "Un campo del registro"
       }
+    },
+    "checks": {
+      "title": "Para tus pruebas",
+      "signature": "Comprobar firma",
+      "signatureHelpLabel": "Qué hace la firma",
+      "signatureHelp": "Responde 401 si el header no trae el HMAC del cuerpo calculado con la clave, como firman sus avisos Stripe, GitHub o una pasarela de pagos. Sirve para probar que tu servicio firma bien lo que envía.",
+      "header": "Header",
+      "secret": "Clave",
+      "algorithm": "Algoritmo",
+      "encoding": "Codificación",
+      "encodings": {
+        "HEX": "Hex",
+        "BASE64": "Base64"
+      },
+      "prefix": "Prefijo",
+      "badHeader": "No es un nombre de header válido",
+      "failFirst": "Fallar las primeras veces",
+      "failFirstHelpLabel": "Qué hace fallar las primeras veces",
+      "failFirstHelp": "Las primeras llamadas fallan con el estado que elijas y las siguientes responden normal. Sirve para probar reintentos. La cuenta vuelve a empezar al guardar el p-endpoint o desde tus pruebas.",
+      "times": "Veces",
+      "status": "Estado",
+      "signatureFact": "Comprueba firma",
+      "failFirstFact_one": "Falla la primera vez",
+      "failFirstFact_other": "Falla las primeras {{count}} veces",
+      "fromTests": "Consultar desde tus pruebas",
+      "fromTestsHelpLabel": "Cómo se usa desde las pruebas",
+      "fromTestsHelp": "Tus pruebas automáticas pueden leer qué llamadas recibió este p-endpoint, con su cuerpo, headers y query, y reiniciar la cuenta de fallos. Cada llamada lleva la clave de control en el header X-Control-Key.",
+      "control": {
+        "requests": "Las últimas llamadas que recibió, la más reciente primero (size hasta 100).",
+        "reset": "Vuelve a empezar la cuenta de las primeras veces que fallan."
+      },
+      "example": "Ejemplo con curl"
     }
   },
   "settings": {
@@ -3961,7 +3993,8 @@
       "REPLAY_DROPPED": "El stream «{{item}}» reproducía un archivo, que no viaja: se exporta con sus propios campos.",
       "MISSING_REFERENCE": "«{{item}}» apunta a «{{detail}}», que no existe en el proyecto: esa parte se dejó fuera.",
       "PROJECT_SETTINGS": "Los ajustes del proyecto no se cambiaron.",
-      "SKIPPED_OPERATION": "«{{item}}» no se importó: Mocklyre no responde ese método."
+      "SKIPPED_OPERATION": "«{{item}}» no se importó: Mocklyre no responde ese método.",
+      "SIGNATURE_REMOVED": "«{{item}}» comprobaba una firma, pero su clave no viaja: se importa sin comprobarla."
     }
   },
   "docs": {

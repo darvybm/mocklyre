@@ -365,6 +365,15 @@ public class ProjectExporter {
       }
     }
     spec.set("responses", responses);
+    if (endpoint.checks() != null) {
+      ObjectNode checks = mapper.valueToTree(endpoint.checks());
+      if (checks.get("signature") instanceof ObjectNode signature) {
+        // The key it checks with never travels: the import leaves the signature out.
+        signature.remove("secret");
+        session.warn(PortableWarningCode.SIGNATURE_REMOVED, "endpoint:" + ref, null);
+      }
+      spec.set("checks", checks);
+    }
     return new Exported(item(PortableKind.ENDPOINT, spec), endpoint.name());
   }
 

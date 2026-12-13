@@ -432,6 +432,12 @@ public class ProjectImporter {
             run.renames().of(PortableKind.RESOURCE, source.get("resourcePath").asString()));
       }
     }
+    // A signature comes without its key (it never travels): the endpoint comes without checking it.
+    if (spec.get("checks") instanceof ObjectNode checks
+        && checks.get("signature") instanceof ObjectNode signature
+        && PortableDocument.text(signature, "secret").isBlank()) {
+      checks.putNull("signature");
+    }
     EndpointRequest request = read(spec, EndpointRequest.class);
     if (planned.replaces()) {
       endpointService.update(run.projectId(), planned.existingId, request, run.owner());

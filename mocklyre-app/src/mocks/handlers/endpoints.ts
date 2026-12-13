@@ -153,6 +153,8 @@ function buildEndpoint(project: StoredProject, body: EndpointRequest, base?: End
     authMode: body.authMode ?? "INHERIT",
     auth: customAuth(body, base),
     collection: collectionName(body.collection),
+    checks: body.checks?.signature || body.checks?.failFirst ? body.checks : null,
+    controlKey: base?.controlKey ?? `ck_${newId().replaceAll("-", "").slice(0, 24)}`,
     responses: (body.responses ?? []).map((response) => ({
       id: newId(),
       name: response.name,
