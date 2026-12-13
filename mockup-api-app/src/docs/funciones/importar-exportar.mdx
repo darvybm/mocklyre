@@ -1,0 +1,52 @@
+export const description =
+  "Lleva un proyecto, o solo algunas piezas, a un archivo JSON o YAML y tráelo a otra instalación.";
+
+# Importar y exportar
+
+Todo lo que construyes en Mocklyre se puede llevar a un archivo: para guardarlo en tu repositorio junto al código, compartirlo con tu equipo o moverlo a otra instalación. Un mismo formato sirve para el proyecto entero o para una sola pieza.
+
+## Exportar
+
+Desde **Configuración**, sección **Importar y exportar**, o desde el menú de cada pieza. Eliges:
+
+- **Qué**: el proyecto entero o algunas piezas: recursos, p-endpoints, streams, webhooks, escenarios, secuencias y conexiones.
+- **Formato**: JSON o YAML.
+- **Registros**: si los recursos llevan sus datos o solo su definición.
+
+Las piezas se refieren unas a otras por ruta o por nombre, no por ids internos, así que el archivo se entiende al leerlo y se puede importar en cualquier proyecto. Aunque el proyecto tenga cien mil registros, el archivo se escribe por partes, sin cargarlo entero en memoria.
+
+### Lo que no viaja
+
+El archivo nunca lleva secretos. Cuando algo se queda fuera, la exportación lo avisa:
+
+| Aviso                 | Qué pasó                                                   |
+| --------------------- | ---------------------------------------------------------- |
+| Secretos quitados     | Las contraseñas y tokens de las conexiones no se incluyen  |
+| Autenticación quitada | La del proyecto o la propia de un p-endpoint no se incluye |
+| Snapshot omitido      | Un escenario usa datos de un snapshot, que no viaja        |
+| Repetición omitida    | Un stream repite un archivo o una grabación, que no viaja  |
+| Referencia que falta  | Una pieza apunta a otra que no se exportó                  |
+
+### AsyncAPI
+
+Los streams también se exportan como documento **AsyncAPI 3.0**, el estándar para describir APIs de eventos: canales, mensajes y esquemas, listos para herramientas de documentación y generación de código.
+
+## Importar
+
+Arrastra el archivo a la sección **Importar y exportar** de la configuración, usa **Importar** en la lista de recursos, streams, webhooks o escenarios, o impórtalo como un **proyecto nuevo** desde la lista de proyectos. Antes de cambiar nada, Mocklyre muestra una **vista previa** con lo que va a pasar con cada pieza:
+
+| Acción     | Cuándo                                                                    |
+| ---------- | ------------------------------------------------------------------------- |
+| Crear      | La pieza no existe en el proyecto                                         |
+| Copia      | Ya hay una con esa ruta o nombre: se crea otra al lado, sin tocar la tuya |
+| Reemplazar | Ya existe y eliges sustituirla                                            |
+| Omitir     | No la quieres                                                             |
+
+Por defecto, un choque se resuelve con una copia: importar nunca borra nada que no hayas elegido reemplazar. Si una pieza no se puede importar, la vista previa dice por qué y el resto sigue adelante. Si los ajustes del proyecto que trae el archivo no se pueden aplicar, también lo avisa y se conservan los actuales.
+
+Los archivos grandes se leen por partes mientras llegan, así que su tamaño no depende de la memoria del servidor.
+
+<Callout type="consejo">
+  Para los registros de un solo recurso, usa **Importar** en su pestaña **Datos**: reemplaza la
+  lista o añade al final. Ver [recursos](/docs/funciones/recursos#datos).
+</Callout>

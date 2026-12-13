@@ -1,0 +1,36 @@
+export const description =
+  "Cada petición que recibe el mock, en vivo, con sus cabeceras, cuerpos y la respuesta que eligió.";
+
+# Inspector
+
+El Inspector muestra en vivo cada petición que recibe el mock del proyecto: método, ruta, estado, duración y qué p-endpoint y qué respuesta la atendieron. Es la forma más rápida de ver qué está enviando de verdad tu app.
+
+## Qué guarda
+
+Para cada petición:
+
+- **Petición**: método, ruta, query, cabeceras y cuerpo.
+- **Respuesta**: estado, cabeceras, cuerpo y cuánto tardó.
+- **Quién respondió**: el p-endpoint y la respuesta elegidos, el recurso, o un **error del mock** (ruta inexistente, credenciales que faltan, fallo simulado).
+- El **escenario** con el que se respondió, si había uno.
+
+Se guardan las últimas 500 peticiones de cada proyecto, de los últimos 7 días. Los cuerpos se cortan a 64 KB.
+
+<Callout>
+  Las credenciales no se guardan completas: `Authorization`, `Cookie` y cualquier cabecera cuyo
+  nombre incluya _key_, _token_, _secret_, _password_ o _session_ se enmascaran, conservando el
+  esquema (`Bearer`) y los últimos cuatro caracteres para distinguirlas.
+</Callout>
+
+## Filtrar
+
+- Por **texto**, en rutas, query, cabeceras y cuerpos.
+- Por **método** y por **estado**.
+- Por **tiempo**: últimos 15 minutos, última hora, 24 horas, 7 días o un rango propio. También puedes arrastrar sobre la línea de tiempo para quedarte con ese tramo.
+- Por **p-endpoint** (o las peticiones que no encontraron ninguno) y por **respuesta**.
+
+## En vivo
+
+Las nuevas peticiones llegan solas mientras la vista está abierta. **Pausar** congela la lista para revisarla con calma; al reanudar, se suman las que llegaron.
+
+**Abrir en la consola** copia una petición a la [consola](/docs/funciones/consola) para repetirla o modificarla.

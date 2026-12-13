@@ -1,0 +1,36 @@
+export const description = "Qué es Mocklyre, para qué sirve y cómo está organizado.";
+
+# Introducción
+
+Mocklyre es una plataforma autoalojada para simular APIs y flujos de datos. Describes los datos de tu producto o escribes cada ruta a mano, y obtienes una API que responde de verdad: con datos realistas, paginación, validación, latencia, errores y eventos en vivo. Tu frontend, tus pruebas o tus servicios trabajan contra ella mientras la API real se construye, o cuando no puedes depender de ella.
+
+<Path>
+  <PathStep to="/docs/empezar/instalacion" title="Instálalo">
+    Con Docker basta un comando para tener el servidor y la base de datos.
+  </PathStep>
+  <PathStep to="/docs/empezar/primer-proyecto" title="Crea tu primer proyecto">
+    Un recurso con datos realistas y su API lista para llamar, en cinco minutos.
+  </PathStep>
+</Path>
+
+## Qué puedes simular
+
+- **Recursos**: describe una entidad (libros, pedidos, usuarios) y Mocklyre genera los registros y un CRUD completo, con paginación, filtros, orden, búsqueda y relaciones entre recursos.
+- **p-endpoints**: cualquier ruta y método, con respuestas condicionales por cabecera, query, cuerpo o ruta, plantillas con datos de la petición, latencia y fallos.
+- **Streams**: eventos en vivo por SSE o WebSocket, al ritmo que elijas.
+- **Webhooks**: Mocklyre envía peticiones firmadas a la URL de tu app cuando algo ocurre.
+- **Escenarios**: cambia todo el proyecto de estado con un clic (red lenta, datos vacíos, servicio caído) y vuelve al normal.
+
+## Cómo está organizado
+
+Todo vive dentro de un **proyecto**. Cada proyecto tiene una dirección pública propia, de la forma `/m/<id-público>`, y debajo de ella responden sus recursos y p-endpoints:
+
+```bash
+curl http://localhost:8080/m/k3x9q2m7/books?page=2
+```
+
+La **consola** es la aplicación web donde creas y editas todo, y desde donde observas lo que pasa: el inspector muestra cada petición al instante, y los snapshots guardan el estado de tus datos para volver a él cuando quieras.
+
+## Autoalojado y open source
+
+Mocklyre corre en tu máquina o en tu servidor: no hay una nube intermedia ni límites de uso. Un solo proceso sirve la consola, su API y los mocks, con PostgreSQL para guardar los datos. El código está en GitHub bajo licencia MIT.

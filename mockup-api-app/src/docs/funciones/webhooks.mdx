@@ -1,0 +1,123 @@
+export const description =
+  "Envía eventos firmados a tu app cuando cambian los datos, llega un evento, por horario o a mano.";
+
+# Webhooks
+
+Un webhook envía una petición HTTP a tu app cuando pasa algo: se crea un pedido, un sensor da una alerta, pasa una hora. Así pruebas el lado de tu app que recibe webhooks (como los de un proveedor de pagos) sin depender del proveedor real.
+
+Cada proyecto admite hasta 50 webhooks.
+
+## Cuándo se envía
+
+| Disparador | Se envía                                                                                            |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| Recurso    | Cuando se **crean**, **editan** o **borran** registros de un recurso, por la API o desde la consola |
+| Stream     | Con cada evento de un [stream](/docs/funciones/streams), o solo los de un tipo                      |
+| Horario    | Cada cierto tiempo, de 10 segundos a una semana                                                     |
+| Manual     | Cuando lo pides, desde la consola o desde tus pruebas                                               |
+
+## Qué envía
+
+Cada entrega tiene un **tipo de evento**, como `payment_intent.succeeded` (por defecto, `books.created` para un recurso o `schedule.tick` para un horario), y un cuerpo con uno de tres formatos:
+
+- **Estándar**: un sobre con `id`, `type`, `created` y `data`.
+- **Sin sobre**: solo los datos.
+- **Propio**: una plantilla tuya.
+
+```json
+{
+  "id": "evt_8f2c…",
+  "type": "orders.created",
+  "created": "2026-12-12T18:40:12Z",
+  "data": { "id": 128, "total": 459.9, "status": "paid" }
+}
+```
+
+### Plantilla propia
+
+Usa las variables `{{event.id}}`, `{{event.type}}`, `{{event.created}}`, `{{event.timestamp}}` (segundos Unix), `{{data}}` (el objeto entero), `{{data.campo}}`, `{{now}}` y `{{uuid}}`. Como en las [plantillas de respuesta](/docs/funciones/plantillas), fuera de una cadena el valor conserva su tipo JSON.
+
+```json
+{ "event": "{{event.type}}", "amount": {{data.total}}, "order": {{data}} }
+```
+
+### Variantes
+
+Una variante es otro evento que se envía cuando sus reglas se cumplen sobre los datos, como un pago rechazado cuando `$.total` supera 10 000. Se revisan en orden y gana la primera que encaja; si ninguna, se envía el evento normal. Las reglas usan los mismos operadores que las de los [p-endpoints](/docs/funciones/endpoints#reglas).
+
+## Cabeceras
+
+Cada entrega lleva:
+
+| Cabecera            | Valor                                           |
+| ------------------- | ----------------------------------------------- |
+| `X-Mockup-Event`    | El tipo de evento                               |
+| `X-Mockup-Event-Id` | El id del evento, igual en todos sus reintentos |
+| `X-Mockup-Delivery` | El id de esta entrega                           |
+| `X-Mockup-Attempt`  | El número de intento, desde 1                   |
+
+Además de las cabeceras propias que añadas.
+
+## Firma
+
+Con la firma activa, cada entrega lleva un HMAC-SHA256 del cuerpo, en hexadecimal, hecho con el secreto del webhook, en la cabecera que elijas (`X-Mockup-Signature` por defecto). Tres estilos:
+
+| Estilo      | Valor de la cabecera               |
+| ----------- | ---------------------------------- |
+| Con fecha   | `t=<unix>,v1=<hmac de "t.cuerpo">` |
+| Con prefijo | `sha256=<hmac del cuerpo>`         |
+| Simple      | `<hmac del cuerpo>`                |
+
+Para comprobarla en tu app (estilo con fecha, en Node):
+
+```js
+import crypto from "node:crypto";
+
+function verify(header, rawBody, secret) {
+  const { t, v1 } = Object.fromEntries(header.split(",").map((part) => part.split("=")));
+  const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`).digest("hex");
+  return crypto.timingSafeEqual(Buffer.from(v1), Buffer.from(expected));
+}
+```
+
+## Entrega
+
+| Opción              | Qué hace                                          | Por defecto          |
+| ------------------- | ------------------------------------------------- | -------------------- |
+| Método              | `POST`, `PUT` o `PATCH`                           | `POST`               |
+| Retraso             | Espera, en un rango, antes de enviar              | Ninguno              |
+| Tiempo de respuesta | Lo que tiene tu app para contestar                | 10 s                 |
+| Reintentos          | Intentos en total, espera inicial y multiplicador | 5 intentos, 60 s, ×5 |
+
+Una entrega se da por buena con una respuesta `2xx`; cualquier otra, o ninguna a tiempo, cuenta como fallo y se reintenta. No se siguen redirecciones.
+
+## Caos
+
+Para probar que tu receptor es idempotente y robusto:
+
+- **Duplicados**: la misma entrega llega dos veces.
+- **Desordenados**: algunas llegan después de otras más nuevas.
+- **Retrasos**: una parte espera más antes de salir.
+- **Firma inválida**: la firma no cuadra.
+- **JSON roto** y **campos faltantes**.
+- **Ráfaga**: varias entregas salen a la vez.
+
+## Historial y control
+
+La consola muestra cada entrega con su petición, la respuesta de tu app, la duración y el resultado (**correcta**, **fallida** o **reintentando**), con una gráfica por horas. Cualquier entrega se puede **reenviar**. El secreto de la firma y la clave de control se pueden **regenerar** cuando quieras: los anteriores dejan de valer.
+
+Desde tus pruebas, con la **clave de control** del webhook en `X-Control-Key`:
+
+| Petición                                     | Hace                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `POST /m/<id>/_webhooks/<webhook>/send`      | Envía uno ya                                                                          |
+| `POST /m/<id>/_webhooks/<webhook>/pause`     | Lo pausa                                                                              |
+| `POST /m/<id>/_webhooks/<webhook>/resume`    | Lo reanuda                                                                            |
+| `GET /m/<id>/_webhooks/<webhook>/deliveries` | Sus entregas; filtra con `outcome` (`OK`, `FAILED`, `RETRYING`), `q`, `page` y `size` |
+
+<Callout type="aviso">
+  Por defecto, los webhooks pueden enviar a `localhost` y a redes privadas, que es lo normal en
+  desarrollo. En un servidor compartido, apágalo con
+  `MOCKUPAPI_WEBHOOKS_ALLOW_PRIVATE_TARGETS=false` (ver [configuración del
+  servidor](/docs/referencia/servidor)).
+</Callout>

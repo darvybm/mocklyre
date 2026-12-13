@@ -299,3 +299,12 @@
     --container-frame: 1600px;
   }
 }
+
+/*
+ * Code blocks of the documentation portal, highlighted at build time in both themes at once: each
+ * token carries its light and dark colors as variables, and the scheme in use picks one.
+ */
+.shiki,
+.shiki span {
+  color: light-dark(var(--shiki-light), var(--shiki-dark));
+}

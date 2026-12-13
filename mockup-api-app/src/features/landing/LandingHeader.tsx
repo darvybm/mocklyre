@@ -7,14 +7,16 @@ import { Logo } from "@/components/brand/Logo";
 import { IconArrowRight, IconClose, IconMenu } from "@/components/icons";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { cn } from "@/lib/cn";
-import { DOCS_URL } from "@/lib/links";
+import { DOCS_PATH } from "@/lib/links";
 
 import { FrameLines } from "./FrameLines";
 
 const NAV_LINKS = [
   { labelKey: "landing.nav.howItWorks", href: "#como-funciona" },
+  { labelKey: "landing.nav.streaming", href: "#streaming" },
   { labelKey: "landing.nav.features", href: "#funciones" },
-  { labelKey: "landing.nav.docs", href: DOCS_URL, external: true },
+  { labelKey: "landing.nav.useCases", href: "#casos-de-uso" },
+  { labelKey: "landing.nav.docs", href: DOCS_PATH },
 ] as const;
 
 function NavLinks({
@@ -84,7 +86,7 @@ export function LandingHeader() {
       <Popover.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <Popover.Anchor asChild>
           <header className="relative mx-auto flex max-w-frame items-center justify-between gap-4 px-4 py-4 sm:px-14">
-            <Link to="/" aria-label="MockupAPI" className="flex shrink-0">
+            <Link to="/" aria-label="Mocklyre" className="flex shrink-0">
               <Logo className="h-6 sm:h-[26px]" />
             </Link>
 

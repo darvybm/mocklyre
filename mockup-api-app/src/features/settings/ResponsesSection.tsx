@@ -11,7 +11,6 @@ import {
   type Project,
   type ProjectSettingsRequest,
 } from "@/features/projects/api";
-import { InDevelopment } from "@/features/landing/InDevelopment";
 import { cn } from "@/lib/cn";
 
 import { MAX_DEFAULT_DELAY_MS } from "./settings-rules";
@@ -172,9 +171,6 @@ export function ResponsesSection({ project }: { project: Project }) {
             <HelpHint label={t("settings.responses.lists")}>
               {t("settings.responses.listsHelp")}
             </HelpHint>
-            <span className="ml-auto">
-              <InDevelopment />
-            </span>
           </div>
           <SettingRow label={t("settings.responses.naming")} htmlFor="naming">
             <Select

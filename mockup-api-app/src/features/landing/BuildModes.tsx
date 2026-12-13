@@ -8,7 +8,6 @@ import { useTicker } from "@/lib/use-ticker";
 
 import { METHOD_FILLS } from "./band";
 import { FrameColumnDivider, FrameDivider } from "./FrameDivider";
-import { InDevelopment } from "./InDevelopment";
 
 /**
  * Feature block: a two-tone headline (statement
@@ -16,14 +15,12 @@ import { InDevelopment } from "./InDevelopment";
  */
 function ModeCard({
   id,
-  inDevelopment = false,
   title,
   highlight,
   description,
   children,
 }: {
   id: string;
-  inDevelopment?: boolean;
   title: string;
   highlight: string;
   description: string;
@@ -34,12 +31,6 @@ function ModeCard({
       <header className="flex flex-col gap-4 px-1">
         <h3 className="max-w-md text-[26px] leading-[1.2] font-semibold tracking-[-0.025em] sm:text-[28px]">
           {title} <span className="font-medium text-fg-subtle">{highlight}</span>
-          {inDevelopment && (
-            <>
-              {" "}
-              <InDevelopment />
-            </>
-          )}
         </h3>
         <p className="max-w-md text-[15px] leading-relaxed text-fg-muted">{description}</p>
       </header>
@@ -295,13 +286,17 @@ export function BuildModes() {
 
   return (
     <div className="flex flex-col gap-12 lg:gap-14">
-      <div className="mx-auto flex max-w-3xl flex-col items-center gap-5 text-center">
-        <h2 className="text-[clamp(36px,4.4vw,60px)] leading-[1.05] font-bold tracking-[-0.045em]">
+      {/*
+        Same voice as the hero and the orange band: left aligned, semibold, the promise in the
+        brand color. The description sits beside it on wide screens.
+      */}
+      <div className="flex flex-col gap-5 px-1 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
+        <h2 className="text-[clamp(34px,3.6vw,48px)] leading-[1.04] font-semibold tracking-[-0.045em]">
           {t("landing.modes.title")}
           <br />
-          <span className="text-fg-subtle">{t("landing.modes.titleSecondLine")}</span>
+          <span className="text-brand">{t("landing.modes.titleSecondLine")}</span>
         </h2>
-        <p className="max-w-2xl text-[17px] leading-relaxed text-fg-muted">
+        <p className="max-w-md text-[17px] leading-relaxed text-fg-muted lg:pb-1.5">
           {t("landing.modes.description")}
         </p>
       </div>
@@ -313,7 +308,6 @@ export function BuildModes() {
         <FrameColumnDivider gapClass="-inset-y-14" />
         <ModeCard
           id="recursos"
-          inDevelopment
           title={t("landing.modes.resources.title")}
           highlight={t("landing.modes.resources.titleHighlight")}
           description={t("landing.modes.resources.description")}

@@ -1,0 +1,54 @@
+export const description =
+  "Un dashboard con datos en tiempo real: sensores con estados, alertas y el ritmo que elijas.";
+
+# Un dashboard en tiempo real
+
+Construyes un panel que muestra telemetría en vivo: gráficas que se mueven, mapas, alertas. Sin datos reales llegando, las gráficas se quedan quietas y nunca ves cómo se comporta el panel con cien sensores o con uno que se desconecta. En esta guía simulas una flota de sensores con vida propia.
+
+<Steps>
+
+### Crea el stream con el modelo Sensores
+
+En **Streams**, **Nuevo stream**, modelo **Sensores**, por **WebSocket**. Sube el número de **fuentes** a los sensores que quieras ver en el panel: cada sensor tiene su id (`hum-01`, `hum-02`…), sus rasgos (la zona y el modelo) y tres valores vivos: humedad, temperatura y batería.
+
+### Dale vida a los sensores
+
+El modelo ya trae cómo cambia cada **valor vivo**: la humedad **sube y baja** en ciclos, la temperatura **varía al azar** y la batería **baja** poco a poco. Añade **estados**:
+
+- `online`, donde pasa la mayor parte del tiempo.
+- `offline`, **silencioso**: el sensor deja de enviar.
+- `charging`, que **fija** la batería mientras dura.
+
+### Lanza alertas
+
+Crea un **aviso** `battery.low` que se envía **cuando** `battery < 15`, y otro `sensor.offline` al **entrar** en el estado `offline`. Tu panel los recibe con su nombre en el campo `type`.
+
+### Conecta el panel
+
+```js
+const socket = new WebSocket("ws://localhost:8080/m/k3x9q2m7/sensors");
+socket.onopen = () =>
+  socket.send(JSON.stringify({ type: "subscribe", entities: ["hum-01", "hum-02"] }));
+socket.onmessage = (message) => render(JSON.parse(message.data));
+```
+
+Cuando el usuario cambia de vista, envía otro `subscribe` sin reconectar.
+
+### Ensaya los días malos
+
+Desde tus pruebas, pon un sensor en otro estado con su clave de control:
+
+```bash
+curl -X POST "http://localhost:8080/m/k3x9q2m7/sensors/_control/sources/hum-07/state" \
+  -H "X-Control-Key: $CONTROL_KEY" -H "Content-Type: application/json" \
+  -d '{ "state": "offline" }'
+```
+
+Y activa el caos de **desconexión masiva** para ver si tus clientes se reconectan todos a la vez.
+
+</Steps>
+
+<Callout type="consejo">
+  El **monitor** del stream muestra en vivo lo mismo que debería mostrar tu panel: compáralos lado a
+  lado mientras lo construyes.
+</Callout>

@@ -1,0 +1,63 @@
+export const description =
+  "Respuestas que cambian con cada petición: variables de la petición, datos falsos, ids y fechas.";
+
+# Plantillas de respuesta
+
+Una respuesta de un p-endpoint puede ser una **plantilla**: un cuerpo con variables entre dobles llaves que se rellenan en cada llamada. Así un mismo p-endpoint devuelve el id que le pidieron, el nombre que le enviaron o un dato nuevo cada vez.
+
+Las variables funcionan en el cuerpo y en los valores de las cabeceras. Actívalas con la opción **Plantilla** de la respuesta.
+
+```json
+{
+  "id": "{{request.path.id}}",
+  "requestedBy": "{{request.header.X-User}}",
+  "name": "{{faker.person.fullName}}",
+  "orderId": "{{uuid}}",
+  "createdAt": "{{now}}"
+}
+```
+
+Con `GET /users/42` y la cabecera `X-User: ana`, responde algo como:
+
+```json
+{
+  "id": "42",
+  "requestedBy": "ana",
+  "name": "Lucía Ramírez",
+  "orderId": "3f6c2a1e-8b4d-4c7a-9e2f-1a5b6c7d8e9f",
+  "createdAt": "2026-12-12T18:40:12.345Z"
+}
+```
+
+## Variables
+
+| Variable                     | Valor                                                                |
+| ---------------------------- | -------------------------------------------------------------------- |
+| `{{request.path.id}}`        | El parámetro `{id}` de la ruta                                       |
+| `{{request.query.page}}`     | El parámetro `page` de la query                                      |
+| `{{request.header.X-Role}}`  | El valor de una cabecera                                             |
+| `{{request.body.user.name}}` | Un valor del JSON enviado; acepta índices: `items[0].id`             |
+| `{{faker.person.fullName}}`  | Un dato falso de cualquier [generador](/docs/referencia/generadores) |
+| `{{uuid}}`                   | Un UUID nuevo                                                        |
+| `{{now}}`                    | La fecha y hora actual, en ISO 8601 con milisegundos                 |
+
+Los datos falsos salen en el idioma de datos del proyecto (por defecto, español de México).
+
+## Cómo se escriben los valores
+
+En un cuerpo JSON el resultado sigue siendo JSON válido:
+
+- **Dentro de una cadena**, el valor se escapa: `"Hola, {{request.body.name}}"` funciona aunque el nombre lleve comillas.
+- **Fuera de una cadena**, un texto se escribe como cadena, un número o un booleano tal cual, y un objeto o una lista como JSON. Así `"total": {{request.body.total}}` conserva el número.
+- **Un valor que no llega** se escribe como `null`.
+
+```json
+{ "items": {{request.body.items}}, "page": {{request.query.page}} }
+```
+
+Los valores del cuerpo conservan su tipo JSON. Los de la ruta, la query y las cabeceras siempre son texto: en el ejemplo, `page` llega como `"2"`.
+
+<Callout type="aviso">
+  Una variable que Mocklyre no conoce se deja tal como está escrita, así que un error de dedo se ve
+  en la respuesta en lugar de desaparecer.
+</Callout>

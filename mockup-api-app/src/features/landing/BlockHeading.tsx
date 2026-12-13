@@ -3,8 +3,6 @@ import { Link } from "react-router";
 
 import { IconArrowRight } from "@/components/icons";
 
-import { InDevelopment } from "./InDevelopment";
-
 export interface SellingPoint {
   title: string;
   text: string;
@@ -15,7 +13,6 @@ interface BlockHeadingProps {
   highlight: string;
   description: string;
   points?: SellingPoint[];
-  inDevelopment?: boolean;
   /** A call to action below the points. */
   action?: { label: string; to: string };
 }
@@ -25,24 +22,11 @@ interface BlockHeadingProps {
  * points as pills (their full sentence shows on hover and is read by screen readers) and an
  * optional call to action.
  */
-export function BlockHeading({
-  title,
-  highlight,
-  description,
-  points,
-  inDevelopment = false,
-  action,
-}: BlockHeadingProps) {
+export function BlockHeading({ title, highlight, description, points, action }: BlockHeadingProps) {
   return (
     <div className="flex flex-col gap-4 px-1">
       <h3 className="max-w-md text-[26px] leading-[1.2] font-semibold tracking-tight sm:text-[28px]">
         {title} <span className="font-medium text-fg-subtle">{highlight}</span>
-        {inDevelopment && (
-          <>
-            {" "}
-            <InDevelopment />
-          </>
-        )}
       </h3>
       <p className="max-w-md text-[15px] leading-relaxed text-fg-muted">{description}</p>
       {points && (

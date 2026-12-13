@@ -5,6 +5,7 @@ import { useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useSearchParams } from "react-router";
 
+import { FoldsPattern } from "@/components/brand/FoldsPattern";
 import { Logo } from "@/components/brand/Logo";
 import {
   IconArrowLeft,
@@ -101,15 +102,21 @@ export function LoginPage() {
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-[linear-gradient(180deg,var(--color-canvas)_0%,var(--color-canvas)_50%,var(--color-warm)_100%)]">
+      {/*
+        The brand's paper folds behind the card, fading out from its center. Drawn as an SVG
+        pattern so its lines take the theme's dot color in light and dark alike.
+      */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(var(--color-dot)_1px,transparent_1px)] mask-[radial-gradient(ellipse_80%_70%_at_50%_45%,#000_40%,transparent_85%)] bg-size-[22px_22px]"
-      />
+        className="pointer-events-none absolute inset-0 mask-[radial-gradient(ellipse_55%_45%_at_50%_46%,#000_0%,transparent_72%)] opacity-70"
+      >
+        <FoldsPattern />
+      </div>
       <FrameLines />
       <LoginDecor />
 
       <header className="relative z-10 mx-auto flex w-full max-w-[1240px] items-center justify-between px-4 py-5 sm:px-6">
-        <Link to="/" aria-label="MockupAPI" className="flex sm:pl-8">
+        <Link to="/" aria-label="Mocklyre" className="flex sm:pl-8">
           <Logo className="h-7" />
         </Link>
         <div className="flex items-center gap-2 sm:pr-6">

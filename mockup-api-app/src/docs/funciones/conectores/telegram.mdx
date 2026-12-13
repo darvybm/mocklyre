@@ -1,0 +1,51 @@
+export const description =
+  "Manda cada evento como un mensaje de un bot de Telegram a un chat o un grupo.";
+
+# Telegram
+
+Telegram deja crear bots que envían mensajes a chats, grupos y canales. Con este conector, Mocklyre usa tu bot para mandar cada evento como un mensaje con su JSON.
+
+## Qué puedes probar
+
+- Recibir en el móvil lo que dispara tu flujo mientras lo pruebas.
+- Probar alertas que tu equipo lee en Telegram.
+- Ver de un vistazo, fuera del ordenador, que un stream sigue vivo.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Telegram**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo         | Qué poner                                                                  |
+| ------------- | -------------------------------------------------------------------------- |
+| Token del bot | El token que te da @BotFather al crear el bot.                             |
+| ID del chat   | El id del chat, grupo o canal donde escribe el bot, como `-1001234567890`. |
+
+**Probar conexión** pide a Telegram los datos del chat con el bot: falla si el bot no puede verlo.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Telegram:
+
+| Opción  | Valor                                                                         |
+| ------- | ----------------------------------------------------------------------------- |
+| Canal   | Un nombre para el destino, como `@alertas`. El chat lo decide el ID del chat. |
+| Formato | JSON                                                                          |
+| Envío   | De uno en uno, sin comprimir, en cuanto ocurre cada evento.                   |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada evento es un mensaje (`sendMessage`) con su JSON como texto, recortado a 4000 caracteres.
+
+## Pruébalo en local
+
+1. Crea un bot con @BotFather y copia el token.
+2. Añádelo a un grupo y escribe algo en él.
+3. Abre `https://api.telegram.org/bot<token>/getUpdates`: el id del chat aparece en la respuesta.
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de Telegram, pero todavía no se ha probado contra el
+  servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mockup-api/issues).
+</Callout>

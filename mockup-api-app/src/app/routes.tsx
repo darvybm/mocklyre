@@ -14,6 +14,34 @@ const page = (titleKey: PageHandle["titleKey"]): PageHandle => ({ titleKey });
 export const routes: RouteObject[] = [
   { path: "/", element: <LandingPage /> },
   {
+    // The documentation portal. Its pages always have two segments (/docs/<section>/<page>), so
+    // they never clash with a project's shared documentation at /docs/<publicId>.
+    path: "/docs",
+    lazy: async () => ({
+      Component: (await import("@/features/docs-portal/DocsLayout")).DocsLayout,
+    }),
+    children: [
+      {
+        index: true,
+        lazy: async () => ({
+          Component: (await import("@/features/docs-portal/DocsHome")).DocsHome,
+        }),
+      },
+      {
+        path: ":section/:page",
+        lazy: async () => ({
+          Component: (await import("@/features/docs-portal/DocsPage")).DocsPage,
+        }),
+      },
+      {
+        path: ":section/:page/:subpage",
+        lazy: async () => ({
+          Component: (await import("@/features/docs-portal/DocsPage")).DocsPage,
+        }),
+      },
+    ],
+  },
+  {
     path: "/docs/:publicId",
     lazy: async () => ({
       Component: (await import("@/features/docs/PublicDocsPage")).PublicDocsPage,

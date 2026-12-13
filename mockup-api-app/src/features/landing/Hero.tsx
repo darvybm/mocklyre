@@ -11,13 +11,6 @@ import { FrameLines } from "./FrameLines";
 import { HeroPreview } from "./HeroPreview";
 import { ScrambleText } from "./ScrambleText";
 
-/** Headline features, each linking to the section that explains it. */
-const HIGHLIGHTS = [
-  { key: "endpoints", href: "#endpoints", inDevelopment: false },
-  { key: "streaming", href: "#streaming", inDevelopment: true },
-  { key: "scenarios", href: "#funciones", inDevelopment: false },
-] as const;
-
 /** Chunky buttons with a solid bottom shadow that presses down on hover, as in the design. */
 const pressable =
   "group inline-flex h-[50px] items-center gap-2.5 rounded-[14px] border-[1.5px] text-[15px] font-semibold transition-[transform,box-shadow] duration-150 hover:translate-y-0.5";
@@ -39,11 +32,15 @@ export function Hero() {
       <FrameLines />
       {/* Same frame as every landing section: the page guide lines run along its padding. */}
       <div className="mx-auto max-w-frame px-4 sm:px-6">
-        <div className="relative flex flex-col gap-14 pt-14 pb-14 sm:px-8 sm:pb-20 lg:min-h-[620px] lg:flex-row lg:items-center lg:gap-10 lg:pt-[72px] lg:pb-24 3xl:min-h-[700px] 3xl:gap-16">
+        <div className="relative flex flex-col gap-14 pt-14 pb-14 sm:px-8 sm:pb-20 lg:min-h-[620px] lg:flex-row lg:items-center lg:gap-10 lg:pt-14 lg:pb-16 3xl:min-h-[700px] 3xl:gap-16">
           <BackgroundStroke />
 
-          <div className="relative z-10 flex min-w-0 flex-col gap-6 lg:max-w-[520px] lg:flex-[0_1_520px] 3xl:max-w-[600px] 3xl:flex-[0_1_600px]">
-            <h1 className="relative pb-[78px] text-[clamp(44px,5vw,72px)] leading-[0.94] font-extrabold tracking-[-0.045em] lg:pb-[56px] 3xl:text-[84px]">
+          {/*
+            Raised a little above the preview's center (self-start plus a small offset), so the
+            bird of the background stroke fits under the buttons above the fold.
+          */}
+          <div className="relative z-10 flex min-w-0 flex-col gap-6 lg:mt-10 lg:max-w-[520px] lg:flex-[0_1_520px] lg:self-start 3xl:max-w-[600px] 3xl:flex-[0_1_600px]">
+            <h1 className="relative pb-[78px] text-[clamp(44px,5vw,72px)] leading-[0.94] font-semibold tracking-[-0.045em] lg:pb-[56px] 3xl:text-[84px]">
               <span className="inline-block whitespace-pre-line">
                 {t("landing.hero.titleStart")}{" "}
                 {/*
@@ -83,31 +80,6 @@ export function Hero() {
                 components={{ em: <span className="font-medium text-fg" /> }}
               />
             </p>
-
-            {/* The headline features, so the first seconds already show what sets it apart. */}
-            <ul
-              aria-label={t("landing.hero.highlights.label")}
-              className="flex max-w-[520px] flex-wrap gap-2 3xl:max-w-[600px]"
-            >
-              {HIGHLIGHTS.map(({ key, href, inDevelopment }) => (
-                <li key={key}>
-                  <a
-                    href={href}
-                    className="group inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 py-1.5 text-[13px] font-medium text-fg transition-colors duration-200 hover:border-brand hover:text-brand-text"
-                  >
-                    {t(`landing.hero.highlights.${key}`)}
-                    {inDevelopment && (
-                      <span
-                        title={t("landing.inDevelopment")}
-                        className="size-1.5 shrink-0 rounded-full border border-current opacity-60"
-                      >
-                        <span className="sr-only">{t("landing.inDevelopment")}</span>
-                      </span>
-                    )}
-                  </a>
-                </li>
-              ))}
-            </ul>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link

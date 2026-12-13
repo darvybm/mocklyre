@@ -20,7 +20,6 @@ import { useTicker } from "@/lib/use-ticker";
 
 import { METHOD_FILLS } from "./band";
 import { BlockHeading } from "./BlockHeading";
-import { InDevelopment } from "./InDevelopment";
 import { RollingValue } from "./RollingValue";
 
 const LOG = [
@@ -328,45 +327,45 @@ export function FeatureGrid() {
   const reducedMotion = useReducedMotion();
 
   const features = [
-    { key: "inspector", icon: FeatureInspector, inDevelopment: true, visual: <InspectorVisual /> },
-    { key: "latency", icon: FeatureLatency, inDevelopment: false, visual: <LatencyVisual /> },
+    { key: "inspector", icon: FeatureInspector, visual: <InspectorVisual /> },
+    { key: "latency", icon: FeatureLatency, visual: <LatencyVisual /> },
     {
       key: "rules",
       icon: FeatureRules,
-      inDevelopment: false,
+
       visual: <RulesVisual running={inView} />,
     },
     {
       key: "auth",
       icon: FeatureAuth,
-      inDevelopment: false,
+
       visual: <AuthVisual running={inView} />,
     },
     {
       key: "templates",
       icon: FeatureTemplates,
-      inDevelopment: false,
+
       visual: <TemplatesVisual running={inView} />,
     },
     {
       key: "contract",
       icon: FeatureContract,
-      inDevelopment: true,
+
       visual: <ContractVisual running={inView} />,
     },
     {
       key: "snapshots",
       icon: FeatureSnapshots,
-      inDevelopment: true,
+
       visual: <SnapshotsVisual running={inView} />,
     },
     {
       key: "portability",
       icon: FeaturePortability,
-      inDevelopment: true,
+
       visual: <PortabilityVisual />,
     },
-    { key: "docs", icon: FeatureDocs, inDevelopment: true, visual: <DocsVisual /> },
+    { key: "docs", icon: FeatureDocs, visual: <DocsVisual /> },
   ] as const;
 
   const advancing = inView && !paused && !stopped && !reducedMotion;
@@ -429,7 +428,6 @@ export function FeatureGrid() {
                     <feature.icon className="block size-6" />
                   </span>
                   {t(`landing.features.${feature.key}.title`)}
-                  {feature.inDevelopment && <InDevelopment />}
                 </span>
                 <span
                   className={cn(

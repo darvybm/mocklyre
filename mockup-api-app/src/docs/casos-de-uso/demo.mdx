@@ -1,0 +1,30 @@
+export const description =
+  "Una demo para un cliente con datos realistas y nada que falle en vivo, aunque staging esté caído.";
+
+# Una demo para un cliente
+
+Mañana presentas el producto y staging no es de fiar: datos de prueba sin sentido, servicios que se caen, un registro que alguien borró. En esta guía preparas una demo que se ve real y no falla.
+
+<Steps>
+
+### Datos con el aspecto del cliente
+
+Elige el **idioma de los datos** del país del cliente y los [generadores](/docs/referencia/generadores) que encajan con su negocio: nombres de empresa, productos, importes en su moneda. Para los valores que deben salir siempre igual (su nombre, sus productos estrella), usa **valores fijos** o **uno de una lista**.
+
+### Ajusta los registros a mano
+
+En la pestaña **Datos** de cada recurso, edita los registros que vas a enseñar, como el pedido que abrirás en la demo.
+
+### Congela el estado
+
+Guarda un [snapshot](/docs/funciones/snapshots) llamado _Demo_. Si durante el ensayo borras o cambias algo, restáuralo y vuelves al punto de partida en un segundo.
+
+### Quita el caos
+
+Comprueba que no hay ningún [escenario](/docs/funciones/escenarios) activo y que la latencia por defecto es baja. Si quieres que se note el tiempo real, deja un stream con datos en vivo en el panel principal.
+
+### Prepara un plan B
+
+Exporta el proyecto a un archivo ([importar y exportar](/docs/funciones/importar-exportar)). Si la demo es en otra máquina, lo importas allí con todos sus datos.
+
+</Steps>

@@ -1,0 +1,48 @@
+export const description =
+  "Manda cada evento como un mensaje a un canal de Slack, por un webhook entrante.";
+
+# Slack
+
+Slack es la herramienta de chat de muchos equipos. Sus _incoming webhooks_ dejan publicar mensajes en un canal con una sola URL. Con este conector, Mocklyre manda cada evento como un mensaje con su JSON.
+
+## Qué puedes probar
+
+- Ver en un canal lo que dispara tu flujo mientras lo pruebas.
+- Probar alertas antes de conectarlas a datos reales.
+- Enseñar a tu equipo cómo se verán los avisos de un sistema nuevo.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Slack**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo           | Qué poner                                                                           |
+| --------------- | ----------------------------------------------------------------------------------- |
+| URL del webhook | La URL del webhook entrante, como `https://hooks.slack.com/services/…`. Es secreta. |
+
+**Probar conexión** envía un mensaje vacío: Slack lo rechaza por vacío si la URL es un webhook válido.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Slack:
+
+| Opción  | Valor                                                                                              |
+| ------- | -------------------------------------------------------------------------------------------------- |
+| Canal   | El canal, como `#alertas`. Los webhooks nuevos publican siempre en el canal con el que se crearon. |
+| Formato | JSON                                                                                               |
+| Envío   | De uno en uno, sin comprimir, en cuanto ocurre cada evento.                                        |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada evento es un mensaje con su JSON dentro de un bloque de código, recortado a 3500 caracteres. Slack lo muestra con letra monoespaciada, tal cual salió de Mocklyre.
+
+## Pruébalo en local
+
+Crea una app de Slack, activa **Incoming Webhooks** y añade uno a un canal de pruebas. Usa ese canal para no llenar los de tu equipo: con un stream rápido llegan muchos mensajes.
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de Slack, pero todavía no se ha probado contra el
+  servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mockup-api/issues).
+</Callout>

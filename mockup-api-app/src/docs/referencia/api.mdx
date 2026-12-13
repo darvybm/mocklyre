@@ -1,0 +1,62 @@
+export const description =
+  "La API con la que la consola gestiona Mocklyre, para automatizarlo desde scripts y CI.";
+
+# API de administración
+
+Todo lo que haces en la consola pasa por una API REST bajo `/api`, y puedes usarla tú también: crear recursos desde un script, restaurar un snapshot antes de las pruebas, activar un escenario en tu pipeline.
+
+## Autenticación
+
+Usa un [token de acceso](/docs/funciones/cuenta#tokens-de-acceso) en la cabecera `Authorization`:
+
+```bash
+export MOCKLYRE_TOKEN=mk_...
+curl "http://localhost:8080/api/projects" -H "Authorization: Bearer $MOCKLYRE_TOKEN"
+```
+
+Los errores siguen Problem Details (RFC 9457).
+
+## Referencia interactiva
+
+La referencia completa, con cada ruta, sus parámetros y sus esquemas, está en tu instalación:
+
+- **Swagger UI**: `http://localhost:8080/swagger-ui.html`, para leerla y probar rutas.
+- **OpenAPI**: `http://localhost:8080/v3/api-docs`, para generar clientes.
+
+## Rutas principales
+
+| Área                | Ruta                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Proyectos           | `/api/projects`, con `/{id}/settings`, `/{id}/auth` y `/{id}/public-id`                                      |
+| Recursos            | `/api/projects/{projectId}/resources`                                                                        |
+| Registros           | `/api/projects/{projectId}/resources/{id}/records`, con `/regenerate`, `/import`, `/export` y `/bulk-delete` |
+| p-endpoints         | `/api/projects/{projectId}/endpoints`, con `/{id}/duplicate`                                                 |
+| Streams             | `/api/projects/{projectId}/streams`                                                                          |
+| Webhooks            | `/api/projects/{projectId}/webhooks`                                                                         |
+| Escenarios          | `/api/projects/{projectId}/scenarios`, con `/{id}/activate` y `DELETE /active`                               |
+| Secuencias          | `/api/projects/{projectId}/scenario-sequences`, con `/{id}/start` y `/stop`                                  |
+| Snapshots           | `/api/projects/{projectId}/snapshots`, con `/{id}/restore`, `/{id}/compare` y `/{id}/export`                 |
+| Inspector           | `/api/projects/{projectId}/requests`, y `/stream` en vivo (SSE)                                              |
+| Conexiones          | `/api/projects/{projectId}/connections`                                                                      |
+| Exportar e importar | `/api/projects/{projectId}/export`, `/import` y `/api/projects/import`                                       |
+| Documentación       | `/api/projects/{projectId}/docs`                                                                             |
+| Tu cuenta           | `/api/me`, con `/password` y `/tokens`                                                                       |
+| Usuarios            | `/api/admin/users` (solo administradores)                                                                    |
+
+## Ejemplo: preparar datos antes de las pruebas
+
+```bash
+API=http://localhost:8080/api/projects/$PROJECT_ID
+AUTH="Authorization: Bearer $MOCKLYRE_TOKEN"
+
+# Vuelve al estado conocido
+curl -X POST "$API/snapshots/$SNAPSHOT_ID/restore" -H "$AUTH"
+
+# Sirve el escenario de la prueba
+curl -X POST "$API/scenarios/$SCENARIO_ID/activate" -H "$AUTH"
+
+npm test
+
+# Y lo quita al terminar
+curl -X DELETE "$API/scenarios/active" -H "$AUTH"
+```

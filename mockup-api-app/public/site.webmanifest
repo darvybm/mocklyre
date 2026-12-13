@@ -1,6 +1,6 @@
 {
-  "name": "MockupAPI",
-  "short_name": "MockupAPI",
+  "name": "Mocklyre",
+  "short_name": "Mocklyre",
   "description": "Crea APIs simuladas en segundos.",
   "start_url": "/",
   "scope": "/",

@@ -195,7 +195,6 @@ export function RealtimeStream() {
             title: t(`landing.realtime.points.${key}Title`),
             text: t(`landing.realtime.points.${key}`),
           }))}
-          inDevelopment
           action={{ label: t("landing.realtime.action"), to: "/app" }}
         />
       </div>

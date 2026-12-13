@@ -1,0 +1,49 @@
+export const description =
+  "Pruebas E2E repetibles en el CI: datos fijos, escenarios por prueba y nada externo que falle.";
+
+# Pruebas E2E en el CI
+
+Tus pruebas de punta a punta fallan a veces porque el servicio externo tardó, cambió sus datos o alcanzó su límite de peticiones. En esta guía haces que dependan de Mocklyre, con datos fijos y escenarios elegidos por prueba.
+
+<Steps>
+
+### Levanta Mocklyre en el pipeline
+
+Mocklyre arranca con Docker Compose ([instalación](/docs/empezar/instalacion)). En tu CI, levántalo antes de las pruebas e importa el proyecto que guardas en el repositorio:
+
+```bash
+docker compose up -d
+curl -X POST "http://localhost:8080/api/projects/import/file" \
+  -H "Authorization: Bearer $MOCKLYRE_TOKEN" \
+  -F "file=@mocks/tienda.mocklyre.json"
+```
+
+El archivo sale de [exportar](/docs/funciones/importar-exportar) el proyecto con sus registros.
+
+### Datos idénticos en cada ejecución
+
+Antes de cada suite, restaura el [snapshot](/docs/funciones/snapshots) con el estado que esperan tus aserciones. Lo que una prueba cree o borre no afecta a la siguiente.
+
+### Un escenario por prueba
+
+Las pruebas que necesitan un caso especial lo piden con la cabecera `X-Mockup-Scenario`, sin activarlo para el resto. Con Playwright, por ejemplo:
+
+```ts
+test("muestra el estado vacío", async ({ page }) => {
+  await page.route("**/m/**", (route) =>
+    route.continue({ headers: { ...route.request().headers(), "X-Mockup-Scenario": "sin-datos" } }),
+  );
+  await page.goto("/pedidos");
+  await expect(page.getByText("Aún no tienes pedidos")).toBeVisible();
+});
+```
+
+### Sin esperas falsas
+
+Deja la latencia en 0 para las pruebas rápidas, y usa **Red lenta** solo en las que comprueban los indicadores de carga.
+
+### Revisa los fallos
+
+Si una prueba falla, el [Inspector](/docs/funciones/inspector) guarda las peticiones que hizo la app, con sus cuerpos y la respuesta que recibió. Consúltalas con `GET /api/projects/{id}/requests` desde el propio pipeline.
+
+</Steps>

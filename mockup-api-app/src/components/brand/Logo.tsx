@@ -19,12 +19,12 @@ export function Logo({ className, accent = false }: LogoProps) {
     <>
       <img
         src={accent === true ? logoAccentUrl : logoUrl}
-        alt="MockupAPI"
+        alt="Mocklyre"
         className={cn("w-auto dark:hidden", className)}
       />
       <img
         src={accent ? logoAccentOnDarkUrl : logoOnDarkUrl}
-        alt="MockupAPI"
+        alt="Mocklyre"
         className={cn("hidden w-auto dark:block", className)}
       />
     </>

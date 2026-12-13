@@ -1,0 +1,74 @@
+export const description =
+  "Publica los eventos de Mocklyre en un topic de Kafka, con clave de partición y en JSON, Avro o CSV.";
+
+# Apache Kafka
+
+Apache Kafka es la plataforma de eventos más usada para mover datos entre servicios: los productores escriben mensajes en _topics_ y los consumidores los leen a su ritmo. Con este conector, Mocklyre hace de productor: cada evento de un stream, cada cambio de un recurso o cada disparo de un webhook se publica como un mensaje en tu clúster.
+
+## Qué puedes probar
+
+- Alimentar a un consumidor (un microservicio, Kafka Streams, Flink, ksqlDB) con tráfico realista antes de que exista el productor de verdad.
+- Comprobar el particionado: con una clave de partición, los eventos de una misma fuente caen siempre en la misma partición y conservan su orden.
+- Ver cómo se porta tu consumidor ante mensajes rotos, duplicados o desordenados, con el caos del stream aplicado al destino.
+- Probar el mismo flujo en JSON, Avro o CSV sin tocar el origen.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Apache Kafka**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo                  | Qué poner                                                                                    |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| Servidores bootstrap   | Uno o varios brokers separados por comas, como `broker1:9092,broker2:9092`.                  |
+| Protocolo de seguridad | `PLAINTEXT`, `SSL`, `SASL_PLAINTEXT` o `SASL_SSL` (el valor por defecto).                    |
+| Mecanismo SASL         | `PLAIN` (por defecto), `SCRAM-SHA-256` o `SCRAM-SHA-512`. Solo cuenta con un protocolo SASL. |
+| Usuario                | Obligatorio con un protocolo SASL.                                                           |
+| Contraseña             | La del usuario SASL.                                                                         |
+
+**Probar conexión** pide al clúster la lista de brokers y responde cuántos encontró, por ejemplo _Connected to 3 brokers_.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Apache Kafka:
+
+| Opción             | Valor                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Topic              | El topic donde se escriben los mensajes, como `lecturas`. Si tu clúster no crea topics al vuelo, créalo antes. |
+| Formato            | JSON, Avro o CSV                                                                                               |
+| Envío              | De uno en uno, sin comprimir, en cuanto ocurre cada evento.                                                    |
+| Clave de partición | Un campo del evento cuyo valor es la clave del mensaje, como `sensorId`.                                       |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada evento es un mensaje. En JSON, el valor es el evento tal cual sale de Mocklyre; en Avro y CSV, el evento convertido a ese formato. Con una **clave de partición**, la clave del mensaje es el valor de ese campo (por ejemplo, `hum-01`); sin ella, el mensaje va sin clave.
+
+Los mensajes se envían con `acks=all`: un envío cuenta como hecho cuando el clúster lo confirma.
+
+```json title="Valor del mensaje"
+{
+  "sensorId": "hum-01",
+  "zone": "norte",
+  "humidity": 51.2,
+  "temperature": 22.4,
+  "battery": 87
+}
+```
+
+## Pruébalo en local
+
+```bash
+docker run -d --name mk-kafka -p 9092:9092 apache/kafka:4.4.0
+```
+
+En la conexión: servidores `localhost:9092` y protocolo `PLAINTEXT`. Para leer lo que llega, con la clave de cada mensaje:
+
+```bash
+docker exec mk-kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server localhost:9092 --topic lecturas --from-beginning --property print.key=true
+```
+
+<Callout type="nota">
+  Este conector se prueba automáticamente contra Apache Kafka en Docker. Aún falta su verificación
+  completa a mano, con todos los casos de error.
+</Callout>

@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Bird } from "@/components/brand/Bird";
 import { LiveBars } from "@/components/ui/LiveBars";
 
 import { cn } from "@/lib/cn";
@@ -42,7 +43,12 @@ export function LoginDecor() {
 
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 hidden lg:block">
-      {/* Brand stroke: from the dots at the bottom left, behind the card, out to the right. */}
+      {/*
+        Brand trail: from the three dots at the bottom left, a dotted line passes behind the card
+        and lands on the origami bird at the top right. Trail and bird share the faint color, the
+        eye included, so the whole reads as background. Round dots are dashes of almost no length
+        with round caps; they fade in, as dashes cannot also carry the draw animation.
+      */}
       <svg
         viewBox="0 0 1440 900"
         preserveAspectRatio="xMidYMid slice"
@@ -55,26 +61,20 @@ export function LoginDecor() {
           <circle cx="234" cy="754" r="11" />
         </g>
         <path
-          d="M272 732C360 700 400 640 440 540C480 430 520 360 600 330C700 300 840 330 980 300C1080 280 1160 300 1250 300"
-          pathLength={1}
-          strokeDasharray="1"
+          d="M276 736C470 660 420 330 630 250C820 178 960 330 1060 290C1100 274 1130 262 1160 250"
           stroke="currentColor"
           strokeWidth={22}
           strokeLinecap="round"
-          className="animate-draw"
-          style={{ animationDuration: "2.6s", animationDelay: "200ms" }}
+          strokeDasharray="0.1 46"
+          className="animate-fade-in"
+          style={{ animationDuration: "900ms", animationDelay: "200ms", animationFillMode: "both" }}
         />
-        <path
-          d="M1214 258l44 42-44 42"
-          pathLength={1}
-          strokeDasharray="1"
-          stroke="currentColor"
-          strokeWidth={22}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="animate-draw"
-          style={{ animationDuration: "450ms", animationDelay: "2.7s" }}
-        />
+        <g
+          className="animate-fade-in"
+          style={{ animationDuration: "900ms", animationDelay: "800ms", animationFillMode: "both" }}
+        >
+          <Bird x={1150} y={140} width={230} rotate={-8} eye="currentColor" />
+        </g>
       </svg>
 
       <Floating className="top-[24%] left-[9%]" delay={0} duration={6400} rotate={-2}>

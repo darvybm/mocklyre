@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "MockupAPI",
+    "appName": "Mocklyre",
     "loading": "Cargando…",
     "retry": "Reintentar",
     "clearSearch": "Borrar búsqueda",
@@ -30,11 +30,11 @@
   "loadErrors": {
     "offline": {
       "title": "No hay conexión con el servidor",
-      "hint": "Comprueba que MockupAPI esté en marcha; lo volveremos a intentar solos en unos segundos."
+      "hint": "Comprueba que Mocklyre esté en marcha; lo volveremos a intentar solos en unos segundos."
     },
     "forbidden": {
       "title": "No tienes acceso a esto",
-      "hint": "Pide acceso a quien administra MockupAPI."
+      "hint": "Pide acceso a quien administra Mocklyre."
     },
     "gone": {
       "title": "Esto ya no existe",
@@ -57,24 +57,20 @@
     "nav": {
       "label": "Secciones",
       "howItWorks": "Cómo funciona",
+      "streaming": "Streaming",
       "features": "Funciones",
+      "useCases": "Casos de uso",
       "docs": "Documentación"
     },
     "themeToDark": "Cambiar a modo oscuro",
     "themeToLight": "Cambiar a modo claro",
     "signIn": "Iniciar sesión",
     "hero": {
-      "highlights": {
-        "label": "Lo más importante",
-        "endpoints": "Mocking de APIs",
-        "streaming": "Streaming de datos",
-        "scenarios": "Simulación de escenarios"
-      },
       "titleStart": "Simula el flujo\nde tus",
       "titleHighlight": "datos",
       "titleEnd": ".",
       "tagline": "Anticípate a cualquier escenario.",
-      "description": "Simula APIs y flujos de datos para desarrollar, integrar y probar sistemas <em>bajo cualquier condición</em>. Controla respuestas, eventos, latencia y errores desde una plataforma autogestionada.",
+      "description": "APIs y flujos de datos simulados para desarrollar y probar <em>bajo cualquier condición</em>, desde tu propia máquina.",
       "openConsole": "Entrar a la consola",
       "viewOnGithub": "Open source en GitHub",
       "opensInNewTab": "(se abre en una pestaña nueva)"
@@ -86,7 +82,7 @@
       "resources": {
         "title": "Define tus recursos.",
         "titleHighlight": "Nosotros generamos el resto.",
-        "description": "Define los campos o pega un JSON de ejemplo. MockupAPI genera los registros y un CRUD completo con paginación, filtros, orden y validación.",
+        "description": "Define los campos o pega un JSON de ejemplo. Mocklyre genera los registros y un CRUD completo con paginación, filtros, orden y validación.",
         "summary": "{{fields}} campos, {{count}} registros",
         "endpoints": {
           "list": "Lista paginada",
@@ -130,7 +126,7 @@
     "realtime": {
       "title": "Datos que no paran.",
       "titleHighlight": "Prueba tu pipeline con streams en vivo.",
-      "description": "Alimenta tu pipeline, tu dashboard o tu app con eventos que no dejan de llegar: lecturas de sensores, telemetría o precios. Tú eliges el canal y el ritmo; MockupAPI genera el flujo.",
+      "description": "Alimenta tu pipeline, tu dashboard o tu app con eventos que no dejan de llegar: lecturas de sensores, telemetría o precios. Tú eliges el canal y el ritmo; Mocklyre genera el flujo.",
       "points": {
         "channelsTitle": "Tres canales",
         "channels": "Server-Sent Events, WebSocket o webhooks hacia tu propia URL.",
@@ -186,25 +182,96 @@
         "description": "Respuestas que usan datos de la petición: parámetros de ruta, query, headers o body."
       }
     },
-    "tryIt": {
-      "title": "¿Qué estás construyendo?",
-      "description": "Elige un tipo de proyecto y mira la API que MockupAPI prepara: esquema, datos de ejemplo y endpoints listos para usar.",
-      "options": {
-        "store": "Tienda online",
-        "blog": "Blog",
-        "fitness": "App de fitness",
-        "payments": "Pagos"
+    "anyShape": {
+      "title": "Una API.\nCualquier forma.",
+      "description": "Un catálogo hoy, un login con JWT mañana y un 503 cuando quieras probar fallos. Describe tus datos o escribe cada ruta a mano, y Mocklyre responde como la API que tu app espera.",
+      "highlights": {
+        "label": "Lo que hace Mocklyre",
+        "crud": "CRUD desde un esquema",
+        "data": "Datos realistas",
+        "endpoints": "Endpoints a mano",
+        "rules": "Respuestas condicionales",
+        "latency": "Latencia y fallos",
+        "auth": "Auth simulada",
+        "streams": "Streams SSE y WebSocket",
+        "webhooks": "Webhooks firmados",
+        "scenarios": "Escenarios",
+        "inspector": "Inspector en vivo",
+        "snapshots": "Snapshots",
+        "docs": "OpenAPI y AsyncAPI"
       },
-      "steps": {
-        "schema": "Esquema",
-        "data": "Datos de ejemplo",
-        "endpoints": "Endpoints"
+      "cta": "Ver cómo funciona"
+    },
+    "takeoff": {
+      "title": "Tu frontend no tiene por qué esperar.",
+      "description": "Crea tu primer proyecto, comparte la URL con tu equipo y sigue construyendo mientras el backend real toma forma."
+    },
+    "useCases": {
+      "title": "Todo lo que necesitas",
+      "titleSecondLine": "está en Mocklyre.",
+      "description": "Proyectos completos y problemas de todos los días en los que una API simulada te ahorra horas de espera.",
+      "guide": "Ver la guía",
+      "projects": {
+        "microservices": {
+          "title": "Quieres probar un producto hecho de microservicios",
+          "text": "Simula cada servicio, sus colas y el que se cae justo a la mitad del flujo."
+        },
+        "mobile": {
+          "title": "Tu app móvil va dos sprints delante del backend",
+          "text": "Construye las pantallas contra la API acordada y cambia a la real cuando exista."
+        },
+        "payments": {
+          "title": "Integras pagos y necesitas cada respuesta del proveedor",
+          "text": "Aprobado, rechazado, reembolso y el webhook firmado que llega después."
+        },
+        "stocks": {
+          "title": "Quieres probar un pipeline que simule la bolsa de valores",
+          "text": "Cotizaciones en vivo, picos de volatilidad y el proveedor que deja de responder."
+        },
+        "sdk": {
+          "title": "Desarrollas una librería que consume una API",
+          "text": "Prueba tu cliente contra cada error, formato y paginación sin tocar la API real."
+        },
+        "dashboard": {
+          "title": "Montas un dashboard con datos en tiempo real",
+          "text": "Sensores, telemetría o precios que no dejan de llegar, al ritmo que elijas."
+        },
+        "qa": {
+          "title": "Tu equipo automatiza pruebas E2E en el CI",
+          "text": "Escenarios fijos y repetibles, sin límites de peticiones ni servicios externos."
+        },
+        "demo": {
+          "title": "Preparas una demo para un cliente",
+          "text": "Datos realistas y nada que falle en vivo, aunque staging esté caído."
+        }
       },
-      "generating": "Generando…",
-      "ready": "Lista",
-      "cta": "Entrar a la consola",
-      "ctaHint": "Open source y corre en tu máquina",
-      "moreFields": "+{{count}} campos"
+      "problemsTitle": "Y los problemas de cada día",
+      "problems": {
+        "rows": {
+          "problem": "¿Cómo se ve tu tabla con 10.000 filas? ¿Y con ninguna?",
+          "solution": "Regenera miles de registros o deja la lista vacía."
+        },
+        "slow": {
+          "problem": "La API tarda 8 segundos en producción y tu spinner nunca lo supo.",
+          "solution": "Latencia por endpoint, en rango o fija."
+        },
+        "token": {
+          "problem": "El token expira a mitad de la sesión y la app se queda en blanco.",
+          "solution": "Auth simulada que responde 401 cuando quieras."
+        },
+        "staging": {
+          "problem": "El servicio del otro equipo se cae justo cuando lo necesitas.",
+          "solution": "Su contrato en un mock que no se cae."
+        },
+        "empty": {
+          "problem": "QA no puede reproducir el bug que solo pasa con una respuesta vacía.",
+          "solution": "Un escenario que se activa con un clic o una cabecera."
+        },
+        "webhook": {
+          "problem": "El webhook solo llega en producción y no sabes qué trae.",
+          "solution": "Envíalo tú, con firma, a la URL que quieras."
+        }
+      }
     },
     "footer": {
       "license": "Licencia MIT",
@@ -212,7 +279,7 @@
       "links": "Enlaces del sitio"
     },
     "preview": {
-      "label": "Vista previa de la consola de MockupAPI",
+      "label": "Vista previa de la consola de Mocklyre",
       "records": "registros, 5 campos y 7 endpoints",
       "regenerate": "Regenerar datos",
       "schema": "Esquema",
@@ -239,8 +306,8 @@
       "hidePassword": "Ocultar contraseña",
       "taglineStart": "Tu",
       "taglineHighlight": "API",
-      "taglineEnd": ", lista mientras el backend se construye.",
-      "license": "MockupAPI, licencia MIT",
+      "taglineEnd": " toma forma mientras el backend se construye.",
+      "license": "Mocklyre, licencia MIT",
       "listening": "Inspector escuchando",
       "realApi": "api-real en construcción",
       "response": "respuesta",
@@ -249,7 +316,7 @@
     "logout": "Cerrar sesión",
     "forgot": {
       "title": "¿Olvidaste tu contraseña?",
-      "description": "En MockupAPI las cuentas las gestiona un administrador de tu equipo. Él puede darte una nueva en un momento.",
+      "description": "En Mocklyre las cuentas las gestiona un administrador de tu equipo. Él puede darte una nueva en un momento.",
       "steps": {
         "ask": "Envía este mensaje a un administrador de tu equipo.",
         "reset": "Desde Administración, pulsa Restablecer contraseña en tu usuario y te pasa la nueva.",
@@ -257,8 +324,8 @@
       },
       "messageLabel": "Mensaje para el administrador",
       "copy": "Copiar el mensaje",
-      "message": "Hola, olvidé mi contraseña de MockupAPI ({{url}}). ¿Puedes restablecerla desde Administración > Usuarios? Gracias.",
-      "messageNamed": "Hola, olvidé mi contraseña de MockupAPI ({{url}}). Mi usuario es {{username}}. ¿Puedes restablecerla desde Administración > Usuarios? Gracias.",
+      "message": "Hola, olvidé mi contraseña de Mocklyre ({{url}}). ¿Puedes restablecerla desde Administración > Usuarios? Gracias.",
+      "messageNamed": "Hola, olvidé mi contraseña de Mocklyre ({{url}}). Mi usuario es {{username}}. ¿Puedes restablecerla desde Administración > Usuarios? Gracias.",
       "why": "Así nadie puede cambiar tu contraseña sin pasar por tu equipo, y la instalación no necesita un servidor de correo.",
       "done": "Entendido"
     }
@@ -491,7 +558,7 @@
       "openapi": "OpenAPI / Swagger",
       "postman": "Colección de Postman",
       "curl": "Comando cURL",
-      "mockupapi": "Archivo de MockupAPI"
+      "mockupapi": "Archivo de Mocklyre"
     },
     "empty": {
       "title": "Crea tu primer p-endpoint",
@@ -2946,7 +3013,7 @@
         "header": "Header",
         "secret": "Secreto",
         "secretHelpLabel": "Para qué sirve el secreto",
-        "secretHelp": "Tu app lo guarda y lo usa para calcular el HMAC-SHA256 del cuerpo. Si coincide con la firma, la petición viene de MockupAPI y nadie la cambió.",
+        "secretHelp": "Tu app lo guarda y lo usa para calcular el HMAC-SHA256 del cuerpo. Si coincide con la firma, la petición viene de Mocklyre y nadie la cambió.",
         "show": "Mostrar el secreto",
         "hide": "Ocultar el secreto",
         "copy": "Copiar el secreto",
@@ -2959,7 +3026,7 @@
         "verify": "Verifícala en tu app",
         "language": "Lenguaje",
         "copyCode": "Copiar el código",
-        "offHint": "Las entregas llegan sin firma: tu app no puede comprobar que vienen de MockupAPI."
+        "offHint": "Las entregas llegan sin firma: tu app no puede comprobar que vienen de Mocklyre."
       },
       "errors": {
         "delay": "Usa entre 0 y 300 s, y que el final no sea menor que el inicio.",
@@ -3034,7 +3101,7 @@
       "kinds": {
         "INVALID_SIGNATURE": {
           "label": "Firma inválida",
-          "help": "La firma no corresponde al cuerpo. Sirve para comprobar que tu app rechaza lo que no viene de MockupAPI.",
+          "help": "La firma no corresponde al cuerpo. Sirve para comprobar que tu app rechaza lo que no viene de Mocklyre.",
           "badge": "Firma inválida"
         },
         "BROKEN_JSON": {
@@ -3161,7 +3228,7 @@
       "createFailed": "No se pudo guardar el snapshot",
       "imported": "Snapshot importado",
       "importFailed": "No se pudo importar el snapshot",
-      "invalidFile": "El archivo no es un snapshot de MockupAPI",
+      "invalidFile": "El archivo no es un snapshot de Mocklyre",
       "renamed": "Snapshot renombrado",
       "renameFailed": "No se pudo renombrar el snapshot",
       "restored": "Snapshot restaurado",
@@ -3691,22 +3758,22 @@
       "failed": "No pudimos preparar el archivo.",
       "standard": "Tipo de documento",
       "standards": {
-        "MOCKUPAPI": "MockupAPI",
+        "MOCKUPAPI": "Mocklyre",
         "ASYNCAPI": "AsyncAPI"
       },
-      "standardHelp": "MockupAPI guarda todo para volver a importarlo aquí. AsyncAPI es el estándar para describir APIs de eventos: describe los streams (canales, protocolo y la forma de sus mensajes) para documentarlos o generar clientes con otras herramientas."
+      "standardHelp": "Mocklyre guarda todo para volver a importarlo aquí. AsyncAPI es el estándar para describir APIs de eventos: describe los streams (canales, protocolo y la forma de sus mensajes) para documentarlos o generar clientes con otras herramientas."
     },
     "import": {
       "title": "Importar",
       "projectTitle": "Importar un proyecto",
-      "description": "Un archivo de MockupAPI, con una pieza o un proyecto entero, o un documento AsyncAPI. Antes de aplicar nada verás qué se crea.",
+      "description": "Un archivo de Mocklyre, con una pieza o un proyecto entero, o un documento AsyncAPI. Antes de aplicar nada verás qué se crea.",
       "projectDescription": "Se crea un proyecto nuevo con todo lo que trae el archivo.",
       "drop": "Arrastra un archivo o haz clic para elegirlo",
-      "formats": "JSON o YAML exportado desde MockupAPI, o un documento AsyncAPI",
+      "formats": "JSON o YAML exportado desde Mocklyre, o un documento AsyncAPI",
       "paste": "O pega el contenido",
       "review": "Revisar",
       "back": "Atrás",
-      "unreadable": "El contenido no es un archivo de MockupAPI ni un documento AsyncAPI.",
+      "unreadable": "El contenido no es un archivo de Mocklyre ni un documento AsyncAPI.",
       "summary_one": "El archivo trae {{count}} pieza en {{format}}.",
       "summary_other": "El archivo trae {{count}} piezas en {{format}}.",
       "summaryProject_one": "Proyecto «{{name}}»: {{count}} pieza en {{format}}.",
@@ -3799,7 +3866,7 @@
       "event": "Evento de ejemplo"
     },
     "webhooks": {
-      "description": "MockupAPI envía un {{method}} a la URL de tu app cada vez que ocurre.",
+      "description": "Mocklyre envía un {{method}} a la URL de tu app cada vez que ocurre.",
       "when": "Cuándo se envía",
       "signature": "Cada entrega lleva la cabecera {{header}} con una firma HMAC-SHA256 del cuerpo.",
       "unsigned": "Las entregas no van firmadas.",
@@ -3827,7 +3894,7 @@
       "description": "Crea un recurso, un p-endpoint, un stream o un webhook y aparecerá aquí con sus ejemplos."
     },
     "public": {
-      "madeWith": "Hecha con MockupAPI",
+      "madeWith": "Hecha con Mocklyre",
       "notFoundTitle": "Esta documentación no está disponible",
       "notFoundDescription": "El enlace no existe o ya no se comparte."
     }
@@ -4011,7 +4078,7 @@
     },
     "preferences": {
       "title": "Preferencias",
-      "description": "Cómo se ve MockupAPI para ti, en este navegador.",
+      "description": "Cómo se ve Mocklyre para ti, en este navegador.",
       "theme": "Tema",
       "themes": {
         "light": "Claro",
@@ -4022,7 +4089,7 @@
     },
     "tokens": {
       "title": "Tokens de acceso",
-      "description": "Claves personales para usar la API de MockupAPI desde scripts, CI o la línea de comandos. Tienen tus mismos permisos.",
+      "description": "Claves personales para usar la API de Mocklyre desde scripts, CI o la línea de comandos. Tienen tus mismos permisos.",
       "empty": "Aún no tienes tokens.",
       "new": "Crear token",
       "newTitle": "Nuevo token de acceso",
@@ -4058,7 +4125,7 @@
   },
   "admin": {
     "title": "Usuarios",
-    "help": "Quién puede entrar a esta instalación de MockupAPI. Los administradores crean cuentas, cambian roles y pueden desactivar o eliminar a cualquiera; los usuarios solo ven sus propios proyectos.",
+    "help": "Quién puede entrar a esta instalación de Mocklyre. Los administradores crean cuentas, cambian roles y pueden desactivar o eliminar a cualquiera; los usuarios solo ven sus propios proyectos.",
     "new": "Nuevo usuario",
     "search": "Buscar usuarios",
     "loadError": "No pudimos cargar los usuarios.",

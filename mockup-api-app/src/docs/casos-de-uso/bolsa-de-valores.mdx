@@ -1,0 +1,66 @@
+export const description =
+  "Un pipeline que consume cotizaciones en vivo: precios, picos de volatilidad y un proveedor que falla.";
+
+# Un pipeline de la bolsa de valores
+
+Construyes algo que consume cotizaciones en tiempo real: un pipeline que calcula indicadores, un panel de trading o un sistema de alertas. El proveedor real cobra por conexión, cierra los fines de semana y nunca falla cuando quieres probar qué pasa si falla. En esta guía montas un feed de cotizaciones que puedes acelerar, romper y repetir.
+
+<Steps>
+
+### Crea el stream con el modelo Bolsa
+
+En **Streams**, **Nuevo stream**, modelo **Bolsa**, en la ruta `/quotes`. Trae lo necesario para empezar:
+
+- `ticker`: uno de `ACME`, `NOVA`, `ORBE` o `TSLA`.
+- `price`: una **señal en caminata** alrededor de 184, que sube y baja paso a paso como un precio real.
+- `change` y `volume`: la variación y el volumen de cada operación.
+- Dos **fuentes** (`feed-01`, `feed-02`), cada una con su mercado (`NYSE` o `NASDAQ`) y una latencia que oscila.
+
+### Conéctate
+
+```bash
+curl -N "http://localhost:8080/m/k3x9q2m7/quotes"
+```
+
+```text
+data: {"ticker":"NOVA","price":184.61,"change":0.42,"volume":1200,"feedId":"feed-01"}
+```
+
+Tu consumidor recibe 120 eventos por minuto. Para seguir un solo feed, conéctate con `?entities=feed-01`.
+
+### Simula la apertura del mercado
+
+En **Ritmo**, elige **Ráfagas**: un ritmo base con picos de varios cientos de eventos por minuto cada cierto tiempo, como en la apertura. O **Por horas**, con la hora pico a las 9.
+
+### Rompe el feed
+
+Activa el [caos](/docs/funciones/streams#caos) que tu pipeline debe aguantar:
+
+- **Duplicados** y **desordenados**: ¿cuentas dos veces la misma operación? ¿calculas mal una media móvil si llega una cotización vieja?
+- **Cortes de conexión**: ¿tu consumidor se reconecta y continúa con `Last-Event-ID`?
+- **Pausas y avalanchas**: ¿aguanta que lleguen de golpe los eventos acumulados?
+
+### Provoca un crash desde tus pruebas
+
+Con la clave de control del stream, envía una cotización extrema justo cuando la prueba lo necesita:
+
+```bash
+curl -X POST "http://localhost:8080/m/k3x9q2m7/quotes/_control/events" \
+  -H "X-Control-Key: $CONTROL_KEY" -H "Content-Type: application/json" \
+  -d '{ "ticker": "ACME", "price": 92.1, "change": -49.9, "volume": 250000, "feedId": "feed-01" }'
+```
+
+### Graba una sesión y repítela
+
+**Grabar** guarda hasta 5 minutos de eventos. Después, usa la grabación como origen del stream con sus **tiempos originales**: cada ejecución de tus pruebas recibe exactamente la misma sesión, a 1, 2 o 10 veces la velocidad.
+
+### Lleva los datos a tu pipeline
+
+Si tu pipeline lee de Kafka, añade un [destino](/docs/funciones/conectores) al stream: una conexión a tu Kafka, el tópico `quotes` y `ticker` como clave de partición.
+
+</Steps>
+
+## Siguientes pasos
+
+- Combina el stream con un [escenario](/docs/funciones/escenarios) **Día de rebajas** para multiplicar su velocidad por cinco con un clic.
+- Exporta el stream como **AsyncAPI** para documentar el feed ante tu equipo ([importar y exportar](/docs/funciones/importar-exportar)).

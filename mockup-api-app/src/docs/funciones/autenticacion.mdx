@@ -1,0 +1,49 @@
+export const description =
+  "Pide credenciales como lo haría tu API real: API key, Bearer con JWT o Basic.";
+
+# Autenticación
+
+El mock puede pedir credenciales igual que tu API real, para que tu cliente pruebe su flujo de acceso completo: enviar la clave, renovar el token, reaccionar a un `401`. Se configura en **Configuración**, sección **Autenticación**, y se aplica a los recursos y a los p-endpoints que la heredan.
+
+## Tipos
+
+| Tipo         | Qué envía el cliente                  | Cuándo pasa                                                 |
+| ------------ | ------------------------------------- | ----------------------------------------------------------- |
+| Ninguna      | Nada                                  | Siempre                                                     |
+| API key      | Una cabecera propia, como `X-Api-Key` | El valor coincide con el configurado                        |
+| Bearer (JWT) | `Authorization: Bearer <token>`       | El JWT está firmado con el secreto (HS256) y no ha caducado |
+| Basic        | `Authorization: Basic <base64>`       | Usuario y contraseña coinciden                              |
+
+Si faltan o no valen, el mock responde `401` con la cabecera `WWW-Authenticate` que corresponde (`Bearer` o `Basic`) y el cuerpo en el formato de errores del proyecto.
+
+### Bearer con JWT
+
+El secreto debe tener al menos 32 bytes; el botón **Generar** crea uno seguro. Firma tus tokens de prueba con él, por ejemplo con Node:
+
+```js
+import jwt from "jsonwebtoken";
+
+const token = jwt.sign({ sub: "ana", role: "admin" }, process.env.MOCK_JWT_SECRET, {
+  algorithm: "HS256",
+  expiresIn: "15m",
+});
+```
+
+```bash
+curl "http://localhost:8080/m/k3x9q2m7/orders" -H "Authorization: Bearer $TOKEN"
+```
+
+Un token con `exp` vencido se rechaza, así que puedes probar la renovación de sesión con tokens de vida corta. Las claims no se revisan: el mock solo comprueba la firma y la caducidad.
+
+## Por p-endpoint
+
+Cada [p-endpoint](/docs/funciones/endpoints) elige entre **heredar** la del proyecto, **ninguna** (un `GET /health` público, por ejemplo) o una **propia**, con su tipo y sus secretos.
+
+## Secretos
+
+Una vez guardados, los secretos no se vuelven a mostrar: al editar, deja el campo vacío para conservar el que hay. Tampoco viajan al [exportar](/docs/funciones/importar-exportar) el proyecto: la autenticación se quita y el informe de la exportación lo avisa.
+
+<Callout type="consejo">
+  Para probar sesiones cerradas o caducadas sin tocar la configuración, usa los escenarios **Sin
+  sesión**, **Sesión caducada** o **Sin permisos** (ver [escenarios](/docs/funciones/escenarios)).
+</Callout>
