@@ -1,5 +1,6 @@
 package com.darvybm.mocklyre.dto.response;
 
+import com.darvybm.mocklyre.model.enums.ImportSource;
 import com.darvybm.mocklyre.model.enums.PortableFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
@@ -9,6 +10,8 @@ import org.jspecify.annotations.Nullable;
 
 public record ImportResponse(
     PortableFormat format,
+    @Schema(description = "What the document was written as, told apart by its content.")
+        ImportSource source,
     @Schema(
             requiredMode = RequiredMode.REQUIRED,
             description = "The document's project, when it carries one.")
