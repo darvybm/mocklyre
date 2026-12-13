@@ -1,0 +1,47 @@
+mocklyre: 1
+kind: webhook
+template:
+  id: evento-manual
+  title: Evento de prueba
+  description: Un webhook que solo se envía cuando lo pides, desde el panel o desde tus pruebas, con datos de ejemplo. Llega pausado.
+  category: pruebas
+  icon: bell
+  tags: [manual, pruebas, ci]
+  galleries: [webhook]
+  variables:
+    - key: eventType
+      label: Nombre del evento
+      default: order.shipped
+    - key: webhookUrl
+      label: URL que lo recibe
+      default: https://example.com/webhooks/eventos
+spec:
+  name: Evento de prueba
+  icon: null
+  url: "{{template.webhookUrl}}"
+  status: PAUSED
+  trigger: { kind: MANUAL }
+  content:
+    eventType: "{{template.eventType}}"
+    envelope: STANDARD
+    body: null
+    headers: {}
+    variants: []
+    manualData: { orderId: 1042, carrier: Estafeta, trackingNumber: MX123456789 }
+  delivery:
+    method: POST
+    delayMinMs: 0
+    delayMaxMs: 0
+    timeoutMs: 10000
+    retries: { enabled: true, maxAttempts: 5, initialDelaySeconds: 60, multiplier: 5.0 }
+  signature: { enabled: true, style: TIMESTAMPED, header: X-Mocklyre-Signature }
+  chaos:
+    active: []
+    duplicatePercent: 5
+    outOfOrderPercent: 10
+    delayPercent: 10
+    delayMs: 5000
+    invalidSignaturePercent: 5
+    brokenJsonPercent: 2
+    missingFieldsPercent: 5
+    burstSize: 10

@@ -1,0 +1,24 @@
+mocklyre: 1
+kind: resource
+template:
+  id: recurso-usuarios
+  title: Usuarios
+  description: Personas con nombre, correo, avatar, rol y si están activas, con su CRUD completo.
+  category: datos
+  icon: user
+  tags: [usuarios, cuentas, perfiles]
+  galleries: [resource]
+  variables: []
+spec:
+  name: Usuarios
+  icon: null
+  basePath: /users
+  operations: [LIST, GET, CREATE, REPLACE, UPDATE, DELETE]
+  fields:
+        - { name: id, type: INTEGER, generator: null, args: [], required: true, unique: true, references: null }
+        - { name: name, type: STRING, generator: person.fullName, args: [], required: true, unique: false, references: null }
+        - { name: email, type: STRING, generator: internet.email, args: [], required: true, unique: true, references: null }
+        - { name: avatar, type: STRING, generator: image.avatar, args: [], required: false, unique: false, references: null }
+        - { name: role, type: STRING, generator: oneOf, args: [admin, editor, lector], required: false, unique: false, references: null }
+        - { name: active, type: BOOLEAN, generator: datatype.boolean, args: [], required: false, unique: false, references: null }
+        - { name: createdAt, type: DATE, generator: date.past, args: [], required: false, unique: false, references: null }

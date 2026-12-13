@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/Switch";
 import { Textarea } from "@/components/ui/Textarea";
 import { toast } from "@/components/ui/toast";
 import { METHOD_SOFT } from "@/features/endpoints/endpoint-styles";
+import { UseTemplateLink } from "@/features/templates/UseTemplateLink";
 import { ApiError, NETWORK_ERROR } from "@/lib/api/api-error";
 import { pathInUseText } from "@/lib/api/path-in-use";
 import { IconChoice } from "@/features/projects/AppearancePickers";
@@ -158,6 +159,7 @@ export function NewResourceDialog({
               <DialogPrimitive.Description className="sr-only">
                 {t("resources.create.title")}
               </DialogPrimitive.Description>
+              <UseTemplateLink />
             </div>
             <DialogPrimitive.Close
               className="-mt-1 -mr-2 rounded-lg p-1.5 text-fg-subtle transition-colors hover:bg-subtle hover:text-fg"

@@ -1,0 +1,22 @@
+mocklyre: 1
+kind: resource
+template:
+  id: recurso-tareas
+  title: Tareas
+  description: Pendientes con título, prioridad, fecha límite y si están hechas, para una lista de tareas.
+  category: productividad
+  icon: task
+  tags: [to-do, pendientes, kanban]
+  galleries: [resource]
+  variables: []
+spec:
+  name: Tareas
+  icon: null
+  basePath: /tasks
+  operations: [LIST, GET, CREATE, REPLACE, UPDATE, DELETE]
+  fields:
+        - { name: id, type: INTEGER, generator: null, args: [], required: true, unique: true, references: null }
+        - { name: title, type: STRING, generator: lorem.sentence, args: [], required: true, unique: false, references: null }
+        - { name: priority, type: STRING, generator: oneOf, args: [alta, media, baja], required: false, unique: false, references: null }
+        - { name: dueDate, type: DATE, generator: date.soon, args: [], required: false, unique: false, references: null }
+        - { name: done, type: BOOLEAN, generator: datatype.boolean, args: [], required: false, unique: false, references: null }

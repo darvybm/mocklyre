@@ -1,0 +1,38 @@
+mocklyre: 1
+kind: project
+template:
+  id: recurso-blog
+  title: Blog con comentarios
+  description: Publicaciones y sus comentarios, relacionados entre sí para traerlos juntos con _expand.
+  category: contenido
+  icon: post
+  tags: [blog, relaciones, _expand]
+  galleries: [resource]
+  variables: []
+spec:
+  name: Blog
+  settings: null
+items:
+  - kind: resource
+    spec:
+      name: Publicaciones
+      icon: null
+      basePath: /posts
+      operations: [LIST, GET, CREATE, REPLACE, UPDATE, DELETE]
+      fields:
+            - { name: id, type: INTEGER, generator: null, args: [], required: true, unique: true, references: null }
+            - { name: title, type: STRING, generator: lorem.sentence, args: [], required: true, unique: false, references: null }
+            - { name: author, type: STRING, generator: person.fullName, args: [], required: false, unique: false, references: null }
+            - { name: body, type: STRING, generator: lorem.paragraph, args: [], required: false, unique: false, references: null }
+            - { name: publishedAt, type: DATE, generator: date.past, args: [], required: false, unique: false, references: null }
+  - kind: resource
+    spec:
+      name: Comentarios
+      icon: null
+      basePath: /comments
+      operations: [LIST, GET, CREATE, REPLACE, UPDATE, DELETE]
+      fields:
+            - { name: id, type: INTEGER, generator: null, args: [], required: true, unique: true, references: null }
+            - { name: postId, type: INTEGER, generator: null, args: [], required: true, unique: false, references: /posts }
+            - { name: author, type: STRING, generator: person.fullName, args: [], required: false, unique: false, references: null }
+            - { name: text, type: STRING, generator: lorem.sentence, args: [], required: true, unique: false, references: null }

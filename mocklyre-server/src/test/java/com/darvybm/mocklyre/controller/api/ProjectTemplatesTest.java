@@ -12,7 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
-/** The project templates that come with Mocklyre. */
+/** The templates that come with Mocklyre: new projects and pieces added to one. */
 class ProjectTemplatesTest extends ApiTestSupport {
 
   private User ana;
@@ -105,6 +105,80 @@ class ProjectTemplatesTest extends ApiTestSupport {
     mockMvc
         .perform(get(mock + "/auth/me").header("Authorization", "Bearer x"))
         .andExpect(status().isOk());
+  }
+
+  private int projects;
+
+  private JsonNode newProject() throws Exception {
+    projects++;
+    return body(
+        mockMvc
+            .perform(
+                json(post("/api/projects"), "{\"name\": \"Vacío " + projects + "\"}").with(as(ana)))
+            .andExpect(status().isCreated()));
+  }
+
+  private JsonNode add(String projectId, String id, String variables) throws Exception {
+    return body(
+        mockMvc
+            .perform(
+                json(
+                        post("/api/projects/" + projectId + "/templates/" + id),
+                        "{\"variables\": " + variables + "}")
+                    .with(as(ana)))
+            .andExpect(status().isOk()));
+  }
+
+  @Test
+  void everyTemplateAddsItsPiecesToAProjectWithoutErrors() throws Exception {
+    JsonNode templates =
+        body(mockMvc.perform(get("/api/templates").with(as(ana))).andExpect(status().isOk()));
+    for (String gallery : new String[] {"resource", "endpoint", "webhook"}) {
+      JsonNode offered =
+          body(
+              mockMvc
+                  .perform(get("/api/templates").param("kind", gallery).with(as(ana)))
+                  .andExpect(status().isOk()));
+      assertThat(offered.size()).as(gallery).isGreaterThanOrEqualTo(2);
+    }
+    for (JsonNode template : templates) {
+      String projectId = newProject().get("id").asString();
+      JsonNode added = add(projectId, template.get("id").asString(), "{}");
+      int pieces =
+          template.get("resources").asInt()
+              + template.get("endpoints").asInt()
+              + template.get("streams").asInt()
+              + template.get("webhooks").asInt()
+              + template.get("scenarios").asInt();
+      assertThat(added.get("items").size()).as(template.get("id").asString()).isEqualTo(pieces);
+      for (JsonNode item : added.get("items")) {
+        assertThat(item.get("error").isNull())
+            .as(template.get("id").asString() + " " + item.get("key").asString() + ": " + item)
+            .isTrue();
+      }
+    }
+  }
+
+  @Test
+  void addingATemplateTwiceBringsCopies() throws Exception {
+    String projectId = newProject().get("id").asString();
+    add(projectId, "recurso-usuarios", "{}");
+    JsonNode again = add(projectId, "recurso-usuarios", "{}");
+    assertThat(again.get("items").get(0).get("finalRef").asString()).isEqualTo("/users-2");
+  }
+
+  @Test
+  void thePaymentsTemplateDeclinesItsCard() throws Exception {
+    JsonNode project = newProject();
+    add(project.get("id").asString(), "pasarela-pagos", "{\"declinedCard\": \"4111\"}");
+    String mock = "/m/" + project.get("publicId").asString();
+    mockMvc
+        .perform(json(post(mock + "/payments"), "{\"amount\": 50, \"card\": \"4111\"}"))
+        .andExpect(status().is(402));
+    mockMvc
+        .perform(json(post(mock + "/payments"), "{\"amount\": 50, \"card\": \"4242\"}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.status").value("completado"));
   }
 
   @Test

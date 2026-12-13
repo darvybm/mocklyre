@@ -1,0 +1,27 @@
+mocklyre: 1
+kind: resource
+template:
+  id: recurso-productos
+  title: Productos
+  description: Un catálogo con nombre, categoría, precio, moneda y existencias, con su CRUD completo.
+  category: comercio
+  icon: cart
+  tags: [catálogo, e-commerce, inventario]
+  galleries: [resource]
+  variables:
+    - key: currency
+      label: Moneda
+      default: MXN
+      options: [MXN, USD, EUR]
+spec:
+  name: Productos
+  icon: null
+  basePath: /products
+  operations: [LIST, GET, CREATE, REPLACE, UPDATE, DELETE]
+  fields:
+        - { name: id, type: INTEGER, generator: null, args: [], required: true, unique: true, references: null }
+        - { name: name, type: STRING, generator: commerce.productName, args: [], required: true, unique: false, references: null }
+        - { name: category, type: STRING, generator: commerce.department, args: [], required: false, unique: false, references: null }
+        - { name: price, type: NUMBER, generator: commerce.price, args: [5, 500, 2], required: true, unique: false, references: null }
+        - { name: currency, type: STRING, generator: fixed, args: [], value: "{{template.currency}}", required: false, unique: false, references: null }
+        - { name: stock, type: INTEGER, generator: number.int, args: [0, 200], required: false, unique: false, references: null }

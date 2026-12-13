@@ -7,6 +7,7 @@ template:
   category: autenticación
   icon: lock
   tags: [login, jwt, sesión]
+  galleries: [project, endpoint]
   variables:
     - key: email
       label: Correo que entra

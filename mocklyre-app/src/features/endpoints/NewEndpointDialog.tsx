@@ -15,6 +15,7 @@ import { toast } from "@/components/ui/toast";
 import { ApiError, NETWORK_ERROR } from "@/lib/api/api-error";
 import { pathInUseText } from "@/lib/api/path-in-use";
 import { authDraftOf, toAuthRequest } from "@/features/auth-scheme/auth-scheme";
+import { UseTemplateLink } from "@/features/templates/UseTemplateLink";
 import { cn } from "@/lib/cn";
 
 import { HTTP_METHODS, useCreateEndpoint } from "./api";
@@ -164,6 +165,7 @@ export function NewEndpointDialog({
               <DialogPrimitive.Description className="text-sm text-fg-muted">
                 {t("endpoints.create.description")}
               </DialogPrimitive.Description>
+              <UseTemplateLink />
             </div>
             <DialogPrimitive.Close
               className="-mt-1 -mr-2 rounded-lg p-1.5 text-fg-subtle transition-colors hover:bg-subtle hover:text-fg"

@@ -1,5 +1,6 @@
 import type { ComponentType, SVGProps } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 
 import {
   FeatureLatency,
@@ -8,6 +9,7 @@ import {
   IconLink,
   IconShield,
   IconStartImport,
+  IconStartTemplate,
   IconTerminal,
   NavEndpoints,
   NavResources,
@@ -17,6 +19,9 @@ import {
   TabData,
 } from "@/components/icons";
 import { ActionPills } from "@/components/ui/ActionPills";
+import { Dialog } from "@/components/ui/Dialog";
+import { TemplateGalleryDialog } from "@/features/templates/TemplateGalleryDialog";
+import type { Gallery } from "@/features/templates/api";
 import { DOCS_PATH } from "@/lib/links";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
@@ -31,6 +36,12 @@ export type ActionPage = "resources" | "endpoints" | "streams" | "webhooks" | "s
 const ACTIONS = {
   resources: [
     { key: "api", label: "pageActions.resources.api", icon: NavResources, to: "?new=1" },
+    {
+      key: "templates",
+      label: "pageActions.resources.templates",
+      icon: IconStartTemplate,
+      to: "?templates=1",
+    },
     { key: "json", label: "pageActions.resources.json", icon: IconCode, to: "?new=1&start=json" },
     { key: "data", label: "pageActions.resources.data", icon: TabData, to: "?new=1&use=data" },
     {
@@ -48,6 +59,12 @@ const ACTIONS = {
   ],
   endpoints: [
     { key: "custom", label: "pageActions.endpoints.custom", icon: NavEndpoints, to: "?new=1" },
+    {
+      key: "templates",
+      label: "pageActions.endpoints.templates",
+      icon: IconStartTemplate,
+      to: "?templates=1",
+    },
     { key: "curl", label: "pageActions.endpoints.curl", icon: IconTerminal, to: "?import=curl" },
     {
       key: "postman",
@@ -98,6 +115,12 @@ const ACTIONS = {
   webhooks: [
     { key: "new", label: "pageActions.webhooks.new", icon: NavWebhooks, to: "?new=1" },
     {
+      key: "templates",
+      label: "pageActions.webhooks.templates",
+      icon: IconStartTemplate,
+      to: "?templates=1",
+    },
+    {
       key: "signature",
       label: "pageActions.webhooks.signature",
       icon: IconShield,
@@ -147,19 +170,52 @@ const ACTIONS = {
   readonly { key: string; label: string; icon: Icon; to: string }[]
 >;
 
-/** A page's own actions, as pills under its title, without a heading of their own. */
+/** The pages with a template gallery, and the gallery each one shows. */
+const GALLERIES: Partial<Record<ActionPage, Gallery>> = {
+  resources: "resource",
+  endpoints: "endpoint",
+  webhooks: "webhook",
+};
+
+/**
+ * A page's own actions, as pills under its title, without a heading of their own. On the pages
+ * that have templates it also holds their gallery, open while the URL says ?templates=1, so the
+ * pill and the link in the "new" dialog both reach it.
+ */
 export function PageActions({ page, projectId }: { page: ActionPage; projectId: string }) {
   const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
   const base = `/app/projects/${projectId}/${page}`;
+  const gallery = GALLERIES[page];
+  const galleryOpen = gallery !== undefined && params.get("templates") === "1";
+  const closeGallery = () =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("templates");
+        return next;
+      },
+      { replace: true },
+    );
+
   return (
-    <ActionPills
-      label={t("pageActions.label")}
-      items={ACTIONS[page].map(({ key, label, icon, to }) => ({
-        key,
-        icon,
-        to: to.startsWith("?") ? `${base}${to}` : to,
-        label: t(label),
-      }))}
-    />
+    <>
+      <ActionPills
+        label={t("pageActions.label")}
+        items={ACTIONS[page].map(({ key, label, icon, to }) => ({
+          key,
+          icon,
+          to: to.startsWith("?") ? `${base}${to}` : to,
+          label: t(label),
+        }))}
+      />
+      {gallery && (
+        <Dialog open={galleryOpen} onOpenChange={(open) => !open && closeGallery()}>
+          {galleryOpen && (
+            <TemplateGalleryDialog projectId={projectId} gallery={gallery} onDone={closeGallery} />
+          )}
+        </Dialog>
+      )}
+    </>
   );
 }

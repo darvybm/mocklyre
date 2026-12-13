@@ -1,0 +1,39 @@
+mocklyre: 1
+kind: project
+template:
+  id: salud-servicio
+  title: Salud del servicio
+  description: Las rutas que miran los balanceadores y los monitores, health y versión, para probar cómo reacciona tu app.
+  category: infraestructura
+  icon: heart
+  tags: [health check, monitoreo, versión]
+  galleries: [endpoint]
+  variables:
+    - key: version
+      label: Versión
+      default: 1.0.0
+spec:
+  name: Salud
+  description: Rutas de salud creadas desde la plantilla.
+  settings: null
+items:
+  - kind: endpoint
+    spec:
+      name: Health
+      collection: Salud
+      method: GET
+      pathTemplate: /health
+      enabled: true
+      authMode: NONE
+      responses:
+        - { name: En marcha, defaultResponse: true, statusCode: 200, contentType: application/json, body: '{"status": "ok"}', rules: [] }
+  - kind: endpoint
+    spec:
+      name: Versión
+      collection: Salud
+      method: GET
+      pathTemplate: /version
+      enabled: true
+      authMode: NONE
+      responses:
+        - { name: OK, defaultResponse: true, statusCode: 200, contentType: application/json, body: '{"version": "{{template.version}}"}', rules: [] }

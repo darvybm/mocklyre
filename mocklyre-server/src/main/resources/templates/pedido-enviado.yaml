@@ -1,0 +1,54 @@
+mocklyre: 1
+kind: project
+template:
+  id: pedido-enviado
+  title: Pedido enviado
+  description: Pedidos guardados y un webhook que avisa a tu app cada vez que uno cambia, como cuando sale a reparto. Llega pausado.
+  category: comercio
+  icon: cart
+  tags: [pedidos, envíos, webhooks]
+  galleries: [webhook]
+  variables:
+    - key: webhookUrl
+      label: URL que lo recibe
+      default: https://example.com/webhooks/pedidos
+spec:
+  name: Pedidos
+  settings: null
+items:
+  - kind: resource
+    spec:
+      name: Pedidos
+      icon: null
+      basePath: /orders
+      operations: [LIST, GET, UPDATE]
+      fields:
+            - { name: id, type: INTEGER, generator: null, args: [], required: true, unique: true, references: null }
+            - { name: customer, type: STRING, generator: person.fullName, args: [], required: true, unique: false, references: null }
+            - { name: address, type: STRING, generator: location.streetAddress, args: [], required: false, unique: false, references: null }
+            - { name: status, type: STRING, generator: oneOf, args: [pagado, enviado, entregado], required: false, unique: false, references: null }
+  - kind: webhook
+    spec:
+      name: Pedido actualizado
+      icon: null
+      url: "{{template.webhookUrl}}"
+      status: PAUSED
+      trigger: { kind: RESOURCE, resourcePath: /orders, events: [UPDATED] }
+      content: { eventType: order.updated, envelope: STANDARD, body: null, headers: {}, variants: [], manualData: {} }
+      delivery:
+        method: POST
+        delayMinMs: 0
+        delayMaxMs: 0
+        timeoutMs: 10000
+        retries: { enabled: true, maxAttempts: 5, initialDelaySeconds: 60, multiplier: 5.0 }
+      signature: { enabled: true, style: TIMESTAMPED, header: X-Mocklyre-Signature }
+      chaos:
+        active: []
+        duplicatePercent: 5
+        outOfOrderPercent: 10
+        delayPercent: 10
+        delayMs: 5000
+        invalidSignaturePercent: 5
+        brokenJsonPercent: 2
+        missingFieldsPercent: 5
+        burstSize: 10

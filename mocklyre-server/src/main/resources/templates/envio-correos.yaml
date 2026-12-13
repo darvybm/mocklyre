@@ -1,0 +1,74 @@
+mocklyre: 1
+kind: project
+template:
+  id: envio-correos
+  title: Envío de correos
+  description: Un servicio de correo que acepta envíos en cola, rechaza los que no traen destinatario y dice cómo va cada uno.
+  category: mensajería
+  icon: mail
+  tags: [correo, email, notificaciones]
+  galleries: [endpoint]
+  variables:
+    - key: sender
+      label: Remitente
+      default: avisos@ejemplo.com
+spec:
+  name: Correos
+  description: Un servicio de correo creado desde la plantilla.
+  settings: null
+items:
+  - kind: endpoint
+    spec:
+      name: Enviar correo
+      description: Responde 202 con el envío en cola; sin "to" en el cuerpo, 422.
+      collection: Correos
+      method: POST
+      pathTemplate: /emails
+      enabled: true
+      authMode: INHERIT
+      responses:
+        - name: En cola
+          defaultResponse: true
+          statusCode: 202
+          contentType: application/json
+          templated: true
+          body: |-
+            {
+              "id": "{{uuid}}",
+              "from": "{{template.sender}}",
+              "to": "{{request.body.to}}",
+              "status": "queued",
+              "createdAt": "{{now}}"
+            }
+          rules: []
+        - name: Sin destinatario
+          defaultResponse: false
+          priority: 1
+          matchMode: ALL
+          statusCode: 422
+          contentType: application/json
+          body: '{"error": "missing_recipient", "message": "Falta el destinatario"}'
+          rules:
+            - { source: BODY, key: $.to, operator: NOT_EXISTS, value: null }
+  - kind: endpoint
+    spec:
+      name: Estado de un correo
+      collection: Correos
+      method: GET
+      pathTemplate: /emails/{id}
+      enabled: true
+      authMode: INHERIT
+      responses:
+        - name: Entregado
+          defaultResponse: true
+          statusCode: 200
+          contentType: application/json
+          templated: true
+          body: |-
+            {
+              "id": "{{request.path.id}}",
+              "from": "{{template.sender}}",
+              "status": "delivered",
+              "deliveredAt": "{{now}}"
+            }
+          rules: []

@@ -129,35 +129,49 @@ quedan donde están: son fragmentos de una respuesta, no piezas.
    variables antes de la vista previa. Segunda fase.
 4. **Marketplace.** Más adelante, con el resto de plugins (ver la hoja de ruta de simulación).
 
-## Primera versión (hecha)
+## Lo que ya está hecho
 
-- Plantillas de proyecto incluidas en el servidor, en `mocklyre-server/src/main/resources/templates/`,
-  una por archivo YAML con su bloque `template` y variables. El nombre del archivo es su id; el
-  servidor las valida al arrancar y no arranca si una está mal escrita.
+### Plantillas de proyecto
+
+- Plantillas incluidas en el servidor, en `mocklyre-server/src/main/resources/templates/`, una por
+  archivo YAML con su bloque `template` y variables. El nombre del archivo es su id; el servidor
+  las valida al arrancar y no arranca si una está mal escrita.
 - `GET /api/templates?kind=project` devuelve el catálogo (sin el contenido) y
   `POST /api/templates/{id}/projects` crea un proyecto con los valores de las variables. Una variable
   que no se manda toma su valor por defecto; los valores no pueden llevar comillas, barras invertidas
   ni llaves, porque se escriben tal cual dentro de cuerpos JSON. La respuesta es la de importar.
-- En **Nuevo proyecto**, "Una plantilla" ya está activa junto a "En blanco": muestra las plantillas
-  en tarjetas (qué crea cada una) y debajo los campos de sus variables, con el valor por defecto ya
-  puesto. Importar OpenAPI sigue marcado en desarrollo ahí (ya existe en la página de p-endpoints).
-- Dos plantillas iniciales:
-  - **Tienda online**: recurso Productos con CRUD completo, recurso Pedidos solo de datos, p-endpoints
-    de pedidos que lo leen (listar, ver, crear y pagar, que lo marca como pagado) y un cupón de
-    descuento. Variables: nombre de la tienda, moneda (MXN, USD o EUR) y cupón válido.
-  - **Autenticación con JWT**: login que solo deja entrar al correo y contraseña de las variables
-    (401 con cualquier otro), perfil que pide `Authorization`, renovar token y cerrar sesión.
-- Pendientes de esta primera versión: Pagos tipo pasarela y Telemetría IoT (esperan a la pregunta 3
-  y a revisar las dos primeras), plantillas de recurso, stream o webhook, y la galería completa.
+- En **Nuevo proyecto**, "Una plantilla" muestra las plantillas en tarjetas (qué crea cada una) y
+  debajo los campos de sus variables, con el valor por defecto ya puesto.
 
-## Preguntas para Darvy
+### Plantillas de recursos, p-endpoints y webhooks
 
-1. ¿Te convence que la plantilla sea el mismo documento de importar con un bloque `template`, en vez
-   de un formato propio?
-2. Galería: ¿tarjetas en un diálogo grande o una página propia ("Plantillas") además de en cada
-   "Nuevo X"?
-3. ¿Las plantillas que imitan servicios reales llevan el nombre del servicio ("Stripe") o uno
-   genérico ("Pagos tipo pasarela")? Usar el nombre ayuda a encontrarlas, pero implica no copiar su
-   marca ni su documentación.
-4. ¿Las plantillas del usuario se guardan en la base de datos de la instalación o como archivos en
-   una carpeta que se pueda versionar con Git?
+- El bloque `template` lleva `galleries`: dónde se ofrece (`project`, `resource`, `endpoint`,
+  `webhook`). Sin él, se ofrece donde dice su `kind`. Una plantilla puede estar en varias galerías;
+  por ejemplo, Pagos tipo pasarela sale en Nuevo proyecto, en p-endpoints y en webhooks.
+- `GET /api/templates?kind=resource` (o `endpoint`, `webhook`) da las de esa galería y
+  `POST /api/projects/{projectId}/templates/{id}` agrega sus piezas al proyecto. Es importar: una
+  pieza cuya ruta o nombre ya existe llega como copia (`/users-2`) y lo que apunta a ella sigue a la
+  copia; los ajustes del proyecto no se tocan.
+- En la app, la galería se abre desde la pastilla de cada sección ("Empezar desde una plantilla") o
+  desde "Usar una plantilla" en el diálogo de Nuevo recurso, Nuevo p-endpoint y Nuevo webhook. Vive
+  en la URL (`?templates=1`).
+- Los webhooks de las plantillas llegan pausados, para no enviar nada a una URL de ejemplo.
+- Plantillas incluidas:
+
+| Galería    | Plantillas                                                                   |
+| ---------- | ---------------------------------------------------------------------------- |
+| Proyecto   | Tienda online, Autenticación con JWT, Pagos tipo pasarela                    |
+| Recursos   | Usuarios, Productos, Tareas, Blog con comentarios                            |
+| p-endpoints| Pagos tipo pasarela, Autenticación con JWT, Envío de correos, Salud del servicio |
+| Webhooks   | Pagos tipo pasarela, Latido programado, Evento de prueba, Pedido enviado     |
+
+- Streams y escenarios mantienen sus modelos de siempre (Bolsa, Sensores, Red lenta...) en su
+  diálogo de creación; pasarlos a esta galería queda para después del MVP.
+
+## Decisiones
+
+1. La plantilla es el mismo documento de importar con un bloque `template`.
+2. La galería es un diálogo en cada sección; no hay página propia de Plantillas por ahora.
+3. Nombres genéricos ("Pagos tipo pasarela"), nunca la marca de un servicio real.
+4. "Mis plantillas" (guardar las propias) queda para después del MVP; dónde se guardan se decide
+   entonces.

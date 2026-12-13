@@ -13,6 +13,7 @@ import { IconChoice } from "@/features/projects/AppearancePickers";
 import { useResources } from "@/features/resources/api";
 import { useStreams } from "@/features/streams/api";
 import { ApiError, NETWORK_ERROR } from "@/lib/api/api-error";
+import { UseTemplateLink } from "@/features/templates/UseTemplateLink";
 
 import { useCreateWebhook, type WebhookSummary, type WebhookTrigger } from "./api";
 import { TriggerEditor } from "./TriggerEditor";
@@ -151,12 +152,15 @@ export function NewWebhookDialog({
           className="flex flex-col gap-5 overflow-y-auto p-6"
         >
           <div className="flex items-start justify-between gap-4">
-            <DialogPrimitive.Title className="text-2xl font-bold tracking-[-0.03em]">
-              {t("webhooks.create.title")}
-            </DialogPrimitive.Title>
-            <DialogPrimitive.Description className="sr-only">
-              {t("webhooks.create.title")}
-            </DialogPrimitive.Description>
+            <div className="flex flex-col gap-2">
+              <DialogPrimitive.Title className="text-2xl font-bold tracking-[-0.03em]">
+                {t("webhooks.create.title")}
+              </DialogPrimitive.Title>
+              <DialogPrimitive.Description className="sr-only">
+                {t("webhooks.create.title")}
+              </DialogPrimitive.Description>
+              <UseTemplateLink />
+            </div>
             <DialogPrimitive.Close
               className="-mt-1 -mr-2 rounded-lg p-1.5 text-fg-subtle transition-colors hover:bg-subtle hover:text-fg"
               aria-label={t("common.close")}

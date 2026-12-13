@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -32,14 +33,21 @@ import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.node.StringNode;
 
 /**
- * The project templates that come with Mocklyre (resources/templates/*.yaml): Mocklyre documents
- * with a {@code template} block that tells the gallery what they are and the values they ask for,
- * written into the document as {@code {{template.key}}}. See docs/templates.md.
+ * The templates that come with Mocklyre (resources/templates/*.yaml): Mocklyre documents with a
+ * {@code template} block that tells the galleries what they are and the values they ask for,
+ * written into the document as {@code {{template.key}}}. A template starts a new project, or adds
+ * its pieces to one that exists; its {@code galleries} say where it is offered. See
+ * docs/templates.md.
  */
 @Component
 public class ProjectTemplates {
 
   private static final Pattern ID = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
+
+  /** Where a template can be offered: new project, or the "new" of each kind of piece. */
+  private static final List<String> GALLERIES =
+      List.of("project", "resource", "endpoint", "stream", "webhook", "scenario");
+
   private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{\\s*template\\.(\\w+)\\s*}}");
 
   /** Characters a value may not hold: it lands inside JSON bodies and variables as it is. */
@@ -73,12 +81,26 @@ public class ProjectTemplates {
   public List<TemplateSummary> list(@Nullable String kind) {
     return templates.values().stream()
         .map(Loaded::summary)
-        .filter(summary -> kind == null || kind.isBlank() || summary.kind().equals(kind))
+        .filter(summary -> kind == null || kind.isBlank() || summary.galleries().contains(kind))
         .toList();
   }
 
   /** Creates the template's project, its values written in, as importing it would. */
   public ImportResponse createProject(String id, TemplateProjectRequest request, User owner) {
+    return portability.importProject(filled(id, request), owner);
+  }
+
+  /**
+   * Adds the template's pieces to a project, its values written in, as importing them would: a
+   * piece whose path or name the project has already comes in as a copy, and the project's own
+   * settings stay as they are.
+   */
+  public ImportResponse addToProject(
+      UUID projectId, String id, TemplateProjectRequest request, User owner) {
+    return portability.importInto(projectId, filled(id, request), owner);
+  }
+
+  private ImportRequest filled(String id, TemplateProjectRequest request) {
     Loaded template = templates.get(id);
     if (template == null) {
       throw ResourceNotFoundException.of("Template", id);
@@ -87,8 +109,7 @@ public class ProjectTemplates {
     ObjectNode document = template.document().deepCopy();
     document.remove("template");
     JsonNode filled = fill(document, values);
-    return portability.importProject(
-        new ImportRequest(json.writeValueAsString(filled), false, Map.of()), owner);
+    return new ImportRequest(json.writeValueAsString(filled), false, Map.of());
   }
 
   private static Map<String, String> values(TemplateSummary summary, Map<String, String> given) {
@@ -166,14 +187,30 @@ public class ProjectTemplates {
               required(variable, "default", at),
               options));
     }
+    String kind = document.path("kind").asString("project");
+    List<String> galleries =
+        block.get("galleries") instanceof ArrayNode list
+            ? list.valueStream().map(JsonNode::asString).toList()
+            : List.of(kind);
+    if (galleries.isEmpty() || !GALLERIES.containsAll(galleries)) {
+      throw new IllegalStateException(at + "galleries must be some of " + GALLERIES);
+    }
+    if (galleries.contains("project") && !kind.equals("project")) {
+      throw new IllegalStateException(at + "only a project document can start a project");
+    }
     Map<String, Integer> counts = new LinkedHashMap<>();
-    for (JsonNode item : document.path("items")) {
-      counts.merge(item.path("kind").asString(""), 1, Integer::sum);
+    if (kind.equals("project")) {
+      for (JsonNode item : document.path("items")) {
+        counts.merge(item.path("kind").asString(""), 1, Integer::sum);
+      }
+    } else {
+      counts.put(kind, 1);
     }
     TemplateSummary summary =
         new TemplateSummary(
             id,
-            document.path("kind").asString("project"),
+            kind,
+            galleries,
             required(block, "title", at),
             required(block, "description", at),
             required(block, "category", at),
@@ -183,6 +220,7 @@ public class ProjectTemplates {
             counts.getOrDefault("endpoint", 0),
             counts.getOrDefault("stream", 0),
             counts.getOrDefault("webhook", 0),
+            counts.getOrDefault("scenario", 0),
             List.copyOf(variables));
     return new Loaded(summary, document);
   }

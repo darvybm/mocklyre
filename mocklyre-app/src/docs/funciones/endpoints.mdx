@@ -148,3 +148,16 @@ curl -X POST http://localhost:8080/m/k3x9q2m7/_endpoints/<id>/reset -H "X-Contro
 ## Errores que genera el mock
 
 Cuando el propio mock responde con un error (ruta inexistente, p-endpoint caducado, credenciales que faltan o un fallo simulado), lo hace en el **formato de errores** del proyecto: Problem Details (RFC 9457) o uno simple con `status`, `error` y `message`. Tus respuestas configuradas se envían tal cual las escribiste.
+
+## Desde una plantilla
+
+En **p-endpoints**, **Usar una plantilla de servicio** agrega servicios completos, con sus rutas, reglas y errores:
+
+| Plantilla             | Qué trae                                                                     |
+| --------------------- | ---------------------------------------------------------------------------- |
+| Pagos tipo pasarela   | Cobros que se guardan, una tarjeta que siempre se rechaza (402) y reembolsos |
+| Autenticación con JWT | Login que solo deja entrar a un usuario, perfil con token, renovar y salir   |
+| Envío de correos      | Envíos en cola (202), 422 sin destinatario y el estado de cada correo        |
+| Salud del servicio    | `/health` y `/version`, para monitores y balanceadores                       |
+
+Antes de agregarla eliges sus valores, como la moneda o la tarjeta que se rechaza. Una ruta que ya existe llega como copia.

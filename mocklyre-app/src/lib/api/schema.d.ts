@@ -1247,6 +1247,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/templates/{templateId}/projects": {
         parameters: {
             query?: never;
@@ -3301,8 +3317,10 @@ export interface components {
         TemplateSummary: {
             /** @description Stable id, such as tienda-online. */
             id: string;
-            /** @description What it creates; only project for now. */
+            /** @description What its document is: project for several pieces, or one piece's kind. */
             kind: string;
+            /** @description Where it is offered: project for a new project, or resource, endpoint, stream, webhook or scenario for adding to one. */
+            galleries: string[];
             title: string;
             description: string;
             /** @description Group it is shown under, such as comercio. */
@@ -3330,6 +3348,11 @@ export interface components {
              * @description Webhooks it creates.
              */
             webhooks: number;
+            /**
+             * Format: int32
+             * @description Scenarios it creates.
+             */
+            scenarios: number;
             variables: components["schemas"]["TemplateVariable"][];
         };
         TemplateVariable: {
@@ -7137,6 +7160,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateSummary"][];
+                };
+            };
+        };
+    };
+    addTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateProjectRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
