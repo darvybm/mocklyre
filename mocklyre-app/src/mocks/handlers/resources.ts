@@ -73,8 +73,20 @@ export const idsIn =
     return target ? target.records.map((record) => record[target.idField]) : [];
   };
 
+/** The endpoints whose responses read a resource, as "GET /users/me". */
+const readersOf = (resource: StoredResource) =>
+  db.state.endpoints
+    .filter(
+      (endpoint) =>
+        endpoint.projectId === resource.projectId &&
+        endpoint.responses.some((response) => response.source?.resourcePath === resource.basePath),
+    )
+    .map((endpoint) => `${endpoint.method} ${endpoint.pathTemplate}`)
+    .toSorted();
+
 const toDetail = ({ records: _records, ...resource }: StoredResource) => ({
   ...resource,
+  readBy: readersOf({ ...resource, records: [] }),
   recordLimit: MAX_RECORDS,
 });
 
@@ -102,6 +114,7 @@ const toSummary = (resource: StoredResource): Schemas["ResourceSummaryResponse"]
   icon: resource.icon,
   basePath: resource.basePath,
   operations: resource.operations,
+  readBy: readersOf(resource),
   fieldCount: resource.fields.length,
   recordCount: resource.records.length,
   relatedPaths: relatedPaths(resource),
@@ -128,9 +141,8 @@ function validate(body: ResourceRequest) {
     )
     .check(
       "operations",
-      (body.operations ?? ALL_OPERATIONS).length > 0 &&
-        (body.operations ?? []).every((operation) => ALL_OPERATIONS.includes(operation)),
-      "at least one known operation",
+      (body.operations ?? []).every((operation) => ALL_OPERATIONS.includes(operation)),
+      "only known operations",
     )
     .check("fields", new Set(names).size === names.length, "field names must be unique")
     .check(
@@ -230,6 +242,7 @@ export const resourceHandlers = [
         (fields.some((field) => field.name === "id") ? "id" : (fields[0]?.name ?? "id")),
       fields,
       operations: body.operations ?? ALL_OPERATIONS,
+      listFormat: body.listFormat ?? null,
       defaultPageSize: body.defaultPageSize ?? DEFAULT_PAGE_SIZE,
       maxPageSize: body.maxPageSize ?? DEFAULT_MAX_PAGE_SIZE,
       delayMinMs: body.delayMinMs ?? null,
@@ -286,12 +299,24 @@ export const resourceHandlers = [
         ]),
       ),
     );
+    // Endpoints whose responses read it follow it to its new path.
+    if (basePath !== resource.basePath) {
+      for (const endpoint of db.state.endpoints) {
+        if (endpoint.projectId !== resource.projectId) continue;
+        for (const response of endpoint.responses) {
+          if (response.source?.resourcePath === resource.basePath) {
+            response.source = { ...response.source, resourcePath: basePath };
+          }
+        }
+      }
+    }
     Object.assign(resource, {
       name: body.name?.trim() ?? resource.name,
       icon: body.icon ?? null,
       basePath,
       fields,
       operations: body.operations ?? resource.operations,
+      listFormat: body.listFormat === undefined ? resource.listFormat : body.listFormat,
       idField: body.idField ?? resource.idField,
       defaultPageSize: body.defaultPageSize ?? resource.defaultPageSize,
       maxPageSize: body.maxPageSize ?? resource.maxPageSize,
@@ -313,6 +338,21 @@ export const resourceHandlers = [
       (candidate) => candidate.projectId === project.id && candidate.id === params.id,
     );
     if (!resource) return notFound("Resource");
+    const endpoints = readersOf(resource);
+    if (endpoints.length > 0) {
+      return HttpResponse.json(
+        {
+          type: "about:blank",
+          title: "Resource in use",
+          status: 409,
+          detail: `Endpoints answer with its records: ${endpoints.join(", ")}`,
+          streams: [],
+          webhooks: [],
+          endpoints,
+        },
+        { status: 409, headers: { "Content-Type": "application/problem+json" } },
+      );
+    }
     db.state.resources = db.state.resources.filter((candidate) => candidate !== resource);
     db.commit();
     return noContent();

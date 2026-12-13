@@ -17,7 +17,7 @@ export interface StoredProject extends Project {
 }
 
 /** A resource with its records, which the server keeps in its own table. */
-export type StoredResource = Omit<Schemas["ResourceDetailResponse"], "recordLimit"> & {
+export type StoredResource = Omit<Schemas["ResourceDetailResponse"], "recordLimit" | "readBy"> & {
   records: Record<string, unknown>[];
 };
 

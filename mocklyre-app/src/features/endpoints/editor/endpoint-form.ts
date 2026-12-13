@@ -11,6 +11,7 @@ import type { Schemas } from "@/lib/api/client";
 
 import { HTTP_METHODS } from "../api";
 import { isValidPathTemplate } from "../endpoint-schema";
+import { withoutVariables } from "./template-variables";
 
 export type EndpointDetail = Schemas["EndpointDetailResponse"];
 type RuleSource = Schemas["ResponseRuleDto"]["source"];
@@ -42,6 +43,43 @@ export const LIMITS = {
 
 /** JSON path subset the server accepts for body rules: $, $.user.email, $.items[0].id. */
 const JSON_PATH = /^\$(\.[A-Za-z_][A-Za-z0-9_-]*|\[\d+\])*$/;
+
+export type SourceAction = Schemas["SourceAction"];
+
+/** What a response that reads a resource does, in the order they are offered. */
+export const SOURCE_ACTIONS: readonly SourceAction[] = [
+  "LIST",
+  "GET",
+  "CREATE",
+  "UPDATE",
+  "DELETE",
+];
+
+/** Actions on one record, found by the key the response gives. */
+export const onRecord = (action: SourceAction) =>
+  action === "GET" || action === "UPDATE" || action === "DELETE";
+
+/** Actions that save values: the request's body or the response's own. */
+export const saves = (action: SourceAction) => action === "CREATE" || action === "UPDATE";
+
+/** The status each action answers with when it goes well. */
+export const SOURCE_STATUS: Record<SourceAction, number> = {
+  LIST: 200,
+  GET: 200,
+  CREATE: 201,
+  UPDATE: 200,
+  DELETE: 204,
+};
+
+/** Whether a template reads as JSON once its variables are values. */
+const templateIsJson = (text: string) => {
+  try {
+    JSON.parse(withoutVariables(text));
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const isJsonContentType = (contentType: string) => /[/+]json(\s*;|$)/i.test(contentType.trim());
 
@@ -81,6 +119,43 @@ const ruleSchema = z
     }
   });
 
+/**
+ * Where a response takes its data, as the editor keeps it: off for its body as it is, or a
+ * resource and what to do with its records. The shape is the body the answer gets, kept apart from
+ * the fixed body so switching back and forth loses neither.
+ */
+const sourceSchema = z.object({
+  enabled: z.boolean(),
+  resourcePath: z.string(),
+  action: z.enum(SOURCE_ACTIONS),
+  key: z.string().max(255, "errors.maxLength"),
+  filters: z
+    .array(z.object({ field: z.string(), value: z.string().max(255, "errors.maxLength") }))
+    .max(10),
+  fields: z.array(z.string()).max(50),
+  changesMode: z.enum(["request", "custom"]),
+  changes: z.string().max(10_000, "errors.maxLength"),
+  shapeMode: z.enum(["resource", "custom"]),
+  shape: z.string().max(LIMITS.body, "errors.maxLength"),
+});
+
+export type SourceFormValues = z.infer<typeof sourceSchema>;
+
+export function emptySource(): SourceFormValues {
+  return {
+    enabled: false,
+    resourcePath: "",
+    action: "LIST",
+    key: "",
+    filters: [],
+    fields: [],
+    changesMode: "request",
+    changes: "{}",
+    shapeMode: "resource",
+    shape: "",
+  };
+}
+
 const responseSchema = z
   .object({
     /** Client-side id, so lists keep their identity while reordering. */
@@ -98,12 +173,59 @@ const responseSchema = z
     failureRate: z.number().int().min(0).max(100),
     failureStatusCode: z.number().int().min(100).max(599),
     rules: z.array(ruleSchema).max(LIMITS.rules),
+    source: sourceSchema,
   })
   .superRefine((response, context) => {
     if (response.delayMinMs > response.delayMaxMs) {
       context.addIssue({ code: "custom", path: ["delayMinMs"], message: "editor.errors.delay" });
     }
+    const { source } = response;
+    if (source.enabled) {
+      if (source.resourcePath === "") {
+        context.addIssue({
+          code: "custom",
+          path: ["source", "resourcePath"],
+          message: "editor.errors.sourceResource",
+        });
+      }
+      if (onRecord(source.action) && source.key.trim() === "") {
+        context.addIssue({ code: "custom", path: ["source", "key"], message: "errors.required" });
+      }
+      if (source.action === "LIST") {
+        source.filters.forEach((filter, at) => {
+          if (filter.field === "") {
+            context.addIssue({
+              code: "custom",
+              path: ["source", "filters", at, "field"],
+              message: "errors.required",
+            });
+          }
+        });
+      }
+      if (saves(source.action) && source.changesMode === "custom") {
+        if (!templateIsJson(source.changes)) {
+          context.addIssue({
+            code: "custom",
+            path: ["source", "changes"],
+            message: "editor.errors.json",
+          });
+        }
+      }
+      if (
+        source.shapeMode === "custom" &&
+        source.shape.trim() !== "" &&
+        isJsonContentType(response.contentType) &&
+        !templateIsJson(source.shape)
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["source", "shape"],
+          message: "editor.errors.json",
+        });
+      }
+    }
     if (
+      !source.enabled &&
       response.body.trim() !== "" &&
       !response.templated &&
       isJsonContentType(response.contentType) &&
@@ -163,6 +285,7 @@ export function newResponse(isDefault: boolean, statusCode = 200): ResponseFormV
     failureRate: 0,
     failureStatusCode: 503,
     rules: [],
+    source: emptySource(),
   };
 }
 
@@ -186,6 +309,46 @@ export function emptyEndpoint(defaultResponseName: string): EndpointFormValues {
   };
 }
 
+/** A saved response's fixed body and source: with a source, its body is the answer's shape. */
+function bodyAndSourceOf(
+  response: Schemas["EndpointResponseDto"],
+): Pick<ResponseFormValues, "body" | "source"> {
+  const source = response.source;
+  if (!source) return { body: response.body ?? "", source: emptySource() };
+  const shape = response.body ?? "";
+  return {
+    body: "{}",
+    source: {
+      enabled: true,
+      resourcePath: source.resourcePath,
+      action: source.action,
+      key: source.key ?? "",
+      filters: (source.filters ?? []).map(({ field, value }) => ({ field, value })),
+      fields: source.fields ?? [],
+      changesMode: source.changes ? "custom" : "request",
+      changes: source.changes ?? "{}",
+      shapeMode: shape.trim() ? "custom" : "resource",
+      shape,
+    },
+  };
+}
+
+/** The source of a response as the API takes it; null when it answers its body as it is. */
+function toSourceRequest(source: SourceFormValues): Schemas["ResponseSource"] | null {
+  if (!source.enabled) return null;
+  return {
+    resourcePath: source.resourcePath,
+    action: source.action,
+    ...(onRecord(source.action) && { key: source.key.trim() }),
+    ...(source.action === "LIST" &&
+      source.filters.length > 0 && {
+        filters: source.filters.map(({ field, value }) => ({ field, value })),
+      }),
+    ...(source.fields.length > 0 && { fields: source.fields }),
+    ...(saves(source.action) && source.changesMode === "custom" && { changes: source.changes }),
+  };
+}
+
 /** Form values from a saved endpoint: the default response first, the rest by priority. */
 export function fromDetail(detail: EndpointDetail): EndpointFormValues {
   const responses = detail.responses
@@ -196,27 +359,31 @@ export function fromDetail(detail: EndpointDetail): EndpointFormValues {
           ? -1
           : 1,
     )
-    .map((response): ResponseFormValues => ({
-      uid: response.id,
-      name: response.name,
-      defaultResponse: response.defaultResponse,
-      matchMode: response.matchMode,
-      statusCode: response.statusCode,
-      contentType: response.contentType,
-      headers: Object.entries(response.headers).map(([name, value]) => ({ name, value })),
-      body: response.body ?? "",
-      templated: response.templated,
-      delayMinMs: response.delayMinMs,
-      delayMaxMs: response.delayMaxMs,
-      failureRate: response.failureRate,
-      failureStatusCode: response.failureStatusCode,
-      rules: response.rules.map((rule) => ({
-        source: rule.source,
-        key: rule.key,
-        operator: rule.operator,
-        value: rule.value ?? "",
-      })),
-    }));
+    .map((response): ResponseFormValues => {
+      const { body, source } = bodyAndSourceOf(response);
+      return {
+        body,
+        source,
+        uid: response.id,
+        name: response.name,
+        defaultResponse: response.defaultResponse,
+        matchMode: response.matchMode,
+        statusCode: response.statusCode,
+        contentType: response.contentType,
+        headers: Object.entries(response.headers).map(([name, value]) => ({ name, value })),
+        templated: response.templated,
+        delayMinMs: response.delayMinMs,
+        delayMaxMs: response.delayMaxMs,
+        failureRate: response.failureRate,
+        failureStatusCode: response.failureStatusCode,
+        rules: response.rules.map((rule) => ({
+          source: rule.source,
+          key: rule.key,
+          operator: rule.operator,
+          value: rule.value ?? "",
+        })),
+      };
+    });
   return {
     method: detail.method,
     pathTemplate: detail.pathTemplate,
@@ -229,6 +396,18 @@ export function fromDetail(detail: EndpointDetail): EndpointFormValues {
     expiresAt: detail.expiresAt ?? "",
     responses,
   };
+}
+
+/** The body the API gets: the fixed one, or with a source the shape of the answer, if any. */
+function bodyRequestOf(
+  response: ResponseFormValues,
+): Pick<Schemas["ResponseRequest"], "body" | "templated" | "source"> {
+  const source = toSourceRequest(response.source);
+  if (source) {
+    const shape = response.source.shapeMode === "custom" ? response.source.shape.trim() : "";
+    return { ...(shape && { body: response.source.shape }), templated: false, source };
+  }
+  return { ...(response.body !== "" && { body: response.body }), templated: response.templated };
 }
 
 /** The API request: priorities follow the order of the conditional responses. */
@@ -259,8 +438,7 @@ export function toRequest(values: EndpointFormValues): Schemas["EndpointRequest"
             .filter((header) => header.name !== "")
             .map((header) => [header.name, header.value]),
         ),
-        ...(response.body !== "" && { body: response.body }),
-        templated: response.templated,
+        ...bodyRequestOf(response),
         delayMinMs: response.delayMinMs,
         delayMaxMs: response.delayMaxMs,
         failureRate: response.failureRate,

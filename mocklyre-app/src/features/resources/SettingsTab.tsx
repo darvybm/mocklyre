@@ -1,6 +1,5 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 
 import { IconDelete, IconKey, IconSend, IconWarning, TabBehavior } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
@@ -18,7 +17,9 @@ import { NumberInput } from "@/components/ui/NumberInput";
 import { cn } from "@/lib/cn";
 import { useUndoToast } from "@/features/snapshots/use-undo";
 
-import { useReplaceRecords, type ResourceDetail } from "./api";
+import { useRecords, useReplaceRecords, type ResourceDetail } from "./api";
+import { ListFormatEditor } from "./ListFormatEditor";
+import { sampleOf } from "./resource-routes";
 import type { ResourceField } from "./resource-fields";
 import {
   MAX_DELAY_MS,
@@ -84,6 +85,8 @@ export function SettingsTab({
   };
   const IconOf = RESOURCE_ICONS[resourceIconKeyFor({ icon: meta.icon })];
   const pathChanged = meta.basePath !== resource.basePath;
+  const first = useRecords(projectId, resource.id, { page: 0, size: 1, q: "" }).data?.content[0];
+  const sample = sampleOf(fields, first);
 
   return (
     <div className="flex flex-col gap-8">
@@ -347,30 +350,24 @@ export function SettingsTab({
             </div>
             {shown("failureRate") && <Problem>{t("resources.settings.failureRange")}</Problem>}
           </Row>
-          <Row
-            label={t("resources.settings.format")}
-            hint={
+          {/* Stacked, not a row: the template and its preview need the card's width. */}
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-1.5">
+              <span className="text-sm font-medium text-fg">{t("resources.settings.format")}</span>
               <HelpHint label={t("resources.settings.format")}>
                 {t("resources.settings.formatHelp")}
               </HelpHint>
-            }
-          >
-            <div className="flex flex-col gap-1 text-sm">
-              {project && (
-                <span className="text-fg-muted">
-                  {t(`settings.responses.paginations.${project.settings.paginationStyle}`)}
-                  <br />
-                  {t(`settings.responses.envelopes.${project.settings.responseEnvelope}`)}
-                </span>
-              )}
-              <Link
-                to={`/app/projects/${projectId}/settings#responses`}
-                className="w-fit font-medium text-brand hover:underline"
-              >
-                {t("resources.settings.changeInProject")}
-              </Link>
             </div>
-          </Row>
+            <ListFormatEditor
+              projectId={projectId}
+              project={project?.settings}
+              format={meta.listFormat}
+              sample={sample}
+              pageSize={meta.defaultPageSize}
+              total={resource.recordCount}
+              onChange={(listFormat) => onChange({ listFormat })}
+            />
+          </div>
         </div>
       </SettingsGroup>
 

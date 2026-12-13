@@ -61,6 +61,7 @@ const TRANSLATED = new Set([
   "editor.errors.delay",
   "editor.errors.json",
   "editor.errors.noRules",
+  "editor.errors.sourceResource",
 ]);
 
 /** Creating (/endpoints/new) or editing (/endpoints/:endpointId) an endpoint, on one page. */

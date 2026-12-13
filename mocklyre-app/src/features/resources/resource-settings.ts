@@ -1,4 +1,5 @@
 import type { ResourceDetail } from "./api";
+import { formatProblem, type ListFormat } from "./list-format";
 import { BASE_PATH, type ResourceField } from "./resource-fields";
 import type { ResourceOperation } from "./resource-routes";
 
@@ -65,7 +66,10 @@ export interface ResourceMeta extends ResourceSettings {
   name: string;
   icon: string | null;
   basePath: string;
+  /** Empty for a resource that only holds data, which endpoints read. */
   operations: ResourceOperation[];
+  /** Its own list format; null follows the project. */
+  listFormat: ListFormat | null;
 }
 
 export const metaOf = (resource: ResourceDetail): ResourceMeta => ({
@@ -73,6 +77,7 @@ export const metaOf = (resource: ResourceDetail): ResourceMeta => ({
   icon: resource.icon,
   basePath: resource.basePath,
   operations: resource.operations,
+  listFormat: resource.listFormat ?? null,
   idField: resource.idField,
   defaultPageSize: resource.defaultPageSize,
   maxPageSize: resource.maxPageSize,
@@ -87,7 +92,7 @@ export const sameMeta = (a: ResourceMeta, b: ResourceMeta) =>
   JSON.stringify({ ...a, operations: a.operations.toSorted() }) ===
   JSON.stringify({ ...b, operations: b.operations.toSorted() });
 
-export type MetaProblem = "name" | "basePath" | SettingsProblem;
+export type MetaProblem = "name" | "basePath" | "listFormat" | SettingsProblem;
 
 /** Problems of the meta that stop saving. */
 export function metaProblems(
@@ -98,6 +103,7 @@ export function metaProblems(
   return {
     name: meta.name.trim() === "",
     basePath: !BASE_PATH.test(meta.basePath),
+    listFormat: formatProblem(meta.listFormat) !== null,
     idField: settings.has("idField"),
     defaultPageSize: settings.has("defaultPageSize"),
     maxPageSize: settings.has("maxPageSize"),

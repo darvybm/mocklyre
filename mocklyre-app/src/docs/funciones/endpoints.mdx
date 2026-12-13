@@ -36,6 +36,28 @@ Cada respuesta tiene:
 
 Una de las respuestas es la **predeterminada**: la que se envía cuando ninguna otra encaja. Las demás son **condicionales** y llevan reglas.
 
+## Datos de un recurso
+
+En vez de un cuerpo fijo, una respuesta puede responder con los registros de un [recurso](/docs/funciones/recursos). En la pestaña del cuerpo eliges **Datos de un recurso**, el recurso y qué hace:
+
+| Acción   | Qué hace                                                                   | Estado por defecto |
+| -------- | -------------------------------------------------------------------------- | ------------------ |
+| Listar   | Devuelve una página de registros, con filtros opcionales                   | `200`              |
+| Leer uno | Devuelve el registro cuya clave indicas                                    | `200`              |
+| Crear    | Guarda un registro con el cuerpo de la petición o los valores que indiques | `201`              |
+| Cambiar  | Cambia el registro indicado con lo que llega                               | `200`              |
+| Borrar   | Borra el registro indicado                                                 | `204`              |
+
+La **clave** dice qué registro, con una plantilla como `{{request.path.id}}` o `{{request.header.X-User}}`. Los **filtros** de una lista fijan valores de campos, por ejemplo `customerId` igual a `{{request.path.id}}`, y se suman a los que lleguen en la query. Puedes quedarte solo con algunos **campos** de cada registro.
+
+Por defecto la respuesta tiene la forma de las rutas del recurso. Con **Forma de la respuesta** personalizada escribes una plantilla con `{{item}}` y `{{item.campo}}` para un registro, o `{{items}}` y las variables de paginación para una lista:
+
+```json
+{ "order": {{item.id}}, "status": {{item.status}} }
+```
+
+Si la clave no llega, el mock responde `400`; si el registro no existe, `404`; si lo que se guarda no es válido, `400` con el detalle. Todos en el formato de errores del proyecto.
+
 <Callout>
   Si una respuesta no define latencia, se aplica la latencia por defecto del proyecto, que se ajusta
   en **Configuración**. Todas las latencias van de 0 a 10 000 ms.

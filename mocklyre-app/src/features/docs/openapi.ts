@@ -1,7 +1,7 @@
 import { objectSchema } from "@/features/portability/asyncapi";
-import { isOnRecord, METHOD_OF } from "@/features/resources/resource-routes";
+import { isOnRecord, METHOD_OF, responseOf, sampleOf } from "@/features/resources/resource-routes";
 
-import type { Docs, DocsAuth } from "./docs-model";
+import { listOf, sourcedExample, type Docs, type DocsAuth } from "./docs-model";
 
 /*
  * An OpenAPI 3.1 document of a project's HTTP API: the routes of its resources, with a schema
@@ -52,11 +52,22 @@ export function toOpenApi(docs: Docs, baseUrl: string): Json {
   const projectAuth = docs.project.auth.type === "NONE" ? null : docs.project.auth;
 
   for (const resource of docs.resources) {
+    // A resource that is only data has no routes; endpoints that read it are documented below.
+    if (resource.operations.length === 0) continue;
     const name = schemaName(resource.name);
     schemas[name] = objectSchema(resource.fields);
     const ref = { $ref: `#/components/schemas/${name}` };
-    const listSchema =
-      docs.project.responseEnvelope === "DATA_META"
+    const ownEnvelope = Boolean(resource.listFormat?.envelope?.trim());
+    const listExample = ownEnvelope
+      ? responseOf(
+          "LIST",
+          sampleOf(resource.fields, resource.sample ?? undefined),
+          listOf(resource, docs),
+        )
+      : undefined;
+    const listSchema = ownEnvelope
+      ? { type: "object" }
+      : docs.project.responseEnvelope === "DATA_META"
         ? {
             type: "object",
             properties: { data: { type: "array", items: ref }, meta: { type: "object" } },
@@ -88,6 +99,9 @@ export function toOpenApi(docs: Docs, baseUrl: string): Json {
                       ...(resource.sample && operation !== "LIST"
                         ? { example: resource.sample }
                         : {}),
+                      ...(operation === "LIST" && listExample !== undefined
+                        ? { example: listExample }
+                        : {}),
                     },
                   },
                 },
@@ -103,8 +117,14 @@ export function toOpenApi(docs: Docs, baseUrl: string): Json {
     const responses: Json = {};
     for (const response of endpoint.responses) {
       if (responses[response.statusCode]) continue;
-      let example: unknown = response.body ?? undefined;
-      if (typeof example === "string" && response.contentType.includes("json")) {
+      let example: unknown = response.source
+        ? sourcedExample(response, docs)
+        : (response.body ?? undefined);
+      if (
+        !response.source &&
+        typeof example === "string" &&
+        response.contentType.includes("json")
+      ) {
         try {
           example = JSON.parse(example) as unknown;
         } catch {

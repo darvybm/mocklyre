@@ -74,7 +74,15 @@ export function ResponseEditor({
     ? CONTENT_TYPES
     : [response.contentType, ...CONTENT_TYPES];
   const tabError: Record<Tab, boolean> = {
-    body: Boolean(errorOf(`responses.${index}.body`)),
+    body:
+      Boolean(errorOf(`responses.${index}.body`)) ||
+      [
+        "resourcePath",
+        "key",
+        "changes",
+        "shape",
+        ...response.source.filters.map((_, at) => `filters.${at}.field`),
+      ].some((key) => Boolean(errorOf(`responses.${index}.source.${key}`))),
     headers: false,
     behavior: Boolean(errorOf(`responses.${index}.delayMinMs`)),
   };
@@ -253,7 +261,11 @@ export function ResponseEditor({
 
         <div className="p-5">
           {tab === "body" && (
-            <BodySection index={index} error={errorOf(`responses.${index}.body`)} />
+            <BodySection
+              index={index}
+              error={errorOf(`responses.${index}.body`)}
+              errorOf={errorOf}
+            />
           )}
           {tab === "headers" && <HeadersSection index={index} />}
           {tab === "behavior" && (

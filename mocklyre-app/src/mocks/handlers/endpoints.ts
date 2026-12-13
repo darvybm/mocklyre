@@ -153,6 +153,7 @@ function buildEndpoint(project: StoredProject, body: EndpointRequest, base?: End
         operator,
         value: value ?? null,
       })),
+      source: response.source ?? null,
     })),
     createdAt: base?.createdAt ?? timestamp,
     updatedAt: timestamp,

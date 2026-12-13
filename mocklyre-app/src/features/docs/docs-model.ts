@@ -12,7 +12,10 @@ import {
   routeOf,
   sampleOf,
   STATUSES,
+  styleOf,
+  type ListShape,
 } from "@/features/resources/resource-routes";
+import { renderTemplate, sampleValues } from "@/features/resources/list-format";
 import type { Schemas } from "@/lib/api/client";
 
 /*
@@ -115,15 +118,49 @@ function parseBody(body: string | null, contentType: string): unknown {
   }
 }
 
-function resourceItem(resource: Docs["resources"][number], docs: Docs, t: TFunction): DocItem {
-  const sample = sampleOf(resource.fields, resource.sample ?? undefined);
-  const idField = resource.fields.find((field) => field.name === resource.idField);
-  const list = {
+/** How a resource's lists look: the project's style and envelope, or its own format. */
+export function listOf(resource: Docs["resources"][number], docs: Docs): ListShape {
+  return {
     paginationStyle: docs.project.paginationStyle,
     responseEnvelope: docs.project.responseEnvelope,
     pageSize: resource.defaultPageSize,
     total: 120,
+    format: resource.listFormat ?? null,
   };
+}
+
+/**
+ * What a response that reads a resource answers, from the resource's sample record: the shape
+ * it was given filled in, or the records as the resource's own routes return them.
+ */
+export function sourcedExample(
+  response: Docs["endpoints"][number]["responses"][number],
+  docs: Docs,
+): unknown {
+  const source = response.source;
+  const resource = docs.resources.find((candidate) => candidate.basePath === source?.resourcePath);
+  if (!source || !resource || response.statusCode === 204) return undefined;
+  const full = sampleOf(resource.fields, resource.sample ?? undefined);
+  const sample = source.fields?.length
+    ? Object.fromEntries(source.fields.map((field) => [field, full[field]]))
+    : full;
+  const list = listOf(resource, docs);
+  const shape = response.body?.trim();
+  if (!shape) return source.action === "LIST" ? responseOf("LIST", sample, list) : sample;
+  const style = styleOf(list);
+  const text = renderTemplate(
+    shape,
+    source.action === "LIST"
+      ? { ...sampleValues(style, list.pageSize, list.total), items: [sample] }
+      : { item: sample },
+  );
+  return parseBody(text, response.contentType);
+}
+
+function resourceItem(resource: Docs["resources"][number], docs: Docs, t: TFunction): DocItem {
+  const sample = sampleOf(resource.fields, resource.sample ?? undefined);
+  const idField = resource.fields.find((field) => field.name === resource.idField);
+  const list = listOf(resource, docs);
   const base = `resource-${slug(resource.basePath)}`;
   const auth = docs.project.auth.type === "NONE" ? null : docs.project.auth;
   return {
@@ -171,11 +208,13 @@ function resourceItem(resource: Docs["resources"][number], docs: Docs, t: TFunct
             status,
             description:
               operation === "LIST"
-                ? list.responseEnvelope === "DATA_META"
-                  ? t("resources.crud.status.listMeta")
-                  : t("resources.crud.status.list", {
-                      header: pagingHeaderOf(list.paginationStyle),
-                    })
+                ? list.format?.envelope
+                  ? t("resources.crud.status.listShaped")
+                  : !list.format && list.responseEnvelope === "DATA_META"
+                    ? t("resources.crud.status.listMeta")
+                    : t("resources.crud.status.list", {
+                        header: pagingHeaderOf(styleOf(list)),
+                      })
                 : t(`resources.crud.status.${status}`),
           };
           if (example !== null && example !== undefined) doc.example = example;
@@ -186,7 +225,7 @@ function resourceItem(resource: Docs["resources"][number], docs: Docs, t: TFunct
   };
 }
 
-function endpointItem(endpoint: Docs["endpoints"][number], t: TFunction): DocItem {
+function endpointItem(endpoint: Docs["endpoints"][number], docs: Docs, t: TFunction): DocItem {
   const id = `endpoint-${slug(`${endpoint.method} ${endpoint.pathTemplate}`)}`;
   const ordered = endpoint.responses.toSorted((a, b) =>
     a.defaultResponse === b.defaultResponse ? a.priority - b.priority : a.defaultResponse ? -1 : 1,
@@ -213,7 +252,9 @@ function endpointItem(endpoint: Docs["endpoints"][number], t: TFunction): DocIte
         : condition
           ? `${t("editor.summary.if")} ${condition}`
           : t("editor.summary.noRules");
-      const example = parseBody(response.body, response.contentType);
+      const example = response.source
+        ? sourcedExample(response, docs)
+        : parseBody(response.body, response.contentType);
       const doc: DocResponse = {
         status: response.statusCode,
         description: `${response.name}. ${when}.`,
@@ -274,8 +315,14 @@ function webhookItem(webhook: Docs["webhooks"][number], index: number, t: TFunct
 /** The sections of the docs, in the order the page shows them; empty ones are left out. */
 export function sectionsOf(docs: Docs, t: TFunction): DocSection[] {
   const sections: DocSection[] = [
-    { key: "resources", items: docs.resources.map((resource) => resourceItem(resource, docs, t)) },
-    { key: "endpoints", items: docs.endpoints.map((endpoint) => endpointItem(endpoint, t)) },
+    {
+      key: "resources",
+      // A resource that only holds data has no routes to document; its endpoints show its data.
+      items: docs.resources
+        .filter((resource) => resource.operations.length > 0)
+        .map((resource) => resourceItem(resource, docs, t)),
+    },
+    { key: "endpoints", items: docs.endpoints.map((endpoint) => endpointItem(endpoint, docs, t)) },
     { key: "streams", items: docs.streams.map((stream) => streamItem(stream, t)) },
     {
       key: "webhooks",

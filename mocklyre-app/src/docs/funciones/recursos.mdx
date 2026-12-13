@@ -5,6 +5,17 @@ export const description =
 
 Un recurso es una entidad de tu API, como `books`, `orders` o `users`. Defines sus campos y Mocklyre genera los registros y todas las rutas para leerlos y cambiarlos. Los registros se guardan en la base de datos: lo que creas o cambias por la API sigue ahí en la siguiente petición.
 
+## Cómo se usa
+
+Al crear un recurso eliges cómo se usa, y lo puedes cambiar después en la pestaña **Endpoints**:
+
+| Uso        | Qué hace                                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------------------- |
+| API CRUD   | Mocklyre genera las rutas para listar, leer, crear, cambiar y borrar sus registros                        |
+| Solo datos | No tiene rutas propias; guarda registros que tus [p-endpoints](/docs/funciones/endpoints) leen y escriben |
+
+**Solo datos** sirve cuando tu API real no tiene la forma de un CRUD: un `GET /me/orders`, un `POST /checkout` o una búsqueda con su propia respuesta. Defines las rutas a mano y cada respuesta toma sus registros del recurso. La pestaña **Endpoints** del recurso lista los p-endpoints que lo leen, y mientras alguno lo haga no se puede borrar. Si cambias la ruta base, los p-endpoints lo siguen.
+
 ## Campos
 
 Cada campo tiene un nombre, un tipo y, opcionalmente, un generador que decide cómo se ven sus valores.
@@ -96,6 +107,31 @@ El estilo de paginación se elige en los ajustes del proyecto:
 | Por cursor         | `cursor`, `limit` | `nextCursor` y la cabecera `X-Next-Cursor`                                  |
 
 El tamaño por defecto (20) y el máximo (100, hasta 1 000) se ajustan en cada recurso. Si el proyecto usa el envoltorio `data` y `meta`, los metadatos van en `meta`; si no, la respuesta es la lista y los totales llegan en las cabeceras.
+
+### Formato propio
+
+En los ajustes del recurso, **Formato de la lista** puede seguir al proyecto o ser propio: eliges el estilo de paginación, el nombre de sus dos parámetros y, si quieres, la respuesta entera como una plantilla JSON. Sirve para copiar una API que pagina con `?p=2&per_page=10` y responde con `results` y `count`:
+
+```json
+{
+  "results": {{items}},
+  "count": {{total}},
+  "pages": {{totalPages}}
+}
+```
+
+| Variable         | Valor                                        |
+| ---------------- | -------------------------------------------- |
+| `{{items}}`      | Los registros de la página                   |
+| `{{total}}`      | Cuántos registros cumplen los filtros        |
+| `{{page}}`       | La página pedida, desde 1 (por página)       |
+| `{{size}}`       | El tamaño de la página (por página)          |
+| `{{totalPages}}` | Cuántas páginas hay (por página)             |
+| `{{offset}}`     | Cuántos registros se saltan (desplazamiento) |
+| `{{limit}}`      | Cuántos se piden (desplazamiento y cursor)   |
+| `{{nextCursor}}` | El cursor de la siguiente página, o `null`   |
+
+Las cabeceras `X-Total-Count` y `X-Next-Cursor` se envían igual. Los p-endpoints que listan el recurso usan este formato salvo que den su propia forma.
 
 ### Orden, búsqueda y filtros
 
