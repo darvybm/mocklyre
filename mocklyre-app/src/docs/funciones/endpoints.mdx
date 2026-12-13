@@ -17,6 +17,15 @@ GET /users/{id}/orders/{orderId}
 
 Dos p-endpoints no pueden atender las mismas peticiones: `GET /users/{id}` y `GET /users/{userId}` chocan, porque solo cambia el nombre del parámetro. Si una ruta existe con otro método, la respuesta es `405` con la cabecera `Allow`; si no existe, `404`. Si un p-endpoint y un [recurso](/docs/funciones/recursos) comparten ruta y método, responde el p-endpoint.
 
+### Colecciones
+
+Una colección agrupa p-endpoints con un nombre, como **Pagos** o **Autenticación**, para ordenar la lista. Solo agrupa: no cambia las rutas ni los ajustes de sus p-endpoints. Cada p-endpoint está en una colección o en ninguna.
+
+- Para meter un p-endpoint en una colección, elígela en sus **Ajustes** o usa **Mover a colección** en su menú de la lista. Con **Nueva colección…** escribes un nombre y la colección queda creada.
+- En la lista, cada colección es un grupo que se pliega, con un menú para **Renombrar** o **Quitar colección**. Si renombras una colección con el nombre de otra, las dos se unen. Al quitarla, sus p-endpoints siguen ahí, sin colección.
+- Los p-endpoints sin colección se agrupan por el primer tramo de su ruta.
+- La colección viaja al exportar e importar, y agrupa también los p-endpoints en la documentación del proyecto.
+
 ### Activar, desactivar y caducar
 
 Un p-endpoint desactivado deja de responder (`404`) sin borrarse. Con una **fecha de caducidad**, responde hasta ese momento y después contesta `410 Gone`: útil para probar cómo reacciona tu cliente a una API que se retira.

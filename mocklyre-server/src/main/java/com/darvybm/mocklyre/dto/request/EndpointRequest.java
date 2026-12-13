@@ -23,7 +23,33 @@ public record EndpointRequest(
     @Future Instant expiresAt,
     AuthMode authMode,
     @Valid @Nullable AuthSettingsRequest auth,
-    @NotEmpty @Valid @Size(max = 20) List<ResponseRequest> responses) {
+    @NotEmpty @Valid @Size(max = 20) List<ResponseRequest> responses,
+    /** Collection that groups it in the panel; null or blank for none. */
+    @Size(max = 100) @Nullable String collection) {
+
+  /** An endpoint in no collection. */
+  public EndpointRequest(
+      String name,
+      String description,
+      HttpMethod method,
+      String pathTemplate,
+      boolean enabled,
+      Instant expiresAt,
+      AuthMode authMode,
+      @Nullable AuthSettingsRequest auth,
+      List<ResponseRequest> responses) {
+    this(
+        name,
+        description,
+        method,
+        pathTemplate,
+        enabled,
+        expiresAt,
+        authMode,
+        auth,
+        responses,
+        null);
+  }
 
   /** An endpoint without its own authentication. */
   public EndpointRequest(
@@ -35,6 +61,16 @@ public record EndpointRequest(
       Instant expiresAt,
       AuthMode authMode,
       List<ResponseRequest> responses) {
-    this(name, description, method, pathTemplate, enabled, expiresAt, authMode, null, responses);
+    this(
+        name,
+        description,
+        method,
+        pathTemplate,
+        enabled,
+        expiresAt,
+        authMode,
+        null,
+        responses,
+        null);
   }
 }

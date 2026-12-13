@@ -17,6 +17,7 @@ import com.darvybm.mocklyre.repository.MockEndpointRepository;
 import com.darvybm.mocklyre.validation.EntityValidator;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -82,6 +83,15 @@ public class MockEndpointService {
   public EndpointDetailResponse setEnabled(UUID projectId, UUID id, boolean enabled, User owner) {
     MockEndpoint endpoint = findOwned(projectId, id, owner);
     endpoint.setEnabled(enabled);
+    return save(endpoint);
+  }
+
+  /** Moves an endpoint into a collection, or out of any when the name is blank. */
+  @Transactional
+  public EndpointDetailResponse setCollection(
+      UUID projectId, UUID id, @Nullable String collection, User owner) {
+    MockEndpoint endpoint = findOwned(projectId, id, owner);
+    endpoint.setCollection(MockEndpointMapper.collectionName(collection));
     return save(endpoint);
   }
 

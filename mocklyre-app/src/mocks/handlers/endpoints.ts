@@ -40,8 +40,28 @@ function toSummary(endpoint: Endpoint): Schemas["EndpointSummaryResponse"] {
     enabled,
     expiresAt,
     responseCount: responses.length,
+    // Endpoints stored before collections existed have none.
+    collection: endpoint.collection ?? null,
     updatedAt,
   };
+}
+
+/** A collection name as the server keeps it: trimmed, inner spaces collapsed, null when blank. */
+function collectionName(name: string | null | undefined): string | null {
+  const clean = (name ?? "").trim().replaceAll(/\s+/g, " ");
+  return clean || null;
+}
+
+/** The collections of a project with how many endpoints each groups, by name. */
+function collectionsOf(project: StoredProject): Schemas["EndpointCollectionResponse"][] {
+  const counts = new Map<string, number>();
+  for (const endpoint of db.state.endpoints) {
+    if (endpoint.projectId !== project.id || !endpoint.collection) continue;
+    counts.set(endpoint.collection, (counts.get(endpoint.collection) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([name, endpointCount]) => ({ name, endpointCount }))
+    .toSorted((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
 function findEndpoint(project: StoredProject, id: string | readonly string[] | undefined) {
@@ -64,6 +84,7 @@ function validateEndpoint(body: EndpointRequest) {
     .required("name", body.name)
     .maxLength("name", body.name, 100)
     .maxLength("description", body.description, 1000)
+    .maxLength("collection", body.collection ?? undefined, 100)
     .required("method", body.method)
     .required("pathTemplate", body.pathTemplate)
     .maxLength("pathTemplate", body.pathTemplate, 255)
@@ -131,6 +152,7 @@ function buildEndpoint(project: StoredProject, body: EndpointRequest, base?: End
     expiresAt: body.expiresAt ?? null,
     authMode: body.authMode ?? "INHERIT",
     auth: customAuth(body, base),
+    collection: collectionName(body.collection),
     responses: (body.responses ?? []).map((response) => ({
       id: newId(),
       name: response.name,
@@ -272,6 +294,75 @@ export const endpointHandlers = [
     endpoint.updatedAt = nowIso();
     touch(project);
     return HttpResponse.json(endpoint);
+  }),
+
+  http.put("/api/projects/:projectId/endpoints/:id/collection", async ({ params, request }) => {
+    const project = context(params.projectId);
+    if (project instanceof Response) {
+      return project;
+    }
+    const endpoint = findEndpoint(project, params.id);
+    if (!endpoint) {
+      return notFound("Endpoint");
+    }
+    const body = await readJson<Partial<Schemas["EndpointCollectionRequest"]>>(request);
+    if (body instanceof Response) {
+      return body;
+    }
+    endpoint.collection = collectionName(body.collection);
+    endpoint.updatedAt = nowIso();
+    touch(project);
+    return HttpResponse.json(endpoint);
+  }),
+
+  http.get("/api/projects/:projectId/endpoint-collections", ({ params }) => {
+    const project = context(params.projectId);
+    if (project instanceof Response) {
+      return project;
+    }
+    return HttpResponse.json(collectionsOf(project));
+  }),
+
+  http.put("/api/projects/:projectId/endpoint-collections", async ({ params, request }) => {
+    const project = context(params.projectId);
+    if (project instanceof Response) {
+      return project;
+    }
+    const body = await readJson<Partial<Schemas["CollectionRenameRequest"]>>(request);
+    if (body instanceof Response) {
+      return body;
+    }
+    const from = collectionName(body.name);
+    const to = collectionName(body.newName);
+    const invalid = new Validator()
+      .required("name", from ?? undefined)
+      .required("newName", to ?? undefined)
+      .response();
+    if (invalid) {
+      return invalid;
+    }
+    for (const endpoint of db.state.endpoints) {
+      if (endpoint.projectId === project.id && endpoint.collection === from) {
+        endpoint.collection = to;
+      }
+    }
+    touch(project);
+    return HttpResponse.json(collectionsOf(project));
+  }),
+
+  http.delete("/api/projects/:projectId/endpoint-collections", ({ params, request }) => {
+    const project = context(params.projectId);
+    if (project instanceof Response) {
+      return project;
+    }
+    const name = collectionName(new URL(request.url).searchParams.get("name"));
+    for (const endpoint of db.state.endpoints) {
+      if (endpoint.projectId === project.id && endpoint.collection === name) {
+        endpoint.collection = null;
+      }
+    }
+    touch(project);
+    return HttpResponse.json(collectionsOf(project));
   }),
 
   http.delete("/api/projects/:projectId/endpoints/:id", ({ params }) => {

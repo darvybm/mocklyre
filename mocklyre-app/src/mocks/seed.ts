@@ -1690,6 +1690,8 @@ function createEndpoint(
     expiresAt: null,
     authMode: "INHERIT",
     responses,
+    // One collection in the sample data, so grouped and ungrouped endpoints both show.
+    collection: pathTemplate.startsWith("/auth/") ? "Autenticación" : null,
     createdAt: daysAgo(created),
     updatedAt: daysAgo(faker.number.int({ min: 0, max: created })),
   };

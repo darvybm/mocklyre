@@ -67,6 +67,11 @@ public class MockEndpoint extends BaseEntity {
   @Column(length = 1000)
   private String description;
 
+  /** Name of the collection that groups it in the panel; null when it is in none. */
+  @Size(max = 100)
+  @Column(length = 100)
+  private String collection;
+
   @NotNull
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 10)

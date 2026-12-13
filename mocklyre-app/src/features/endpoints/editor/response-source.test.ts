@@ -123,6 +123,7 @@ describe("responses that read a resource", () => {
           },
         },
       ],
+      collection: null,
       createdAt: "2026-12-13T00:00:00Z",
       updatedAt: "2026-12-13T00:00:00Z",
     } satisfies EndpointDetail;

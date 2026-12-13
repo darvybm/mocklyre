@@ -17,6 +17,7 @@ import com.darvybm.mocklyre.service.ResourceSources;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -36,6 +37,7 @@ public class MockEndpointMapper {
         endpoint.isEnabled(),
         endpoint.getExpiresAt(),
         endpoint.getResponseCount(),
+        endpoint.getCollection(),
         endpoint.getUpdatedAt());
   }
 
@@ -54,6 +56,7 @@ public class MockEndpointMapper {
             ? AuthSettingsMapping.toResponse(endpoint.getAuth())
             : null,
         endpoint.getResponses().stream().map(this::toDto).toList(),
+        endpoint.getCollection(),
         endpoint.getCreatedAt(),
         endpoint.getUpdatedAt());
   }
@@ -69,6 +72,7 @@ public class MockEndpointMapper {
   public void apply(EndpointRequest request, MockEndpoint endpoint) {
     endpoint.setName(request.name().strip());
     endpoint.setDescription(request.description());
+    endpoint.setCollection(collectionName(request.collection()));
     endpoint.setMethod(request.method());
     endpoint.setPathTemplate(request.pathTemplate());
     endpoint.setEnabled(request.enabled());
@@ -88,6 +92,7 @@ public class MockEndpointMapper {
   public MockEndpoint copy(MockEndpoint source, String name, String pathTemplate) {
     MockEndpoint copy = new MockEndpoint(name, source.getMethod(), pathTemplate);
     copy.setDescription(source.getDescription());
+    copy.setCollection(source.getCollection());
     copy.setEnabled(source.isEnabled());
     copy.setExpiresAt(source.getExpiresAt());
     copy.setAuthMode(source.getAuthMode());
@@ -173,5 +178,14 @@ public class MockEndpointMapper {
   private ResponseRuleDto toDto(ResponseRule rule) {
     return new ResponseRuleDto(
         rule.getId(), rule.getSource(), rule.getKey(), rule.getOperator(), rule.getValue());
+  }
+
+  /** A collection name as kept: trimmed, with inner runs of spaces collapsed; null when blank. */
+  public static @Nullable String collectionName(@Nullable String name) {
+    if (name == null) {
+      return null;
+    }
+    String clean = name.strip().replaceAll("\\s+", " ");
+    return clean.isEmpty() ? null : clean;
   }
 }
