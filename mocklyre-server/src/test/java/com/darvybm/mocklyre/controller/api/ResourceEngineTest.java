@@ -134,6 +134,10 @@ class ResourceEngineTest extends ApiTestSupport {
         .andExpect(jsonPath("$[1].trainerId.fullName").value("Misty"))
         .andExpect(jsonPath("$[2].trainerId").value((Object) null));
     mockMvc.perform(get(mock + "/pokemon?expand=level")).andExpect(status().isBadRequest());
+    // As json-server writes it, too.
+    mockMvc
+        .perform(get(mock + "/pokemon?_expand=trainerId&sort=id"))
+        .andExpect(jsonPath("$[0].trainerId.fullName").value("Ash"));
   }
 
   @Test

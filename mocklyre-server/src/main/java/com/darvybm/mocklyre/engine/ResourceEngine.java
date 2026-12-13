@@ -67,7 +67,7 @@ public class ResourceEngine {
   static final int MAX_EXPAND_DEPTH = 3;
 
   private static final Set<String> LIST_PARAMS =
-      Set.of("page", "size", "offset", "limit", "cursor", "sort", "q", "expand");
+      Set.of("page", "size", "offset", "limit", "cursor", "sort", "q", "expand", "_expand");
 
   private static final List<Consumer<String>> DATE_PARSERS =
       List.of(Instant::parse, OffsetDateTime::parse, LocalDateTime::parse, LocalDate::parse);
@@ -192,7 +192,7 @@ public class ResourceEngine {
             switch (source.source().action()) {
               case GET -> {
                 MockRecord row = row(call, recordKey(call, source));
-                List<String> expand = expandPaths(call, first(request.query(), "expand"));
+                List<String> expand = expandPaths(call, expandParam(request.query()));
                 yield expanded(call, List.of(data.read(row)), expand).getFirst();
               }
               case CREATE -> createRecord(call, values(call, source, request));
@@ -323,7 +323,7 @@ public class ResourceEngine {
             filters,
             sorts(call, query.getOrDefault("sort", List.of())),
             false);
-    List<String> expand = expandPaths(call, first(query, "expand"));
+    List<String> expand = expandPaths(call, expandParam(query));
 
     int defaultSize = call.resource().getDefaultPageSize();
     int maxSize = call.resource().getMaxPageSize();
@@ -490,6 +490,18 @@ public class ResourceEngine {
   // ---------------------------------------------------------------- expand
 
   /** The dotted paths of {@code expand}, checked: each step must be a field that points. */
+  /** {@code expand}, or {@code _expand} as json-server writes it; both when both come. */
+  private static @Nullable String expandParam(Map<String, List<String>> query) {
+    List<String> asked = new ArrayList<>();
+    for (String name : List.of("expand", "_expand")) {
+      String value = first(query, name);
+      if (value != null && !value.isBlank()) {
+        asked.add(value);
+      }
+    }
+    return asked.isEmpty() ? null : String.join(",", asked);
+  }
+
   private List<String> expandPaths(Call call, @Nullable String expand) {
     if (expand == null || expand.isBlank()) {
       return List.of();
@@ -644,7 +656,7 @@ public class ResourceEngine {
 
   private EngineResponse get(Call call, String key, IncomingRequest request) {
     MockRecord row = row(call, key);
-    List<String> expand = expandPaths(call, first(request.query(), "expand"));
+    List<String> expand = expandPaths(call, expandParam(request.query()));
     return json(
         200,
         call.names().out(expanded(call, List.of(data.read(row)), expand).getFirst()),
