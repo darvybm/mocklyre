@@ -53,7 +53,7 @@ dependencies {
 
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
-    runtimeOnly("org.postgresql:postgresql")
+    implementation("org.postgresql:postgresql")
 
     // Starts the PostgreSQL container from compose.yaml when the app runs locally
     developmentOnly("org.springframework.boot:spring-boot-docker-compose")

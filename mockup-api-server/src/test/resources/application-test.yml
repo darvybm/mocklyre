@@ -1,7 +1,9 @@
-# Integration tests: a disposable PostgreSQL started by Testcontainers through its JDBC URL.
+# Integration tests: a disposable PostgreSQL started by Testcontainers through its JDBC URL. Its
+# data lives in memory (tmpfs): it starts faster and tests that write thousands of records do not
+# wait on a slow disk, such as Docker Desktop's on Windows.
 spring:
   datasource:
-    url: jdbc:tc:postgresql:18-alpine:///mockupapi
+    url: jdbc:tc:postgresql:18-alpine:///mockupapi?TC_TMPFS=/var/lib/postgresql:rw
 
 # The controllers that only exist in tests (such as /api/test) are not part of the API document.
 springdoc:

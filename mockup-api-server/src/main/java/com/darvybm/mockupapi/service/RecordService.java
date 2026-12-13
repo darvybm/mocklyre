@@ -13,10 +13,11 @@ import com.darvybm.mockupapi.model.entity.Project;
 import com.darvybm.mockupapi.model.entity.Snapshot;
 import com.darvybm.mockupapi.model.entity.User;
 import com.darvybm.mockupapi.model.enums.FieldType;
+import com.darvybm.mockupapi.model.enums.ImportMode;
 import com.darvybm.mockupapi.model.enums.SnapshotAction;
-import com.darvybm.mockupapi.repository.MockRecordRepository;
 import com.darvybm.mockupapi.repository.MockResourceRepository;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.UncheckedIOException;
@@ -24,9 +25,11 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The records of a resource, as the console edits them. Changes that replace or delete several
@@ -60,10 +64,10 @@ public class RecordService {
   private final SnapshotService snapshotService;
   private final ProjectService projectService;
   private final MockResourceRepository resources;
-  private final MockRecordRepository records;
   private final ResourceData data;
   private final RecordGenerator generator;
   private final Clock clock;
+  private final JsonMapper jsonMapper;
 
   /**
    * A page of records, optionally only those whose values contain the text. A record whose id is
@@ -139,7 +143,7 @@ public class RecordService {
     record.put(resource.getIdField(), nextId(resource, fields));
     record.putAll(body);
     String key = checkedKey(resource, record);
-    if (records.existsByResourceIdAndDatasetAndRecordKey(resource.getId(), MockRecord.REAL, key)) {
+    if (data.exists(resource, MockRecord.REAL, key)) {
       throw new ConflictException("A record already has " + resource.getIdField() + " " + key);
     }
     data.addFirst(resource, record);
@@ -158,9 +162,7 @@ public class RecordService {
       record.put(resource.getIdField(), data.read(row).get(resource.getIdField()));
     }
     String key = checkedKey(resource, record);
-    if (!key.equals(row.getRecordKey())
-        && records.existsByResourceIdAndDatasetAndRecordKey(
-            resource.getId(), MockRecord.REAL, key)) {
+    if (!key.equals(row.getRecordKey()) && data.exists(resource, MockRecord.REAL, key)) {
       throw new ConflictException("A record already has " + resource.getIdField() + " " + key);
     }
     data.update(resource, row, record);
@@ -182,11 +184,17 @@ public class RecordService {
     if (keys.isEmpty()) {
       return new Changed<>(null, null);
     }
-    Optional<Snapshot> backup =
-        snapshotService.autoSnapshot(projectId, SnapshotAction.DELETE_RECORDS, resource.getName());
-    data.deleteByKeys(resource, keys);
+    // Kept for undo: the rows move to a dataset of their own instead of being deleted, which costs
+    // the same; without automatic snapshots they are deleted for good.
+    SnapshotService.Backup backup =
+        snapshotService.backup(projectId, SnapshotAction.DELETE_RECORDS, resource.getName());
+    if (backup.keeps()) {
+      backup.keep(resource, data.takeOut(resource, keys), true);
+    } else {
+      data.deleteByKeys(resource, keys);
+    }
     touch(resource);
-    return Changed.of(null, backup);
+    return Changed.of(null, backup.finish());
   }
 
   @Transactional
@@ -197,8 +205,6 @@ public class RecordService {
     if (count > data.maxRecords()) {
       throw new BusinessRuleException("count must be between 0 and " + data.maxRecords());
     }
-    Optional<Snapshot> backup =
-        snapshotService.autoSnapshot(projectId, SnapshotAction.REGENERATE, resource.getName());
     RecordGenerator.Batch batch =
         generator.batch(
             data.fields(resource),
@@ -206,10 +212,12 @@ public class RecordService {
             data.idsOf(projectId),
             resource.getIdField(),
             count);
-    data.replaceAll(
-        resource, MockRecord.REAL, Stream.generate(batch::next).limit(count).iterator());
-    touch(resource);
-    return Changed.of(resourceService.detail(resource), backup);
+    // The records stream from the generator to the database as they are made; the old list is
+    // kept as the automatic snapshot without copying it (see ResourceData#replace).
+    ResourceData.Replaced replaced =
+        data.replace(
+            resource, MockRecord.REAL, Stream.generate(batch::next).limit(count).iterator());
+    return kept(projectId, resource, SnapshotAction.REGENERATE, replaced);
   }
 
   /** Every record at once, as the JSON view and an import send them. */
@@ -217,17 +225,63 @@ public class RecordService {
   public Changed<ResourceDetailResponse> replaceAll(
       UUID projectId, UUID id, List<Map<String, Object>> list, User owner) {
     MockResource resource = resourceService.owned(projectId, id, owner);
-    data.checked(resource, list);
-    Optional<Snapshot> backup =
-        snapshotService.autoSnapshot(projectId, SnapshotAction.IMPORT, resource.getName());
-    data.replaceAll(resource, list);
+    ResourceData.Replaced replaced = data.replace(resource, MockRecord.REAL, list.iterator());
+    return kept(projectId, resource, SnapshotAction.IMPORT, replaced);
+  }
+
+  /**
+   * Imports records from a file as it arrives: a JSON array of objects (or one object), read one
+   * record at a time and streamed to the database, so neither the file nor the list is ever held
+   * whole. Replacing keeps the old list as the automatic snapshot; adding puts the records after
+   * the current ones and refuses keys already there. Any error undoes the whole import.
+   */
+  @Transactional
+  public Changed<ResourceDetailResponse> importStream(
+      UUID projectId, UUID id, ImportMode mode, InputStream body, User owner) {
+    try (RecordStream stream = RecordStream.open(jsonMapper, body)) {
+      return importRecords(projectId, id, mode, stream, owner);
+    }
+  }
+
+  /** The same from records already read, one at a time, such as a document's. */
+  @Transactional
+  public Changed<ResourceDetailResponse> importRecords(
+      UUID projectId,
+      UUID id,
+      ImportMode mode,
+      Iterator<Map<String, Object>> incoming,
+      User owner) {
+    MockResource resource = resourceService.owned(projectId, id, owner);
+    if (mode == ImportMode.APPEND) {
+      data.append(resource, incoming);
+      touch(resource);
+      return new Changed<>(resourceService.detail(resource), null);
+    }
+    ResourceData.Replaced replaced = data.replace(resource, MockRecord.REAL, incoming);
+    return kept(projectId, resource, SnapshotAction.IMPORT, replaced);
+  }
+
+  /** Keeps the list a replace left as the action's automatic snapshot, and answers. */
+  private Changed<ResourceDetailResponse> kept(
+      UUID projectId,
+      MockResource resource,
+      SnapshotAction action,
+      ResourceData.Replaced replaced) {
+    SnapshotService.Backup backup = snapshotService.backup(projectId, action, resource.getName());
+    UUID released = Objects.requireNonNull(replaced.released());
+    if (data.isEmpty(resource, released)) {
+      // Nothing to undo (a new resource, an empty list): no snapshot for it.
+      data.trash(resource, released);
+    } else {
+      backup.keep(resource, released, false);
+    }
     touch(resource);
-    return Changed.of(resourceService.detail(resource), backup);
+    return Changed.of(resourceService.detail(resource), backup.finish());
   }
 
   private MockRecord row(MockResource resource, String recordId) {
-    return records
-        .findByResourceIdAndDatasetAndRecordKey(resource.getId(), MockRecord.REAL, recordId)
+    // Through ResourceData, which turns REAL into the resource's live dataset.
+    return data.row(resource, MockRecord.REAL, recordId)
         .orElseThrow(() -> ResourceNotFoundException.of("Record", recordId));
   }
 

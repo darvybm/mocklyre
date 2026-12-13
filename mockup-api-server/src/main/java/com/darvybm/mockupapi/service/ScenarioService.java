@@ -145,7 +145,8 @@ public class ScenarioService {
     ScenarioData had = json.data(scenario);
     if (wanted == null) {
       if (had != null) {
-        data.deleteDataset(scenario.dataset());
+        // Deleted now, not trashed: the scenario may get records again under the same dataset.
+        data.deleteDataset(projectId, scenario.dataset());
       }
       scenario.setDataJson(null);
     } else if (had == null || !had.madeFrom(wanted)) {
@@ -168,7 +169,7 @@ public class ScenarioService {
   @Transactional
   public void delete(UUID projectId, UUID id, User owner) {
     MockScenario scenario = owned(projectId, id, owner);
-    data.deleteDataset(scenario.dataset());
+    data.trashDataset(projectId, scenario.dataset());
     for (ScenarioSequence sequence : sequences.findAllByProjectIdOrderByCreatedAtAsc(projectId)) {
       List<ScenarioSequenceStep> steps = json.steps(sequence);
       if (steps.stream().anyMatch(step -> id.equals(step.scenarioId()))) {
@@ -309,7 +310,7 @@ public class ScenarioService {
     UUID projectId = project.getId();
     UUID dataset = scenario.dataset();
     List<MockResource> all = resources.findAllByProjectIdOrderByBasePathAsc(projectId);
-    data.deleteDataset(dataset);
+    data.deleteDataset(projectId, dataset);
     int count = 0;
     switch (request.source()) {
       case SNAPSHOT -> {

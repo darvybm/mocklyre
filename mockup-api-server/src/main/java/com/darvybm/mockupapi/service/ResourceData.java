@@ -10,6 +10,10 @@ import com.darvybm.mockupapi.repository.MockRecordRepository;
 import com.darvybm.mockupapi.repository.MockResourceRepository;
 import com.darvybm.mockupapi.stream.RecordChangedEvent;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -20,17 +24,23 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
+import javax.sql.DataSource;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.postgresql.PGConnection;
+import org.postgresql.copy.CopyIn;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -81,11 +91,6 @@ public class ResourceData {
 
   /** The text of a record as {@link #normalize} leaves it, kept next to it. */
   private static final String SEARCHABLE = "r.search";
-
-  private static final String INSERT =
-      "INSERT INTO resource_records"
-          + " (id, resource_id, dataset, record_key, position, data, search)"
-          + " VALUES (?, ?, ?, ?, ?, ?, ?)";
 
   private final JsonMapper jsonMapper;
   private final MockResourceRepository resources;
@@ -166,7 +171,18 @@ public class ResourceData {
   }
 
   public int count(MockResource resource, UUID dataset) {
-    return Math.toIntExact(records.countByResourceIdAndDataset(resource.getId(), dataset));
+    return Math.toIntExact(
+        records.countByResourceIdAndDataset(resource.getId(), stored(resource, dataset)));
+  }
+
+  /** Whether a stored dataset of the resource has no records, without counting them. */
+  public boolean isEmpty(MockResource resource, UUID dataset) {
+    return !Boolean.TRUE.equals(
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM resource_records r"
+                + " WHERE r.resource_id = :resource AND r.dataset = :dataset)",
+            of(resource, dataset),
+            Boolean.class));
   }
 
   /** Real record counts of several resources at once. */
@@ -175,11 +191,15 @@ public class ResourceData {
     if (list.isEmpty()) {
       return counts;
     }
-    for (Object[] row :
-        records.countByResourceIds(
-            list.stream().map(MockResource::getId).toList(), MockRecord.REAL)) {
-      counts.put((UUID) row[0], ((Number) row[1]).intValue());
-    }
+    // Each resource counts the rows of its own live dataset.
+    jdbc.query(
+        "SELECT r.resource_id, count(*) FROM resource_records r"
+            + " JOIN resources s ON s.id = r.resource_id AND r.dataset = s.live_dataset"
+            + " WHERE r.resource_id IN (:ids) GROUP BY r.resource_id",
+        new MapSqlParameterSource("ids", list.stream().map(MockResource::getId).toList()),
+        row -> {
+          counts.put(row.getObject(1, UUID.class), row.getInt(2));
+        });
     return counts;
   }
 
@@ -187,11 +207,13 @@ public class ResourceData {
 
   /** A record of a dataset, by its key. */
   public Optional<MockRecord> row(MockResource resource, UUID dataset, String key) {
-    return records.findByResourceIdAndDatasetAndRecordKey(resource.getId(), dataset, key);
+    return records.findByResourceIdAndDatasetAndRecordKey(
+        resource.getId(), stored(resource, dataset), key);
   }
 
   public boolean exists(MockResource resource, UUID dataset, String key) {
-    return records.existsByResourceIdAndDatasetAndRecordKey(resource.getId(), dataset, key);
+    return records.existsByResourceIdAndDatasetAndRecordKey(
+        resource.getId(), stored(resource, dataset), key);
   }
 
   /** The records of a dataset with these keys, by key; keys of no record are left out. */
@@ -379,10 +401,10 @@ public class ResourceData {
 
   /** Adds a real record before all others. */
   public void addFirst(MockResource resource, Map<String, Object> record) {
-    long position = records.findFirstPosition(resource.getId(), MockRecord.REAL).orElse(1L) - 1;
+    UUID live = resource.getLiveDataset();
+    long position = records.findFirstPosition(resource.getId(), live).orElse(1L) - 1;
     records.saveAndFlush(
-        new MockRecord(
-            resource.getId(), MockRecord.REAL, keyOf(resource, record), position, write(record)));
+        new MockRecord(resource.getId(), live, keyOf(resource, record), position, write(record)));
     changed(resource, MockRecord.REAL, "created", record);
   }
 
@@ -393,10 +415,10 @@ public class ResourceData {
 
   /** Adds a record of a dataset after all others. */
   public void addLast(MockResource resource, UUID dataset, Map<String, Object> record) {
-    long position = records.findLastPosition(resource.getId(), dataset).orElse(0L) + 1;
+    UUID target = stored(resource, dataset);
+    long position = records.findLastPosition(resource.getId(), target).orElse(0L) + 1;
     records.saveAndFlush(
-        new MockRecord(
-            resource.getId(), dataset, keyOf(resource, record), position, write(record)));
+        new MockRecord(resource.getId(), target, keyOf(resource, record), position, write(record)));
     changed(resource, dataset, "created", record);
   }
 
@@ -405,35 +427,111 @@ public class ResourceData {
     row.setRecordKey(keyOf(resource, record));
     row.setData(write(record));
     records.saveAndFlush(row);
-    changed(resource, row.getDataset(), "updated", record);
+    changed(resource, logical(resource, row.getDataset()), "updated", record);
   }
 
   /** Deletes a record. */
   public void delete(MockResource resource, MockRecord row) {
     Map<String, Object> record = read(row);
     records.delete(row);
-    changed(resource, row.getDataset(), "deleted", record);
+    changed(resource, logical(resource, row.getDataset()), "deleted", record);
   }
 
-  /** Deletes the real records with these keys. */
+  /** Deletes the real records with these keys, for good. */
   public void deleteByKeys(MockResource resource, Collection<String> keys) {
     List<String> all = List.copyOf(keys);
     for (int from = 0; from < all.size(); from += CHUNK) {
       records.deleteByKeys(
-          resource.getId(), MockRecord.REAL, all.subList(from, Math.min(from + CHUNK, all.size())));
+          resource.getId(),
+          resource.getLiveDataset(),
+          all.subList(from, Math.min(from + CHUNK, all.size())));
     }
     events.publishEvent(
         RecordChangedEvent.many(resource.getProjectId(), resource.getId(), MockRecord.REAL));
   }
 
-  /** Deletes every record a scenario keeps apart. */
-  public void deleteDataset(UUID dataset) {
-    if (!MockRecord.REAL.equals(dataset)) {
-      records.deleteDataset(dataset);
+  /**
+   * Takes the real records with these keys out of the list by moving them to a dataset of their
+   * own, which an automatic snapshot keeps so the delete can be undone. Moving a row only changes
+   * its dataset, so this costs about what deleting would.
+   *
+   * @return the dataset that holds them now
+   */
+  public UUID takeOut(MockResource resource, Collection<String> keys) {
+    UUID apart = UUID.randomUUID();
+    List<String> all = List.copyOf(keys);
+    for (int from = 0; from < all.size(); from += CHUNK) {
+      jdbc.update(
+          "UPDATE resource_records SET dataset = :apart"
+              + " WHERE resource_id = :resource AND dataset = :dataset AND record_key IN (:keys)",
+          of(resource, MockRecord.REAL)
+              .addValue("apart", apart)
+              .addValue("keys", all.subList(from, Math.min(from + CHUNK, all.size()))));
+    }
+    events.publishEvent(
+        RecordChangedEvent.many(resource.getProjectId(), resource.getId(), MockRecord.REAL));
+    return apart;
+  }
+
+  /**
+   * Puts back in the real list the records a dataset took out (see {@link #takeOut}), leaving out
+   * any whose key is in the list again. The dataset keeps its rows, so this can be done again.
+   *
+   * @return how many came back
+   */
+  public int putBack(MockResource resource, UUID apart) {
+    int back =
+        jdbc.update(
+            "INSERT INTO resource_records"
+                + " (id, resource_id, dataset, record_key, position, data, search)"
+                + " SELECT gen_random_uuid(), r.resource_id, :live, r.record_key, r.position,"
+                + " r.data, r.search FROM resource_records r"
+                + " WHERE r.resource_id = :resource AND r.dataset = :dataset"
+                + " ON CONFLICT (resource_id, dataset, record_key) DO NOTHING",
+            of(resource, apart).addValue("live", resource.getLiveDataset()));
+    events.publishEvent(
+        RecordChangedEvent.many(resource.getProjectId(), resource.getId(), MockRecord.REAL));
+    return back;
+  }
+
+  /**
+   * Deletes every record a scenario keeps apart, right away, for a dataset about to be filled again
+   * under the same id. It goes resource by resource, through each one's index.
+   */
+  public void deleteDataset(UUID projectId, UUID dataset) {
+    for (MockResource resource : resources.findAllByProjectIdOrderByBasePathAsc(projectId)) {
+      records.deleteAllByResource(resource.getId(), dataset);
     }
   }
 
+  /** Hands every record a scenario keeps apart to the trash, as the scenario goes. */
+  public void trashDataset(UUID projectId, UUID dataset) {
+    for (MockResource resource : resources.findAllByProjectIdOrderByBasePathAsc(projectId)) {
+      trash(resource, dataset);
+    }
+  }
+
+  /**
+   * Hands a dataset of a resource to the trash: its rows stop counting at once (nothing points to
+   * them) and {@link DatasetSweeper} deletes them in the background, a chunk at a time, so a large
+   * list never holds up a request.
+   */
+  public void trash(MockResource resource, UUID dataset) {
+    jdbc.update(
+        "INSERT INTO dataset_trash (dataset, resource_id) VALUES (:dataset, :resource)",
+        new MapSqlParameterSource()
+            .addValue("dataset", dataset)
+            .addValue("resource", resource.getId()));
+  }
+
   // ---------------------------------------------------------------- writing whole lists
+
+  /**
+   * What replacing a whole list did: how many records the list has now and, for the real list, the
+   * dataset that held the old ones. The caller decides where that one goes: an automatic snapshot
+   * or the trash.
+   */
+  public record Replaced(int count, @Nullable UUID released) {}
 
   /** Puts these records in place of all the resource's real ones, in this order. */
   public int replaceAll(MockResource resource, List<Map<String, Object>> list) {
@@ -446,55 +544,85 @@ public class ResourceData {
   }
 
   /**
-   * Puts these records in place of all the resource's ones in a dataset, in this order, writing
-   * them a chunk at a time as they come.
+   * The same as {@link #replace}, with the old real records sent to the trash.
    *
    * @return how many records it keeps now
-   * @throws BusinessRuleException when a record has no id, a repeated one, or there are too many
    */
   public int replaceAll(
       MockResource resource, UUID dataset, Iterator<Map<String, Object>> incoming) {
-    records.deleteAllByResource(resource.getId(), dataset);
-    Writer writer = new Writer(resource, dataset);
-    incoming.forEachRemaining(writer::add);
-    writer.flush();
-    events.publishEvent(
-        RecordChangedEvent.many(resource.getProjectId(), resource.getId(), dataset));
-    return writer.count;
+    return discarded(resource, replace(resource, dataset, incoming));
   }
 
   /**
-   * Changes every real record with the function, in order, a chunk at a time. The new records are
-   * written apart and take the place of the old ones once all are written.
+   * Puts these records in place of all the resource's ones in a dataset, in this order, streaming
+   * them to the database as they come (see {@link Writer}), so the list is never held at once.
+   *
+   * <p>For the real list the records go to a fresh dataset and the resource moves to it at the end:
+   * until then the mock keeps serving the old ones, and if anything fails nothing changed.
+   *
+   * @throws BusinessRuleException when a record has no id, a repeated one, or there are too many
+   */
+  public Replaced replace(
+      MockResource resource, UUID dataset, Iterator<Map<String, Object>> incoming) {
+    UUID target = prepare(resource, dataset);
+    int count;
+    try (Writer writer = new Writer(resource, target, 0, 0)) {
+      incoming.forEachRemaining(writer::add);
+      count = writer.finish();
+    }
+    return settled(resource, dataset, target, count);
+  }
+
+  /**
+   * Adds these records after the real ones, streaming them like {@link #replace}. A key already in
+   * the list is refused by the database's unique index rather than looked up one by one; the
+   * caller's transaction then undoes the whole import.
+   *
+   * @return how many records the list has now
+   */
+  public int append(MockResource resource, Iterator<Map<String, Object>> incoming) {
+    UUID live = resource.getLiveDataset();
+    long last = records.findLastPosition(resource.getId(), live).orElse(0L);
+    int before = count(resource);
+    int count;
+    try (Writer writer = new Writer(resource, live, last, before)) {
+      incoming.forEachRemaining(writer::add);
+      count = writer.finish();
+    }
+    events.publishEvent(
+        RecordChangedEvent.many(resource.getProjectId(), resource.getId(), MockRecord.REAL));
+    return count;
+  }
+
+  /**
+   * Changes every real record with the function, in order, a chunk at a time. The new records go to
+   * a fresh dataset that takes the place of the old one once all are written.
    *
    * @return how many records it keeps
    */
   public int rewrite(MockResource resource, UnaryOperator<Map<String, Object>> change) {
-    UUID staging = UUID.randomUUID();
-    Writer writer = new Writer(resource, staging);
-    forEach(
-        resource,
-        MockRecord.REAL,
-        chunk -> chunk.forEach(record -> writer.add(change.apply(record))));
-    writer.flush();
-    records.deleteAllByResource(resource.getId(), MockRecord.REAL);
-    jdbc.update(
-        "UPDATE resource_records SET dataset = :real"
-            + " WHERE resource_id = :resource AND dataset = :dataset",
-        of(resource, staging).addValue("real", MockRecord.REAL));
-    events.publishEvent(
-        RecordChangedEvent.many(resource.getProjectId(), resource.getId(), MockRecord.REAL));
-    return writer.count;
+    return discarded(resource, copyChanged(resource, MockRecord.REAL, MockRecord.REAL, change));
   }
 
   /**
    * Copies the records of one dataset to another, in order, without leaving the database: all of
-   * them, or the first ones up to the limit.
+   * them, or the first ones up to the limit. The old real records, when the copy goes to the real
+   * list, go to the trash.
    *
    * @return how many it copied
    */
   public int copy(MockResource resource, UUID from, UUID to, @Nullable Integer limit) {
-    records.deleteAllByResource(resource.getId(), to);
+    return discarded(resource, copyInDatabase(resource, from, to, limit));
+  }
+
+  /**
+   * The same, returning the dataset the real list had, as restoring a snapshot needs to keep it.
+   */
+  public Replaced copyInDatabase(
+      MockResource resource, UUID from, UUID to, @Nullable Integer limit) {
+    UUID source = stored(resource, from);
+    UUID target = prepare(resource, to);
+    // One statement: Postgres reads and writes the rows itself, none travel to the server.
     int copied =
         jdbc.update(
             "INSERT INTO resource_records"
@@ -505,9 +633,12 @@ public class ResourceData {
                 + " WHERE r.resource_id = :resource AND r.dataset = :dataset"
                 + " ORDER BY r.position"
                 + (limit == null ? "" : " LIMIT :limit"),
-            of(resource, from).addValue("to", to).addValue("limit", limit));
-    events.publishEvent(RecordChangedEvent.many(resource.getProjectId(), resource.getId(), to));
-    return copied;
+            new MapSqlParameterSource()
+                .addValue("resource", resource.getId())
+                .addValue("dataset", source)
+                .addValue("to", target)
+                .addValue("limit", limit));
+    return settled(resource, to, target, copied);
   }
 
   /**
@@ -518,33 +649,111 @@ public class ResourceData {
    */
   public int copy(
       MockResource resource, UUID from, UUID to, UnaryOperator<Map<String, Object>> change) {
-    records.deleteAllByResource(resource.getId(), to);
-    Writer writer = new Writer(resource, to);
-    forEach(resource, from, chunk -> chunk.forEach(record -> writer.add(change.apply(record))));
-    writer.flush();
-    events.publishEvent(RecordChangedEvent.many(resource.getProjectId(), resource.getId(), to));
-    return writer.count;
+    return discarded(resource, copyChanged(resource, from, to, change));
+  }
+
+  private Replaced copyChanged(
+      MockResource resource, UUID from, UUID to, UnaryOperator<Map<String, Object>> change) {
+    // Read from where the records are now, before the target may move the real list.
+    UUID source = stored(resource, from);
+    UUID target = prepare(resource, to);
+    int count;
+    try (Writer writer = new Writer(resource, target, 0, 0)) {
+      forEachText(
+          resource, source, texts -> texts.forEach(text -> writer.add(change.apply(read(text)))));
+      count = writer.finish();
+    }
+    return settled(resource, to, target, count);
   }
 
   /**
-   * Writes records in order, a chunk at a time, refusing a record without an id, a repeated id or
-   * one past the limit. Only the keys written so far are kept, to tell repeated ones.
+   * Where a whole list for a dataset is written: a fresh dataset for the real list (it becomes live
+   * in {@link #settled}), or the scenario's own dataset, emptied first.
    */
-  private final class Writer {
+  private UUID prepare(MockResource resource, UUID dataset) {
+    if (MockRecord.REAL.equals(dataset)) {
+      return UUID.randomUUID();
+    }
+    records.deleteAllByResource(resource.getId(), dataset);
+    return dataset;
+  }
+
+  /**
+   * Finishes writing a whole list: for the real list, points the resource to the new dataset (a
+   * single-row update, so readers see the old list or the new one, never half) and gives back the
+   * one it leaves.
+   */
+  private Replaced settled(MockResource resource, UUID dataset, UUID target, int count) {
+    UUID released = null;
+    if (MockRecord.REAL.equals(dataset)) {
+      released = resource.getLiveDataset();
+      resource.setLiveDataset(target);
+      resources.saveAndFlush(resource);
+    }
+    events.publishEvent(
+        RecordChangedEvent.many(resource.getProjectId(), resource.getId(), dataset));
+    return new Replaced(count, released);
+  }
+
+  /** Sends what a replace released to the trash, for callers that keep no snapshot of it. */
+  private int discarded(MockResource resource, Replaced replaced) {
+    if (replaced.released() != null) {
+      trash(resource, replaced.released());
+    }
+    return replaced.count();
+  }
+
+  /**
+   * Streams records to the database with Postgres' {@code COPY ... FROM STDIN}: one command opens a
+   * channel and the rows follow as lines of text, which Postgres parses once and writes as they
+   * arrive, without a statement and a round trip per row as batched INSERTs need. It is the same
+   * path pg_restore uses, two to five times faster for large lists.
+   *
+   * <p>Rows are built in a buffer and sent every {@link #CHUNK} records, each chunk in a COPY of
+   * its own, so memory stays the same whatever the size of the list. The copy is closed between
+   * chunks on purpose: while one is open the connection takes nothing else, and the records often
+   * come from a lazy source that reads them from the database on that same connection (a snapshot
+   * being restored), which would wait forever on the copy. Each record is checked on the way: it
+   * needs an id, none may repeat (only the keys are kept to tell) and the list may not pass the
+   * limit.
+   *
+   * <p>It writes on the connection of the caller's transaction, so a failure anywhere undoes the
+   * whole list. A writer that does not finish (an error, a refused record) rolls back, when closed,
+   * to a savepoint taken before the first chunk: a refused COPY leaves the Postgres transaction
+   * aborted, and the savepoint keeps that failure to the copy instead of every statement after it,
+   * so the caller can still answer with the error and roll back cleanly.
+   */
+  private final class Writer implements AutoCloseable {
+
+    private static final String COPY =
+        "COPY resource_records (id, resource_id, dataset, record_key, position, data, search)"
+            + " FROM STDIN";
 
     private final MockResource resource;
-    private final UUID dataset;
+    private final String prefix;
     private final Set<String> keys = new HashSet<>();
-    private final List<Object[]> pending = new ArrayList<>(CHUNK);
+    private final StringBuilder buffer = new StringBuilder(CHUNK * 256);
+    private final int existing;
+    private long position;
+    private int pending;
     private int count;
+    private @Nullable Connection connection;
+    private @Nullable Savepoint savepoint;
+    private boolean finished;
 
-    Writer(MockResource resource, UUID dataset) {
+    /**
+     * @param lastPosition the position after which the rows go
+     * @param existing records the dataset already has, which count toward the limit
+     */
+    Writer(MockResource resource, UUID dataset, long lastPosition, int existing) {
       this.resource = resource;
-      this.dataset = dataset;
+      this.prefix = resource.getId() + "\t" + dataset + "\t";
+      this.position = lastPosition;
+      this.existing = existing;
     }
 
     void add(Map<String, Object> record) {
-      if (count >= properties.maxRecords()) {
+      if (existing + count >= properties.maxRecords()) {
         throw tooMany(properties.maxRecords());
       }
       String key = checkedKey(resource, record);
@@ -554,27 +763,113 @@ public class ResourceData {
       }
       count++;
       String json = write(record);
-      pending.add(
-          new Object[] {
-            UUID.randomUUID(),
-            resource.getId(),
-            dataset,
-            key,
-            (long) count,
-            json,
-            MockRecord.searchable(json)
-          });
-      if (pending.size() >= CHUNK) {
-        flush();
+      // One line per row, columns split by tabs, in the order COPY names them.
+      buffer.append(UUID.randomUUID()).append('\t').append(prefix);
+      escape(key);
+      buffer.append('\t').append(++position).append('\t');
+      escape(json);
+      buffer.append('\t');
+      escape(MockRecord.searchable(json));
+      buffer.append('\n');
+      if (++pending >= CHUNK) {
+        send();
       }
     }
 
-    void flush() {
-      if (pending.isEmpty()) {
+    /**
+     * Ends the copy once every row is sent.
+     *
+     * @return how many records it wrote
+     */
+    int finish() {
+      send();
+      if (connection != null) {
+        try {
+          connection.releaseSavepoint(savepoint);
+        } catch (SQLException e) {
+          throw refused(e);
+        }
+      }
+      finished = true;
+      return count;
+    }
+
+    /** Sends the buffered rows in one copy, taking the savepoint before the first ones. */
+    private void send() {
+      if (pending == 0) {
         return;
       }
-      jdbc.getJdbcTemplate().batchUpdate(INSERT, pending);
-      pending.clear();
+      CopyIn copy = null;
+      try {
+        if (connection == null) {
+          DataSource source = Objects.requireNonNull(jdbc.getJdbcTemplate().getDataSource());
+          connection = DataSourceUtils.getConnection(source);
+          savepoint = connection.setSavepoint();
+        }
+        copy = connection.unwrap(PGConnection.class).getCopyAPI().copyIn(COPY);
+        byte[] bytes = buffer.toString().getBytes(StandardCharsets.UTF_8);
+        copy.writeToCopy(bytes, 0, bytes.length);
+        copy.endCopy();
+      } catch (SQLException e) {
+        cancel(copy);
+        throw refused(e);
+      }
+      buffer.setLength(0);
+      pending = 0;
+    }
+
+    /**
+     * Writes a value in COPY's text format: a backslash, a tab or a line break inside it would read
+     * as the end of a column or a row, so each is written as an escape.
+     */
+    private void escape(String value) {
+      for (int i = 0; i < value.length(); i++) {
+        char c = value.charAt(i);
+        switch (c) {
+          case '\\' -> buffer.append("\\\\");
+          case '\t' -> buffer.append("\\t");
+          case '\n' -> buffer.append("\\n");
+          case '\r' -> buffer.append("\\r");
+          default -> buffer.append(c);
+        }
+      }
+    }
+
+    /** A repeated key is the client's mistake (appending one already in the list); the rest not. */
+    private RuntimeException refused(SQLException e) {
+      if ("23505".equals(e.getSQLState())) {
+        return new BusinessRuleException(
+            resource.getIdField()
+                + " must not repeat: a record of the file is already in the list");
+      }
+      return new DataAccessResourceFailureException("Could not write the records", e);
+    }
+
+    /** Ends a copy that failed halfway, so the connection takes statements again. */
+    private static void cancel(@Nullable CopyIn copy) {
+      try {
+        if (copy != null && copy.isActive()) {
+          copy.cancelCopy();
+        }
+      } catch (SQLException e) {
+        // The copy is over either way; the rollback to the savepoint clears what it left.
+      }
+    }
+
+    @Override
+    public void close() {
+      try {
+        // Undo what the copy wrote and clear the aborted state it may have left.
+        if (!finished && connection != null && savepoint != null) {
+          connection.rollback(savepoint);
+        }
+      } catch (SQLException e) {
+        // The transaction is failing already; its rollback ends the copy either way.
+      } finally {
+        if (connection != null) {
+          DataSourceUtils.releaseConnection(connection, jdbc.getJdbcTemplate().getDataSource());
+        }
+      }
     }
   }
 
@@ -661,10 +956,25 @@ public class ResourceData {
 
   // ---------------------------------------------------------------- SQL
 
+  /** The parameters of a query on a dataset of the resource, with the real one resolved. */
   private static MapSqlParameterSource of(MockResource resource, UUID dataset) {
     return new MapSqlParameterSource()
         .addValue("resource", resource.getId())
-        .addValue("dataset", dataset);
+        .addValue("dataset", stored(resource, dataset));
+  }
+
+  /**
+   * Where a dataset's rows are stored. Callers name the real list {@link MockRecord#REAL} and a
+   * scenario's by its id; the real list lives in the resource's current version, so only that one
+   * is translated. This is the one place the translation happens.
+   */
+  static UUID stored(MockResource resource, UUID dataset) {
+    return MockRecord.REAL.equals(dataset) ? resource.getLiveDataset() : dataset;
+  }
+
+  /** The other way round, for events, which name the real list REAL whatever its version. */
+  private static UUID logical(MockResource resource, UUID dataset) {
+    return dataset.equals(resource.getLiveDataset()) ? MockRecord.REAL : dataset;
   }
 
   private static int step(int count, int max) {

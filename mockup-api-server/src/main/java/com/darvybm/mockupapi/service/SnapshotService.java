@@ -34,6 +34,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -47,9 +48,22 @@ import tools.jackson.databind.json.JsonMapper;
  * Snapshots of a project's records: taken by hand, or on their own before an action that replaces
  * or deletes records (when the project keeps them on), to restore or compare them later.
  *
- * <p>A snapshot keeps its records as rows, so taking, restoring and comparing one runs in the
- * database however many records there are; only import and export go through them, a chunk at a
- * time.
+ * <p>A snapshot keeps each resource's records in one of two ways:
+ *
+ * <ul>
+ *   <li>As rows of its own ({@code snapshot_records}): snapshots taken by hand and imported files.
+ *       Taking one copies the rows inside the database, a single statement per resource.
+ *   <li>By pointing to a dataset the resource no longer uses ({@code snapshot_resources.dataset}):
+ *       automatic snapshots. An action that replaces a list writes the new records to a fresh
+ *       dataset and leaves the old one as it was (see {@link ResourceData#replace}), so keeping it
+ *       costs nothing: no row is copied or deleted while the user waits. A bulk delete moves the
+ *       deleted rows to a dataset of their own, a "partial" snapshot that can put them back.
+ * </ul>
+ *
+ * <p>Either way taking, restoring and comparing run in the database however many records there are;
+ * only import and export go through them, a chunk at a time. Datasets a snapshot stops pointing to
+ * (deleted, or pruned past the project's limit) go to the trash, which {@link DatasetSweeper}
+ * empties in the background.
  */
 @Service
 @RequiredArgsConstructor
@@ -61,8 +75,26 @@ public class SnapshotService {
 
   static final int NAME_MAX = 80;
 
-  /** One resource of a snapshot: where it is in it, what it was and how many records it kept. */
-  record SavedResource(int position, String name, String basePath, String idField, int count) {}
+  /**
+   * One resource of a snapshot: where it is in it, what it was and how many records it kept, and
+   * where those are: its own rows when {@code dataset} is null, else that dataset of the resource.
+   */
+  record SavedResource(
+      UUID snapshotId,
+      int position,
+      String name,
+      String basePath,
+      String idField,
+      int count,
+      @Nullable UUID resourceId,
+      @Nullable UUID dataset,
+      boolean partial) {
+
+    /** Whether it points to a dataset of this resource, as it is now. */
+    boolean pointsTo(MockResource resource) {
+      return dataset != null && resource.getId().equals(resourceId);
+    }
+  }
 
   private static final String INSERT_RECORD =
       "INSERT INTO snapshot_records (snapshot_id, resource_position, position, record_key, data)"
@@ -144,28 +176,57 @@ public class SnapshotService {
 
   @Transactional
   public void delete(UUID projectId, UUID id, User owner) {
-    snapshots.delete(owned(projectId, id, owner));
+    discard(owned(projectId, id, owner));
   }
 
-  /** Puts the snapshot's records back in the resources that still exist. */
+  /** Deletes a snapshot, handing the datasets it pointed to to the trash. */
+  private void discard(Snapshot snapshot) {
+    jdbc.update(
+        "INSERT INTO dataset_trash (dataset, resource_id)"
+            + " SELECT dataset, resource_id FROM snapshot_resources"
+            + " WHERE snapshot_id = :snapshot AND dataset IS NOT NULL AND resource_id IS NOT NULL",
+        new MapSqlParameterSource("snapshot", snapshot.getId()));
+    snapshots.delete(snapshot);
+  }
+
+  /**
+   * Puts the snapshot's records back in the resources that still exist. The lists it replaces are
+   * kept by an automatic snapshot, at no cost (see {@link Backup}).
+   *
+   * <p>Each resource takes the fastest way its records allow: a dataset of the same resource with
+   * the same id field is copied in one statement inside the database; rows of the snapshot's own,
+   * or a resource whose id field changed since, go through {@link ResourceData#replace} so each
+   * record gets its key anew. A partial snapshot (a bulk delete) only puts back what it took out.
+   * The snapshot keeps its records either way, so it can be restored again.
+   */
   @Transactional
   public SnapshotRestoreResponse restore(UUID projectId, UUID id, User owner) {
     Snapshot snapshot = owned(projectId, id, owner);
-    List<SavedResource> saved = saved(snapshot.getId());
-    Optional<Snapshot> backup = autoSnapshot(projectId, SnapshotAction.RESTORE, snapshot.getName());
+    Backup backup = backup(projectId, SnapshotAction.RESTORE, snapshot.getName());
     int restored = 0;
-    for (SavedResource resource : saved) {
+    for (SavedResource saved : saved(snapshot.getId())) {
       Optional<MockResource> target =
-          resources.findByProjectIdAndBasePath(projectId, resource.basePath());
+          resources.findByProjectIdAndBasePath(projectId, saved.basePath());
       if (target.isEmpty()) {
         continue;
       }
       MockResource current = target.get();
-      restored += copy(snapshot.getId(), resource, current, MockRecord.REAL);
+      if (saved.partial()) {
+        restored += saved.pointsTo(current) ? data.putBack(current, saved.dataset()) : 0;
+      } else {
+        ResourceData.Replaced replaced =
+            saved.pointsTo(current) && saved.idField().equals(current.getIdField())
+                ? data.copyInDatabase(
+                    current, Objects.requireNonNull(saved.dataset()), MockRecord.REAL, null)
+                : copy(saved, current, MockRecord.REAL);
+        backup.keep(current, Objects.requireNonNull(replaced.released()), false);
+        restored += replaced.count();
+      }
       current.touch(clock.instant());
       resources.save(current);
     }
-    return new SnapshotRestoreResponse(restored, backup.map(SnapshotService::summary).orElse(null));
+    Optional<Snapshot> kept = backup.finish();
+    return new SnapshotRestoreResponse(restored, kept.map(SnapshotService::summary).orElse(null));
   }
 
   /** How the records changed since the snapshot, resource by resource. */
@@ -196,6 +257,12 @@ public class SnapshotService {
       }
       // Records by key on both sides: only in the current ones, only in the snapshot, or in both
       // with other values.
+      // A partial snapshot holds only what a bulk delete took out, so only those records are
+      // compared: the current ones it never had are not "added".
+      MapSqlParameterSource params =
+          new MapSqlParameterSource()
+              .addValue("resource", resource.getId())
+              .addValue("live", resource.getLiveDataset());
       Map<String, Object> counts =
           jdbc.queryForMap(
               "SELECT count(*) FILTER (WHERE s.record_key IS NULL) AS added,"
@@ -203,16 +270,14 @@ public class SnapshotService {
                   + " count(*) FILTER (WHERE s.record_key IS NOT NULL AND c.record_key IS NOT NULL"
                   + " AND s.data::jsonb IS DISTINCT FROM c.data::jsonb) AS changed,"
                   + " count(c.record_key) AS current"
-                  + " FROM (SELECT record_key, data FROM snapshot_records"
-                  + " WHERE snapshot_id = :snapshot AND resource_position = :position) s"
-                  + " FULL JOIN (SELECT record_key, data FROM resource_records"
-                  + " WHERE resource_id = :resource AND dataset = :real) c"
+                  + " FROM ("
+                  + source(before, params)
+                  + ") s"
+                  + (before.partial() ? " LEFT JOIN" : " FULL JOIN")
+                  + " (SELECT record_key, data FROM resource_records"
+                  + " WHERE resource_id = :resource AND dataset = :live) c"
                   + " ON s.record_key = c.record_key",
-              new MapSqlParameterSource()
-                  .addValue("snapshot", snapshot.getId())
-                  .addValue("position", before.position())
-                  .addValue("resource", resource.getId())
-                  .addValue("real", MockRecord.REAL));
+              params);
       int added = number(counts.get("added"));
       int removed = number(counts.get("removed"));
       int changed = number(counts.get("changed"));
@@ -268,8 +333,7 @@ public class SnapshotService {
         json.writeStringProperty("name", resource.name());
         json.writeStringProperty("basePath", resource.basePath());
         json.writeArrayPropertyStart("records");
-        forEachText(
-            snapshot.getId(), resource.position(), texts -> texts.forEach(json::writeRawValue));
+        forEachText(resource, texts -> texts.forEach(json::writeRawValue));
         json.writeEndArray();
         json.writeEndObject();
       }
@@ -279,28 +343,89 @@ public class SnapshotService {
   }
 
   /**
-   * Takes a snapshot before an action that replaces or deletes records, so it can be undone, unless
-   * the project turned them off. Older automatic ones beyond the project's limit go.
-   *
-   * @return the snapshot, or empty when the project keeps no automatic snapshots
+   * Where the records an action replaces or takes out go: an automatic snapshot when the project
+   * keeps them, else the trash. Created before the action and finished after it; the snapshot is
+   * only made if the action released something.
    */
-  @Transactional
-  public Optional<Snapshot> autoSnapshot(UUID projectId, SnapshotAction action, String target) {
+  public Backup backup(UUID projectId, SnapshotAction action, String target) {
     Project project = projects.findById(projectId).orElse(null);
-    if (project == null || !project.getSettings().isAutoSnapshots()) {
-      return Optional.empty();
+    boolean keep = project != null && project.getSettings().isAutoSnapshots();
+    int limit = project == null ? 0 : project.getSettings().getAutoSnapshotsKeep();
+    return new Backup(projectId, action, target, keep, limit);
+  }
+
+  /**
+   * Collects the datasets an action leaves, as the resources of one automatic snapshot. Nothing is
+   * copied: the snapshot points to them (see the class comment).
+   */
+  public final class Backup {
+
+    private final UUID projectId;
+    private final SnapshotAction action;
+    private final String target;
+    private final boolean keep;
+    private final int limit;
+    private @Nullable Snapshot snapshot;
+    private int position;
+
+    private Backup(UUID projectId, SnapshotAction action, String target, boolean keep, int limit) {
+      this.projectId = projectId;
+      this.action = action;
+      this.target = target;
+      this.keep = keep;
+      this.limit = limit;
     }
-    Snapshot snapshot = start(projectId, cut(target, NAME_MAX), SnapshotKind.AUTO, action, target);
-    copyCurrent(projectId, snapshot);
-    finish(snapshot);
-    List<Snapshot> autos =
-        snapshots.findAllByProjectIdAndKindOrderByCreatedAtDesc(projectId, SnapshotKind.AUTO);
-    int keep = project.getSettings().getAutoSnapshotsKeep();
-    autos.stream()
-        .filter(old -> !old.getId().equals(snapshot.getId()))
-        .skip(Math.max(0, keep - 1L))
-        .forEach(snapshots::delete);
-    return Optional.of(snapshot);
+
+    /** Whether the project keeps automatic snapshots, so what is kept can be undone. */
+    public boolean keeps() {
+      return keep;
+    }
+
+    /**
+     * Keeps a dataset the resource no longer uses: the whole list it had, or, when partial, only
+     * the records an action took out of it.
+     */
+    public void keep(MockResource resource, UUID dataset, boolean partial) {
+      if (!keep) {
+        data.trash(resource, dataset);
+        return;
+      }
+      if (snapshot == null) {
+        snapshot = start(projectId, cut(target, NAME_MAX), SnapshotKind.AUTO, action, target);
+      }
+      position++;
+      jdbc.update(
+          "INSERT INTO snapshot_resources"
+              + " (snapshot_id, position, name, base_path, id_field, resource_id, dataset, partial)"
+              + " VALUES (:snapshot, :position, :name, :basePath, :idField, :resource, :dataset,"
+              + " :partial)",
+          new MapSqlParameterSource()
+              .addValue("snapshot", snapshot.getId())
+              .addValue("position", position)
+              .addValue("name", cut(resource.getName(), 255))
+              .addValue("basePath", cut(resource.getBasePath(), 255))
+              .addValue("idField", cut(resource.getIdField(), 255))
+              .addValue("resource", resource.getId())
+              .addValue("dataset", dataset)
+              .addValue("partial", partial));
+    }
+
+    /**
+     * Counts the snapshot and drops the oldest automatic ones past the project's limit.
+     *
+     * @return the snapshot, or empty when nothing was kept
+     */
+    public Optional<Snapshot> finish() {
+      if (snapshot == null) {
+        return Optional.empty();
+      }
+      Snapshot done = SnapshotService.this.finish(snapshot);
+      snapshots.findAllByProjectIdAndKindOrderByCreatedAtDesc(projectId, SnapshotKind.AUTO).stream()
+          .filter(old -> !old.getId().equals(done.getId()))
+          .skip(Math.max(0, limit - 1L))
+          .forEach(SnapshotService.this::discard);
+      return Optional.of(done);
+    }
   }
 
   /** A snapshot of the project, for a scenario that serves its records. */
@@ -321,7 +446,12 @@ public class SnapshotService {
     return saved(snapshot.getId()).stream()
         .filter(saved -> saved.basePath().equals(resource.getBasePath()))
         .findFirst()
-        .map(saved -> copy(snapshot.getId(), saved, resource, dataset))
+        .map(saved ->
+            saved.pointsTo(resource)
+                ? data.copyInDatabase(
+                        resource, Objects.requireNonNull(saved.dataset()), dataset, null)
+                    .count()
+                : copy(saved, resource, dataset).count())
         .orElseGet(() -> data.replaceAll(resource, dataset, List.of()));
   }
 
@@ -354,12 +484,16 @@ public class SnapshotService {
 
   /** Counts what the snapshot keeps, once its records are in. */
   private Snapshot finish(Snapshot snapshot) {
+    // Its own rows plus the rows of the datasets it points to.
     Map<String, Object> totals =
         jdbc.queryForMap(
             "SELECT (SELECT count(*) FROM snapshot_resources WHERE snapshot_id = :snapshot)"
                 + " AS resources, count(*) AS records,"
-                + " coalesce(sum(octet_length(data)), 0) AS size"
-                + " FROM snapshot_records WHERE snapshot_id = :snapshot",
+                + " coalesce(sum(octet_length(data)), 0) AS size FROM ("
+                + " SELECT data FROM snapshot_records WHERE snapshot_id = :snapshot"
+                + " UNION ALL SELECT r.data FROM snapshot_resources p JOIN resource_records r"
+                + " ON r.resource_id = p.resource_id AND r.dataset = p.dataset"
+                + " WHERE p.snapshot_id = :snapshot) a",
             new MapSqlParameterSource("snapshot", snapshot.getId()));
     snapshot.setResourceCount(number(totals.get("resources")));
     snapshot.setRecordCount(number(totals.get("records")));
@@ -379,12 +513,12 @@ public class SnapshotService {
               + " (snapshot_id, resource_position, position, record_key, data)"
               + " SELECT :snapshot, :position, row_number() OVER (ORDER BY r.position),"
               + " r.record_key, r.data FROM resource_records r"
-              + " WHERE r.resource_id = :resource AND r.dataset = :real",
+              + " WHERE r.resource_id = :resource AND r.dataset = :live",
           new MapSqlParameterSource()
               .addValue("snapshot", snapshot.getId())
               .addValue("position", position)
               .addValue("resource", resource.getId())
-              .addValue("real", MockRecord.REAL));
+              .addValue("live", resource.getLiveDataset()));
     }
   }
 
@@ -445,32 +579,55 @@ public class SnapshotService {
   private List<SavedResource> saved(UUID snapshotId) {
     return jdbc.query(
         "SELECT p.position, p.name, p.base_path, p.id_field,"
+            + " CASE WHEN p.dataset IS NULL THEN"
             + " (SELECT count(*) FROM snapshot_records r WHERE r.snapshot_id = p.snapshot_id"
-            + " AND r.resource_position = p.position) AS records"
+            + " AND r.resource_position = p.position)"
+            + " ELSE (SELECT count(*) FROM resource_records r"
+            + " WHERE r.resource_id = p.resource_id AND r.dataset = p.dataset) END AS records,"
+            + " p.resource_id, p.dataset, p.partial"
             + " FROM snapshot_resources p WHERE p.snapshot_id = :snapshot ORDER BY p.position",
         new MapSqlParameterSource("snapshot", snapshotId),
         (row, index) ->
             new SavedResource(
+                snapshotId,
                 row.getInt(1),
                 row.getString(2),
                 row.getString(3),
                 row.getString(4),
-                row.getInt(5)));
+                row.getInt(5),
+                row.getObject(6, UUID.class),
+                row.getObject(7, UUID.class),
+                row.getBoolean(8)));
   }
 
   /**
-   * Puts a resource's records from the snapshot in a dataset, in place of the ones there, a chunk
-   * at a time; each gets its key from the resource's id field as it is now.
+   * The query of a saved resource's records (position, record_key, data), wherever they are, with
+   * its parameters added. Wrapped by the callers, Postgres still reaches them through the index.
    */
-  private int copy(UUID snapshotId, SavedResource saved, MockResource resource, UUID dataset) {
+  private static String source(SavedResource saved, MapSqlParameterSource params) {
+    if (saved.dataset() == null) {
+      params.addValue("sSnapshot", saved.snapshotId()).addValue("sPosition", saved.position());
+      return "SELECT position, record_key, data FROM snapshot_records"
+          + " WHERE snapshot_id = :sSnapshot AND resource_position = :sPosition";
+    }
+    params.addValue("sResource", saved.resourceId()).addValue("sDataset", saved.dataset());
+    return "SELECT position, record_key, data FROM resource_records"
+        + " WHERE resource_id = :sResource AND dataset = :sDataset";
+  }
+
+  /**
+   * Puts a saved resource's records in a dataset, in place of the ones there, a chunk at a time;
+   * each gets its key from the resource's id field as it is now.
+   */
+  private ResourceData.Replaced copy(SavedResource saved, MockResource resource, UUID dataset) {
     if (saved.count() > data.maxRecords()) {
       throw ResourceData.tooMany(data.maxRecords());
     }
-    return data.replaceAll(resource, dataset, records(snapshotId, saved.position()));
+    return data.replace(resource, dataset, records(saved));
   }
 
-  /** A resource's records in the snapshot, in order, read a chunk at a time as they are needed. */
-  private Iterator<Map<String, Object>> records(UUID snapshotId, int resourcePosition) {
+  /** A saved resource's records, in order, read a chunk at a time as they are needed. */
+  private Iterator<Map<String, Object>> records(SavedResource saved) {
     return new Iterator<>() {
       private final Deque<String> buffer = new ArrayDeque<>();
       private long after = Long.MIN_VALUE;
@@ -479,24 +636,17 @@ public class SnapshotService {
       @Override
       public boolean hasNext() {
         if (buffer.isEmpty() && !done) {
-          List<Long> positions = new ArrayList<>();
-          jdbc.query(
-              "SELECT position, data FROM snapshot_records"
-                  + " WHERE snapshot_id = :snapshot AND resource_position = :resource"
-                  + " AND position > :after ORDER BY position LIMIT :chunk",
-              new MapSqlParameterSource()
-                  .addValue("snapshot", snapshotId)
-                  .addValue("resource", resourcePosition)
-                  .addValue("after", after)
-                  .addValue("chunk", ResourceData.CHUNK),
-              row -> {
-                positions.add(row.getLong(1));
-                buffer.add(row.getString(2));
-              });
-          done = positions.size() < ResourceData.CHUNK;
-          if (!positions.isEmpty()) {
-            after = positions.getLast();
-          }
+          long[] last = {after};
+          int read =
+              chunk(
+                  saved,
+                  after,
+                  (position, text) -> {
+                    last[0] = position;
+                    buffer.add(text);
+                  });
+          done = read < ResourceData.CHUNK;
+          after = last[0];
         }
         return !buffer.isEmpty();
       }
@@ -511,34 +661,56 @@ public class SnapshotService {
     };
   }
 
-  private void forEachText(
-      UUID snapshotId, int resourcePosition, java.util.function.Consumer<List<String>> chunk) {
+  /** Every record of a saved resource, in order, a chunk at a time as stored JSON. */
+  private void forEachText(SavedResource saved, Consumer<List<String>> chunk) {
     long after = Long.MIN_VALUE;
     while (true) {
       List<String> texts = new ArrayList<>(ResourceData.CHUNK);
       long[] last = {after};
-      jdbc.query(
-          "SELECT position, data FROM snapshot_records"
-              + " WHERE snapshot_id = :snapshot AND resource_position = :resource"
-              + " AND position > :after ORDER BY position LIMIT :chunk",
-          new MapSqlParameterSource()
-              .addValue("snapshot", snapshotId)
-              .addValue("resource", resourcePosition)
-              .addValue("after", after)
-              .addValue("chunk", ResourceData.CHUNK),
-          row -> {
-            last[0] = row.getLong(1);
-            texts.add(row.getString(2));
-          });
-      if (texts.isEmpty()) {
-        return;
+      int read =
+          chunk(
+              saved,
+              after,
+              (position, text) -> {
+                last[0] = position;
+                texts.add(text);
+              });
+      if (read > 0) {
+        chunk.accept(texts);
       }
-      chunk.accept(texts);
-      if (texts.size() < ResourceData.CHUNK) {
+      if (read < ResourceData.CHUNK) {
         return;
       }
       after = last[0];
     }
+  }
+
+  /**
+   * Reads the next chunk of a saved resource's records after a position, keyset style: each chunk
+   * starts where the last ended, through the index, however far into the list.
+   *
+   * @return how many it read
+   */
+  private int chunk(SavedResource saved, long after, RowReader row) {
+    MapSqlParameterSource params =
+        new MapSqlParameterSource().addValue("after", after).addValue("chunk", ResourceData.CHUNK);
+    int[] read = {0};
+    jdbc.query(
+        "SELECT s.position, s.data FROM ("
+            + source(saved, params)
+            + ") s WHERE s.position > :after ORDER BY s.position LIMIT :chunk",
+        params,
+        result -> {
+          read[0]++;
+          row.accept(result.getLong(1), result.getString(2));
+        });
+    return read[0];
+  }
+
+  /** A position and a record's stored JSON. */
+  @FunctionalInterface
+  private interface RowReader {
+    void accept(long position, String text);
   }
 
   private static int number(@Nullable Object value) {

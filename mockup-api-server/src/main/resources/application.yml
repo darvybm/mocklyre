@@ -18,6 +18,13 @@ spring:
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      # Imported documents are read from disk as they stream (see RecordSpools), so a large file
+      # costs disk, not memory. Parts over the threshold go to a temporary file at once.
+      max-file-size: 1GB
+      max-request-size: 1GB
+      file-size-threshold: 1MB
   jackson:
     deserialization:
       # Omitted numeric and boolean fields take their default (0 / false), as in Jackson 2

@@ -77,6 +77,13 @@ public class MockResource extends BaseEntity {
   @Column(name = "failure_status_code", nullable = false)
   private int failureStatusCode = DEFAULT_FAILURE_STATUS;
 
+  /**
+   * The dataset that holds the real records. It changes when all of them are replaced at once: the
+   * new records are written to a fresh dataset and this moves to it (see ResourceData).
+   */
+  @Column(name = "live_dataset", nullable = false)
+  private UUID liveDataset = UUID.randomUUID();
+
   public MockResource(UUID projectId) {
     this.projectId = projectId;
   }

@@ -4,6 +4,7 @@ import com.darvybm.mockupapi.dto.request.DeleteRecordsRequest;
 import com.darvybm.mockupapi.dto.request.RegenerateRecordsRequest;
 import com.darvybm.mockupapi.dto.response.PageResponse;
 import com.darvybm.mockupapi.dto.response.ResourceDetailResponse;
+import com.darvybm.mockupapi.model.enums.ImportMode;
 import com.darvybm.mockupapi.security.CurrentUserProvider;
 import com.darvybm.mockupapi.service.RecordService;
 import com.darvybm.mockupapi.service.RecordService.Changed;
@@ -13,6 +14,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.io.IOException;
@@ -174,6 +176,36 @@ public class RecordApiController {
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     response.setCharacterEncoding(StandardCharsets.UTF_8.name());
     recordService.export(projectId, id, currentUser.getCurrentUser(), response.getOutputStream());
+  }
+
+  @Operation(
+      summary = "Import records from a file",
+      description =
+          "The body is the file itself: a JSON array of objects, or one object. It is read and"
+              + " written as it arrives, so its size only meets the records a resource keeps at"
+              + " most. REPLACE puts the records in place of all the current ones and takes an"
+              + " automatic snapshot, named in the X-Mockup-Snapshot header; APPEND adds them after"
+              + " the current ones and refuses an id already in the list. Any error leaves the"
+              + " records as they were.")
+  @io.swagger.v3.oas.annotations.parameters.RequestBody(
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON_VALUE,
+              array =
+                  @ArraySchema(
+                      schema =
+                          @Schema(type = "object", additionalPropertiesSchema = Object.class))))
+  @ProblemResponses({400, 403, 404, 422})
+  @PostMapping(value = "/import", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<ResourceDetailResponse> importRecords(
+      @PathVariable UUID projectId,
+      @PathVariable UUID id,
+      @RequestParam(defaultValue = "REPLACE") ImportMode mode,
+      HttpServletRequest request)
+      throws IOException {
+    return withSnapshot(
+        recordService.importStream(
+            projectId, id, mode, request.getInputStream(), currentUser.getCurrentUser()));
   }
 
   private static <T> ResponseEntity<T> withSnapshot(Changed<T> changed) {
