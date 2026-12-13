@@ -1,5 +1,6 @@
 package com.darvybm.mocklyre.portability;
 
+import com.darvybm.mocklyre.dto.request.ListFormat;
 import com.darvybm.mocklyre.dto.response.ConnectionResponse;
 import com.darvybm.mocklyre.dto.response.DestinationResponse;
 import com.darvybm.mocklyre.dto.response.EndpointDetailResponse;
@@ -32,6 +33,7 @@ import com.darvybm.mocklyre.service.DestinationService.Owner;
 import com.darvybm.mocklyre.service.MockEndpointService;
 import com.darvybm.mocklyre.service.ResourceData;
 import com.darvybm.mocklyre.service.ResourceService;
+import com.darvybm.mocklyre.service.ResourceSources;
 import com.darvybm.mocklyre.service.ScenarioSequenceService;
 import com.darvybm.mocklyre.service.ScenarioService;
 import com.darvybm.mocklyre.service.StreamService;
@@ -64,6 +66,7 @@ import tools.jackson.databind.node.ObjectNode;
 @RequiredArgsConstructor
 public class ProjectExporter {
 
+  private final ResourceSources resourceSources;
   private final JsonMapper mapper;
   private final ResourceService resourceService;
   private final ResourceData resourceData;
@@ -288,6 +291,10 @@ public class ProjectExporter {
     spec.put("delayMaxMs", resource.getDelayMaxMs());
     spec.put("failureRate", resource.getFailureRate());
     spec.put("failureStatusCode", resource.getFailureStatusCode());
+    ListFormat listFormat = resourceSources.listFormat(resource);
+    if (listFormat != null) {
+      spec.set("listFormat", mapper.valueToTree(listFormat));
+    }
     destinations(session, Owner.RESOURCE, id, spec, false);
     ObjectNode item = item(PortableKind.RESOURCE, spec);
     if (session.records && session.streaming) {
@@ -348,6 +355,7 @@ public class ProjectExporter {
       ObjectNode written = (ObjectNode) response;
       written.remove("id");
       dropNull(written, "body");
+      dropNull(written, "source");
       for (JsonNode rule : written.path("rules")) {
         ((ObjectNode) rule).remove("id");
         dropNull((ObjectNode) rule, "value");

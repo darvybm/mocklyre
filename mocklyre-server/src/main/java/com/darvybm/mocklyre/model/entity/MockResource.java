@@ -84,6 +84,10 @@ public class MockResource extends BaseEntity {
   @Column(name = "live_dataset", nullable = false)
   private UUID liveDataset = UUID.randomUUID();
 
+  /** JSON of the resource's own list format (ListFormat); null follows the project. */
+  @Column(name = "list_format")
+  private @Nullable String listFormatJson;
+
   public MockResource(UUID projectId) {
     this.projectId = projectId;
   }
@@ -97,8 +101,10 @@ public class MockResource extends BaseEntity {
         .collect(Collectors.toCollection(() -> EnumSet.noneOf(ResourceOperation.class)));
   }
 
+  /** Empty leaves the resource without routes: it only holds data, which endpoints read. */
   public void setOperations(Collection<ResourceOperation> operations) {
-    this.operationList =
-        EnumSet.copyOf(operations).stream().map(Enum::name).collect(Collectors.joining(","));
+    EnumSet<ResourceOperation> set = EnumSet.noneOf(ResourceOperation.class);
+    set.addAll(operations);
+    this.operationList = set.stream().map(Enum::name).collect(Collectors.joining(","));
   }
 }

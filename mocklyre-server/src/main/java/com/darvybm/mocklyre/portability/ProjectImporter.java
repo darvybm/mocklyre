@@ -422,6 +422,16 @@ public class ProjectImporter {
     ObjectNode spec = planned.piece.spec().deepCopy();
     spec.put("pathTemplate", path);
     expired(spec);
+    // Responses that read a resource copied along the import read the copy.
+    for (JsonNode response : spec.path("responses")) {
+      if (response.get("source") instanceof ObjectNode source
+          && source.get("resourcePath") != null
+          && source.get("resourcePath").isString()) {
+        source.put(
+            "resourcePath",
+            run.renames().of(PortableKind.RESOURCE, source.get("resourcePath").asString()));
+      }
+    }
     EndpointRequest request = read(spec, EndpointRequest.class);
     if (planned.replaces()) {
       endpointService.update(run.projectId(), planned.existingId, request, run.owner());

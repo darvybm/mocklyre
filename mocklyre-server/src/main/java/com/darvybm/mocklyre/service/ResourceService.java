@@ -57,6 +57,7 @@ public class ResourceService {
   private final ApplicationEventPublisher events;
   private final StreamLinks streamLinks;
   private final WebhookLinks webhookLinks;
+  private final ResourceSources sources;
 
   public List<ResourceSummaryResponse> list(UUID projectId, User owner) {
     projectService.getOwnedProject(projectId, owner);
@@ -72,6 +73,7 @@ public class ResourceService {
                 resource.getIcon(),
                 resource.getBasePath(),
                 List.copyOf(resource.getOperations()),
+                sources.readersOf(projectId, resource.getBasePath()),
                 fields.get(resource.getId()).size(),
                 counts.getOrDefault(resource.getId(), 0),
                 relatedPaths(resource, all, fields),
@@ -169,6 +171,10 @@ public class ResourceService {
     if (moved && streamLinks.moveReaders(projectId, previousPath, request.basePath())) {
       events.publishEvent(new StreamsChangedEvent(projectId));
     }
+    // And the endpoints whose responses read its records.
+    if (moved) {
+      sources.moveReaders(projectId, previousPath, request.basePath());
+    }
     // So do the webhooks its changes trigger.
     if (moved && webhookLinks.moveListeners(projectId, previousPath, request.basePath())) {
       events.publishEvent(new WebhooksChangedEvent(projectId));
@@ -181,8 +187,9 @@ public class ResourceService {
     MockResource resource = owned(projectId, id, owner);
     List<String> readers = streamLinks.readersOf(projectId, resource.getBasePath());
     List<String> listeners = webhookLinks.listenersOfResource(projectId, resource.getBasePath());
-    if (!readers.isEmpty() || !listeners.isEmpty()) {
-      throw new ResourceInUseException(readers, listeners);
+    List<String> endpoints = sources.readersOf(projectId, resource.getBasePath());
+    if (!readers.isEmpty() || !listeners.isEmpty() || !endpoints.isEmpty()) {
+      throw new ResourceInUseException(readers, listeners, endpoints);
     }
     resources.delete(resource);
     events.publishEvent(new StreamsChangedEvent(projectId));
@@ -212,6 +219,8 @@ public class ResourceService {
         resource.getDelayMaxMs(),
         resource.getFailureRate(),
         resource.getFailureStatusCode(),
+        sources.listFormat(resource),
+        sources.readersOf(resource.getProjectId(), resource.getBasePath()),
         data.count(resource),
         data.maxRecords(),
         resource.getCreatedAt(),
@@ -291,6 +300,7 @@ public class ResourceService {
     resource.setFailureStatusCode(
         Objects.requireNonNullElse(
             request.failureStatusCode(), MockResource.DEFAULT_FAILURE_STATUS));
+    sources.setListFormat(resource, request.listFormat());
   }
 
   /** The id field asked for; else the current one, "id", or the first field that can identify. */

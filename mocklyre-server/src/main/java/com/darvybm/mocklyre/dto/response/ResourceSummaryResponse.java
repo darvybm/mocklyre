@@ -14,6 +14,8 @@ public record ResourceSummaryResponse(
         @Nullable String icon,
     String basePath,
     List<ResourceOperation> operations,
+    @Schema(description = "Endpoints whose responses read its records, as \"GET /users/me\".")
+        List<String> readBy,
     int fieldCount,
     int recordCount,
     @Schema(description = "Base paths of the resources it points to or that point to it.")

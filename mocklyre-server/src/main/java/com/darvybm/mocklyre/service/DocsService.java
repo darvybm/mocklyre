@@ -52,6 +52,7 @@ import tools.jackson.databind.JsonNode;
 @RequiredArgsConstructor
 public class DocsService {
 
+  private final ResourceSources resourceSources;
   private final ProjectService projectService;
   private final ProjectRepository projects;
   private final ResourceService resourceService;
@@ -123,7 +124,8 @@ public class DocsService {
               List.copyOf(resource.getOperations()),
               resource.getDefaultPageSize(),
               resource.getMaxPageSize(),
-              sample);
+              sample,
+              resourceSources.listFormat(resource));
         })
         .toList();
   }

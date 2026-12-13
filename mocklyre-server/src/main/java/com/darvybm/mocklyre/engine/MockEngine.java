@@ -135,6 +135,15 @@ public class MockEngine {
       return errors.error(
           plan.failureStatus(), "Simulated failure", respond.project().errorFormat(), instance);
     }
+    if (plan.source() != null) {
+      EngineResponse answered = resourceEngine.fromSource(respond.project(), plan, instance);
+      if (answered.status() < 400) {
+        plan.headers().forEach(answered.headers()::set);
+      }
+      return "HEAD".equals(request.method())
+          ? new EngineResponse(answered.status(), answered.headers(), new byte[0])
+          : answered;
+    }
 
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(MediaType.parseMediaType(plan.contentType()));

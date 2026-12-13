@@ -19,6 +19,8 @@ public class EndpointResponseValidator
     }
     if (hasBody(response)
         && !response.isTemplated()
+        // A response that reads a resource has a shape as its body, always with variables.
+        && response.getSourcePath() == null
         && JsonSupport.isJsonContentType(response.getContentType())
         && !JsonSupport.isValidJson(response.getBody())) {
       return Violations.reject(context, "body", "must be valid JSON for a JSON content type");
