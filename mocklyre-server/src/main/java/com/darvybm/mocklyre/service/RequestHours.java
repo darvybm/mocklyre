@@ -9,8 +9,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -24,12 +22,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * long they took. The inspector keeps only the latest requests, so a busy mock would look idle if
  * they were counted there.
  *
- * <p>Requests are counted in memory and saved together every few seconds, so counting costs the
- * mock nothing however many there are; the {@code test} profile saves them one by one, as it does
- * with the inspector's. What was not saved yet is lost if the server is killed: a few seconds of a
- * chart.
+ * <p>Requests are counted in memory and saved together every few seconds; the {@code test} profile
+ * saves them one by one, as it does with the inspector's.
  */
-@Slf4j
 @Component
 public class RequestHours {
 
@@ -57,12 +52,11 @@ public class RequestHours {
           .thenComparing(Key::latencyMs);
 
   private final NamedParameterJdbcTemplate jdbc;
-  private final TransactionTemplate transactions;
   private final Clock clock;
   private final boolean async;
 
   /** What was counted and not saved yet. */
-  private final Map<Key, Integer> counted = new ConcurrentHashMap<>();
+  private final PendingCounts<Key, Integer> counted;
 
   RequestHours(
       NamedParameterJdbcTemplate jdbc,
@@ -70,9 +64,9 @@ public class RequestHours {
       Clock clock,
       @Value("${mocklyre.inspector.async:true}") boolean async) {
     this.jdbc = jdbc;
-    this.transactions = transactions;
     this.clock = clock;
     this.async = async;
+    this.counted = new PendingCounts<>(transactions, Integer::sum, this::save);
   }
 
   private record Key(UUID projectId, long hour, boolean failed, int latencyMs) {}
@@ -91,10 +85,9 @@ public class RequestHours {
             event.handledAt().toEpochMilli() / HOUR_MS,
             event.status() >= 400,
             rounded(event.durationMs()));
-    if (async) {
-      counted.merge(key, 1, Integer::sum);
-    } else {
-      save(Map.of(key, 1));
+    counted.add(key, 1);
+    if (!async) {
+      flush();
     }
   }
 
@@ -111,23 +104,7 @@ public class RequestHours {
   @Scheduled(fixedDelayString = "${mocklyre.inspector.count-delay-ms:2000}")
   @PreDestroy
   public void flush() {
-    Map<Key, Integer> taken = new ConcurrentHashMap<>();
-    for (Key key : counted.keySet()) {
-      Integer requests = counted.remove(key);
-      if (requests != null) {
-        taken.put(key, requests);
-      }
-    }
-    if (taken.isEmpty()) {
-      return;
-    }
-    try {
-      transactions.executeWithoutResult(status -> save(taken));
-    } catch (RuntimeException e) {
-      // Counted again with the next ones.
-      taken.forEach((key, requests) -> counted.merge(key, requests, Integer::sum));
-      log.warn("Could not save the requests counted by hour", e);
-    }
+    counted.flush();
   }
 
   /** Always in the same order, so two that save at once never wait for each other in circles. */

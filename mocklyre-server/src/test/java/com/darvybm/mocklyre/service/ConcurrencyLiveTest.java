@@ -3,6 +3,7 @@ package com.darvybm.mocklyre.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.darvybm.mocklyre.dto.request.AccessTokenRequest;
+import com.darvybm.mocklyre.dto.request.EndpointRequest;
 import com.darvybm.mocklyre.dto.request.ExportRequest;
 import com.darvybm.mocklyre.dto.request.ImportRequest;
 import com.darvybm.mocklyre.dto.request.ProjectRequest;
@@ -15,7 +16,6 @@ import com.darvybm.mocklyre.engine.Resolution.ResourceCall;
 import com.darvybm.mocklyre.engine.ResourceEngine;
 import com.darvybm.mocklyre.exception.ConflictException;
 import com.darvybm.mocklyre.model.entity.MockRecord;
-import com.darvybm.mocklyre.model.entity.RequestLog;
 import com.darvybm.mocklyre.model.entity.User;
 import com.darvybm.mocklyre.model.enums.ErrorFormat;
 import com.darvybm.mocklyre.model.enums.PortableFormat;
@@ -24,7 +24,7 @@ import com.darvybm.mocklyre.model.enums.UserRole;
 import com.darvybm.mocklyre.portability.AsyncApi;
 import com.darvybm.mocklyre.portability.PortabilityService;
 import com.darvybm.mocklyre.repository.ProjectRepository;
-import com.darvybm.mocklyre.repository.RequestLogRepository;
+import com.darvybm.mocklyre.repository.RequestLogFilter;
 import com.darvybm.mocklyre.repository.UserRepository;
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -45,7 +45,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.IntFunction;
-import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,6 +85,13 @@ class ConcurrencyLiveTest {
        "records": []}
       """;
 
+  private static final String PING =
+      """
+      {"name": "Ping", "method": "POST", "pathTemplate": "/ping", "enabled": true,
+       "responses": [{"name": "Pong", "defaultResponse": true, "priority": 1, "statusCode": 200,
+         "contentType": "application/json", "headers": {}, "body": "{}"}]}
+      """;
+
   @LocalServerPort int port;
   @Autowired UserRepository users;
   @Autowired ProjectRepository projectRows;
@@ -98,8 +104,10 @@ class ConcurrencyLiveTest {
   @Autowired PortabilityService portability;
   @Autowired AccessTokenService tokens;
   @Autowired InspectorStream inspectors;
-  @Autowired RequestLogRepository logs;
-  @Autowired RequestLogSweeper sweeper;
+  @Autowired RequestLogService inspector;
+  @Autowired EndpointControlService control;
+  @Autowired MockEndpointService endpoints;
+  @Autowired UsageService usage;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper mapper;
 
@@ -289,7 +297,7 @@ class ConcurrencyLiveTest {
     UUID gone = UUID.randomUUID();
     ResourceCall call =
         new ResourceCall(
-            new ProjectContext(gone, ErrorFormat.PROBLEM_DETAILS, false, List.of(), null),
+            new ProjectContext(gone, null, ErrorFormat.PROBLEM_DETAILS, false, List.of(), null),
             UUID.randomUUID(),
             "Personas",
             ResourceOperation.LIST,
@@ -391,31 +399,31 @@ class ConcurrencyLiveTest {
     }
   }
 
+  /** With its own short transactions, as a page open on the inspector reads. */
   @Test
-  void dropsOldRequestsApartFromRecordingThem() {
-    Instant now = Instant.now();
-    logs.saveAll(
-        IntStream.range(0, RequestLogService.KEEP + 20)
-            .mapToObj(i ->
-                RequestLog.builder()
-                    .projectId(projectId)
-                    .method("GET")
-                    .path("/people")
-                    .query("")
-                    .requestHeaders("[]")
-                    .responseHeaders("[]")
-                    .status(200)
-                    .handledAt(now.minusSeconds(i))
-                    .build())
-            .toList());
+  void readsWhatTheInspectorRecorded() throws Exception {
+    var endpoint =
+        endpoints.create(projectId, mapper.readValue(PING, EndpointRequest.class), owner);
+    String ping = people.replace("/people", "/ping");
+    send("POST", ping + "?page=2", "{\"name\": \"Lucía\"}");
+    send("GET", people + "/none", "");
 
-    sweeper.recorded(projectId);
-    sweeper.sweep();
+    var all = new RequestLogFilter(null, null, null, false, null, null);
+    var found = new RequestLogFilter(null, null, endpoint.id(), false, null, "lucía");
+    assertThat(inspector.list(projectId, all, owner)).hasSize(2);
+    var summary = inspector.list(projectId, found, owner).getFirst();
+    assertThat(summary.query()).isEqualTo("page=2");
+    assertThat(inspector.get(projectId, summary.id(), owner).requestBody()).contains("Lucía");
 
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT count(*) FROM request_logs WHERE project_id = ?", Integer.class, projectId))
-        .isEqualTo(RequestLogService.KEEP);
+    String publicId = projects.get(projectId, owner).publicId();
+    var target = control.target(publicId, endpoint.id()).orElseThrow();
+    assertThat(control.received(target, 10)).hasSize(1);
+    var used = usage.report(projectId, 7, owner).endpoints().getFirst();
+    assertThat(used.requests()).isEqualTo(1);
+    assertThat(used.responses().getFirst().count()).isEqualTo(1);
+
+    inspector.clear(projectId, owner);
+    assertThat(inspector.list(projectId, all, owner)).isEmpty();
   }
 
   @Test

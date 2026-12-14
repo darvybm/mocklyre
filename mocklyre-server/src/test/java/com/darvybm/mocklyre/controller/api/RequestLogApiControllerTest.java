@@ -8,19 +8,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.darvybm.mocklyre.dto.request.AuthSettingsRequest;
 import com.darvybm.mocklyre.dto.request.EndpointRequest;
 import com.darvybm.mocklyre.dto.request.ProjectRequest;
 import com.darvybm.mocklyre.dto.request.ResponseRequest;
 import com.darvybm.mocklyre.model.entity.RequestLog;
 import com.darvybm.mocklyre.model.entity.User;
+import com.darvybm.mocklyre.model.enums.AuthMode;
+import com.darvybm.mocklyre.model.enums.AuthType;
 import com.darvybm.mocklyre.model.enums.HttpMethod;
 import com.darvybm.mocklyre.model.enums.UserRole;
 import com.darvybm.mocklyre.repository.RequestLogRepository;
 import com.darvybm.mocklyre.service.MockEndpointService;
 import com.darvybm.mocklyre.service.ProjectService;
+import com.darvybm.mocklyre.service.RequestLogService;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -58,23 +63,26 @@ class RequestLogApiControllerTest extends ApiTestSupport {
             true,
             null,
             null,
-            List.of(
-                new ResponseRequest(
-                    "All books",
-                    true,
-                    1,
-                    null,
-                    200,
-                    "application/json",
-                    Map.of("X-Mock", "yes"),
-                    "[]",
-                    false,
-                    0,
-                    0,
-                    0,
-                    null,
-                    null))),
+            List.of(response("All books"))),
         ana);
+  }
+
+  private static ResponseRequest response(String name) {
+    return new ResponseRequest(
+        name,
+        true,
+        1,
+        null,
+        200,
+        "application/json",
+        Map.of("X-Mock", "yes"),
+        "[]",
+        false,
+        0,
+        0,
+        0,
+        null,
+        null);
   }
 
   @Test
@@ -110,6 +118,66 @@ class RequestLogApiControllerTest extends ApiTestSupport {
     assertThat(header(detail.get("responseHeaders"), "X-Mock")).isEqualTo("yes");
     assertThat(detail.get("responseBody").asString()).isEqualTo("[]");
     assertThat(detail.get("responseBodyTruncated").asBoolean()).isFalse();
+  }
+
+  /** Their names say nothing: only the project and the endpoint know they carry a key. */
+  @Test
+  void masksTheKeysOfTheProjectAndTheEndpoint() throws Exception {
+    projectService.updateAuth(
+        projectId,
+        new AuthSettingsRequest(AuthType.API_KEY, "X-Puerta", "clave-secreta-1", null, null, null),
+        ana);
+    endpointService.create(
+        projectId,
+        new EndpointRequest(
+            "Guarded",
+            null,
+            HttpMethod.GET,
+            "/guarded",
+            true,
+            null,
+            AuthMode.CUSTOM,
+            new AuthSettingsRequest(
+                AuthType.API_KEY, "X-Llavero", "clave-secreta-2", null, null, null),
+            List.of(response("Open"))),
+        ana);
+
+    mockMvc
+        .perform(
+            get(mock + "/guarded")
+                .header("X-Puerta", "clave-secreta-1")
+                .header("X-Llavero", "clave-secreta-2"))
+        .andExpect(status().isOk());
+
+    JsonNode recorded = body(mockMvc.perform(get(api).with(as(ana)))).get(0);
+    assertThat(recorded.get("endpointName").asString()).isEqualTo("Guarded");
+    assertThat(recorded.get("responseName").asString()).isEqualTo("Open");
+    JsonNode detail =
+        body(mockMvc.perform(get(api + "/" + recorded.get("id").asString()).with(as(ana))));
+    assertThat(header(detail.get("requestHeaders"), "X-Puerta")).isEqualTo("••••ta-1");
+    assertThat(header(detail.get("requestHeaders"), "X-Llavero")).isEqualTo("••••ta-2");
+  }
+
+  @Test
+  void keepsWhatFitsOfLargeOrUnusualBodies() throws Exception {
+    String large = "ñ".repeat(RequestLogService.MAX_BODY_CHARS);
+    mockMvc.perform(post(mock + "/books").content("a\0b"));
+    mockMvc.perform(post(mock + "/books").content(large));
+    mockMvc.perform(post(mock + "/books").content(large + "ñ"));
+
+    JsonNode list = body(mockMvc.perform(get(api).with(as(ana))));
+    List<JsonNode> newestFirst = new ArrayList<>();
+    for (JsonNode request : list) {
+      newestFirst.add(
+          body(mockMvc.perform(get(api + "/" + request.get("id").asString()).with(as(ana)))));
+    }
+
+    assertThat(newestFirst)
+        .extracting(request -> request.get("requestBody").asString())
+        .containsExactly(large, large, "a\uFFFDb");
+    assertThat(newestFirst)
+        .extracting(request -> request.get("requestBodyTruncated").asBoolean())
+        .containsExactly(true, false, false);
   }
 
   @Test

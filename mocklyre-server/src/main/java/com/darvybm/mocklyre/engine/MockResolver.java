@@ -3,6 +3,7 @@ package com.darvybm.mocklyre.engine;
 import com.darvybm.mocklyre.dto.request.ResponseSource;
 import com.darvybm.mocklyre.dto.scenario.ScenarioNetwork;
 import com.darvybm.mocklyre.engine.Resolution.ProjectContext;
+import com.darvybm.mocklyre.engine.Resolution.ReachedEndpoint;
 import com.darvybm.mocklyre.engine.Resolution.ResponsePlan;
 import com.darvybm.mocklyre.engine.Resolution.ScenarioEffect;
 import com.darvybm.mocklyre.engine.Resolution.SourcePlan;
@@ -209,7 +210,11 @@ public class MockResolver {
     EndpointChecker.Refusal refusal = checker.check(endpoint, request);
     if (refusal != null) {
       return new Resolution.Rejected(
-          context, refusal.status(), refusal.message(), new HttpHeaders(), endpoint.getId());
+          context,
+          refusal.status(),
+          refusal.message(),
+          new HttpHeaders(),
+          ReachedEndpoint.of(endpoint));
     }
 
     // A scenario can leave out the latency and failures each response has of its own.
@@ -250,7 +255,8 @@ public class MockResolver {
             ownChaos && chaosSimulator.shouldFail(response),
             response.getFailureStatusCode(),
             sourcePlan);
-    return new Resolution.Respond(context, endpoint.getId(), response.getId(), plan);
+    return new Resolution.Respond(
+        context, ReachedEndpoint.of(endpoint), response.getId(), response.getName(), plan);
   }
 
   /** The source with the request's values in its key, filters and changes. */

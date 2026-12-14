@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -59,6 +60,8 @@ class RequestHoursTest {
         null,
         null,
         null,
+        null,
+        List.of(),
         "GET",
         "/",
         status,

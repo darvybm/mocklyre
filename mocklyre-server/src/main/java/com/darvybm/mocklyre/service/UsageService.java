@@ -22,7 +22,7 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Usage of a project's endpoints per day, from the counters kept for each request answered. Days
@@ -37,14 +37,20 @@ public class UsageService {
   private final EndpointUsageStore usage;
   private final MockEndpointRepository endpoints;
   private final ProjectService projectService;
+  private final TransactionTemplate transactions;
   private final Clock clock;
 
-  @Transactional(readOnly = true)
   public UsageReportResponse report(UUID projectId, int days, User owner) {
     if (days < 1 || days > MAX_DAYS) {
       throw new BadRequestException("days must be between 1 and " + MAX_DAYS);
     }
     projectService.getOwnedProject(projectId, owner);
+    // Saved first, so the requests of the last seconds count too.
+    usage.flush();
+    return transactions.execute(status -> report(projectId, days));
+  }
+
+  private UsageReportResponse report(UUID projectId, int days) {
     LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
     LocalDate first = today.minusDays(days - 1L);
     List<LocalDate> dates = Stream.iterate(first, day -> day.plusDays(1)).limit(days).toList();

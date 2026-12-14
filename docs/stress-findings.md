@@ -13,7 +13,7 @@ normal (`webhook-burst` no, porque el fallo 5 está pospuesto). El que no pasa e
 el fallo 7.
 
 Tras las optimizaciones (rutas en memoria, Java recortado y tope de memoria), la app corre con 1 GB:
-pasan 22 de los 24. Los otros dos son `large-list` (fallo 7) y `webhook-burst` (fallo 5).
+pasan 23 de los 25. Los otros dos son `large-list` (fallo 7) y `webhook-burst` (fallo 5).
 
 ## Resumen
 
@@ -126,7 +126,7 @@ cuántos eventos se omitieron.
 vez toman las mismas filas; si lo hacen en distinto orden, se bloquean, y PostgreSQL tarda 1 segundo
 en notarlo. Mientras, ocupan las conexiones que necesitan los mocks.
 
-**Arreglo.** Guardar una petición ya no borra nada. `RequestLogSweeper` limpia cada 5 segundos,
+**Arreglo.** Guardar una petición ya no borra nada. `RequestLogStore` limpia cada 5 segundos,
 desde un solo hilo, los proyectos que recibieron peticiones. Entre una limpieza y otra un proyecto
 puede tener más de 500.
 
@@ -266,11 +266,17 @@ lista para ellos solos mientras duran; las demás escrituras esperan (`RecordLoc
 
 ## Límites medidos
 
-- **Capacidad.** Entre 300 y 415 peticiones por segundo. Con más clientes nadie queda sin respuesta,
-  pero esperan más: con 2000, la respuesta típica tarda 4.4 s.
-- **Memoria.** 200 clientes enviando casi 1 MB llevan la app a 970 MB. `compose.yaml` le pone un tope
-  de 1 GB (`MOCKLYRE_MEMORY`) y Java usa el 60 % para datos: con el 75 % de antes llegaba justo al
-  tope, porque el resto de Java ocupa unos 300 MB más.
+- **Capacidad.** Entre 900 y 1 430 peticiones por segundo en un listado de un recurso, que lee la base,
+  y unas 4 500 en un p-endpoint, que no la toca. Con más clientes nadie queda sin respuesta, pero
+  esperan más.
+- **Memoria.** En una corrida completa la app llega a 663 MB. `compose.yaml` le pone un tope de 1 GB
+  (`MOCKLYRE_MEMORY`) y Java usa el 60 % para datos; el resto de Java ocupa unos 300 MB más.
+- **Inspector.** Las peticiones esperan en memoria y se guardan juntas cada segundo; de una ráfaga
+  solo se guardan las 500 que el inspector conserva. Antes cada una costaba unas 8 consultas y
+  limitaba los p-endpoints a unas 300 por segundo. A cambio, si el servidor se cierra de golpe se
+  pierden el último segundo del inspector y los 2 últimos de las estadísticas; un apagado normal lo
+  guarda todo. Las que esperan ocupan como mucho un 6 % de la memoria de Java: pasado ese punto, se
+  descartan las más viejas del proyecto que más ocupa.
 - **Importaciones grandes.** Mientras entran 6 proyectos de 30 000 registros a la vez (15 segundos),
   los mocks tardan entre 1 y 2 s (p95). Antes pasaba lo mismo con solo 2 de las 6.
 - **WebSocket.** Con 300 clientes a 200 eventos por segundo (60 000 mensajes por segundo) llegan

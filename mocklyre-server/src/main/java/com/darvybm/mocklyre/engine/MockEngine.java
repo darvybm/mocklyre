@@ -2,6 +2,7 @@ package com.darvybm.mocklyre.engine;
 
 import com.darvybm.mocklyre.dto.request.ResponseSource;
 import com.darvybm.mocklyre.engine.Resolution.ProjectContext;
+import com.darvybm.mocklyre.engine.Resolution.ReachedEndpoint;
 import com.darvybm.mocklyre.engine.Resolution.ResponsePlan;
 import com.darvybm.mocklyre.engine.Resolution.ScenarioEffect;
 import com.darvybm.mocklyre.model.enums.ErrorFormat;
@@ -12,6 +13,7 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -213,37 +215,36 @@ public class MockEngine {
 
   private void publish(
       Resolution resolution, IncomingRequest request, EngineResponse response, long start) {
-    UUID projectId = null;
-    UUID endpointId = null;
+    ProjectContext project = contextOf(resolution);
+    ReachedEndpoint endpoint = null;
     UUID responseId = null;
+    String responseName = null;
     String answeredBy = null;
     switch (resolution) {
       case Resolution.Respond respond -> {
-        projectId = respond.project().projectId();
-        endpointId = respond.endpointId();
+        endpoint = respond.endpoint();
         responseId = respond.responseId();
+        responseName = respond.responseName();
       }
-      case Resolution.ResourceCall call -> {
-        projectId = call.project().projectId();
-        answeredBy = call.resourceName();
-      }
-      case Resolution.Rejected rejected -> {
-        projectId = rejected.project().projectId();
-        endpointId = rejected.endpointId();
-      }
-      case Resolution.Dropped dropped -> projectId = dropped.project().projectId();
-      case Resolution.Preflight preflight -> projectId = preflight.project().projectId();
-      case Resolution.ProjectNotFound notFound -> {
-        // No project to attribute the request to.
+      case Resolution.ResourceCall call -> answeredBy = call.resourceName();
+      case Resolution.Rejected rejected -> endpoint = rejected.endpoint();
+      default -> {
+        // Nothing but the project, if there is one, has to do with it.
       }
     }
     long durationMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
     events.publishEvent(
         new MockRequestHandledEvent(
-            projectId,
-            endpointId,
+            project == null ? null : project.projectId(),
+            endpoint == null ? null : endpoint.id(),
             responseId,
-            answeredBy,
+            endpoint == null ? answeredBy : endpoint.name(),
+            responseName,
+            Stream.of(
+                    project == null ? null : project.keyHeader(),
+                    endpoint == null ? null : endpoint.keyHeader())
+                .filter(Objects::nonNull)
+                .toList(),
             request.method(),
             request.path(),
             response.status(),

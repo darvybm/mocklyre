@@ -5,58 +5,48 @@ import com.darvybm.mocklyre.dto.response.RequestLogResponse;
 import com.darvybm.mocklyre.dto.response.RequestLogSummaryResponse;
 import com.darvybm.mocklyre.engine.MockRequestHandledEvent;
 import com.darvybm.mocklyre.exception.ResourceNotFoundException;
-import com.darvybm.mocklyre.model.entity.AuthSettings;
-import com.darvybm.mocklyre.model.entity.EndpointResponse;
-import com.darvybm.mocklyre.model.entity.MockEndpoint;
-import com.darvybm.mocklyre.model.entity.Project;
 import com.darvybm.mocklyre.model.entity.RequestLog;
 import com.darvybm.mocklyre.model.entity.User;
-import com.darvybm.mocklyre.repository.MockEndpointRepository;
-import com.darvybm.mocklyre.repository.ProjectRepository;
 import com.darvybm.mocklyre.repository.RequestLogFilter;
 import com.darvybm.mocklyre.repository.RequestLogRepository;
+import com.darvybm.mocklyre.repository.RequestLogRow;
+import jakarta.persistence.EntityManager;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The inspector: records the requests each project's mock API answers, keeps the latest ones and
- * serves them to their owner, live or on demand.
+ * The inspector: records the requests each project's mock API answers, keeps the latest ones (see
+ * {@link RequestLogStore}) and serves them to their owner, live or on demand.
  */
 @Service
 @RequiredArgsConstructor
 public class RequestLogService {
 
-  /** Requests kept per project; older ones are dropped a few seconds after new ones arrive. */
-  static final int KEEP = 500;
+  /** What the database takes at most. */
+  private static final int MAX_PATH_CHARS = 2048;
 
-  /** Requests older than this are dropped too. */
-  static final Duration RETENTION = Duration.ofDays(7);
+  private static final int MAX_METHOD_CHARS = 10;
 
   /** Bodies are cut to this many characters. */
-  static final int MAX_BODY_CHARS = 64 * 1024;
+  public static final int MAX_BODY_CHARS = 64 * 1024;
 
   static final String MASK = "••••";
 
@@ -68,99 +58,64 @@ public class RequestLogService {
       List.of("key", "token", "secret", "password", "session");
 
   private final RequestLogRepository logs;
-  private final ProjectRepository projects;
-  private final MockEndpointRepository endpoints;
+  private final RequestLogStore store;
+  private final EntityManager entities;
   private final ProjectService projectService;
   private final InspectorStream stream;
-  private final EndpointUsageStore usage;
-  private final Clock clock;
 
-  /** Stores the request and pushes it to open inspectors. */
-  @Transactional
+  /**
+   * Pushes the request to open inspectors and leaves it to be saved with others. It runs while the
+   * mock answers, so it does not touch the database.
+   */
   public void record(MockRequestHandledEvent event) {
-    // Held until this is saved, so a project deleted meanwhile is found gone now, not when saving.
-    Project project = projects.holdId(event.projectId()).flatMap(projects::findById).orElse(null);
-    if (project == null) {
-      return;
-    }
+    UUID projectId = Objects.requireNonNull(event.projectId());
     Set<String> secrets = new HashSet<>(CREDENTIAL_HEADERS);
-    addApiKeyHeader(secrets, project.getAuth());
+    event.keyHeaders().forEach(name -> secrets.add(name.toLowerCase(Locale.ROOT)));
 
-    MockEndpoint endpoint =
-        event.endpointId() == null ? null : endpoints.findById(event.endpointId()).orElse(null);
-    String responseName = null;
-    if (endpoint != null) {
-      addApiKeyHeader(secrets, endpoint.getAuth());
-      responseName =
-          endpoint.getResponses().stream()
-              .filter(response -> response.getId().equals(event.responseId()))
-              .map(EndpointResponse::getName)
-              .findFirst()
-              .orElse(null);
-    }
-
-    String requestBody = event.request().body();
-    String responseBody =
-        event.response().body().length == 0
-            ? null
-            : new String(event.response().body(), StandardCharsets.UTF_8);
+    Body request = Body.of(event.request().body());
+    Body response = Body.of(event.response().body());
     RequestLog log =
-        logs.save(
-            RequestLog.builder()
-                .projectId(project.getId())
-                .endpointId(event.endpointId())
-                .responseId(event.responseId())
-                .endpointName(endpoint == null ? event.answeredBy() : endpoint.getName())
-                .responseName(responseName)
-                .method(event.method())
-                .path(event.path())
-                .query(write(queryPairs(event.request().query())))
-                .requestHeaders(write(headerPairs(event.request().headers(), secrets)))
-                .requestBody(cut(requestBody))
-                .requestBodyTruncated(isCut(requestBody))
-                .status(event.status())
-                .responseHeaders(write(headerPairs(event.response().headers(), secrets)))
-                .responseBody(cut(responseBody))
-                .responseBodyTruncated(isCut(responseBody))
-                .durationMs(event.durationMs())
-                .handledAt(event.handledAt())
-                .build());
-    if (endpoint != null) {
-      usage.count(
-          project.getId(),
-          endpoint.getId(),
-          event.responseId(),
-          LocalDate.ofInstant(event.handledAt(), ZoneOffset.UTC),
-          event.status(),
-          event.durationMs());
+        RequestLog.builder()
+            .projectId(projectId)
+            .endpointId(event.endpointId())
+            .responseId(event.responseId())
+            .endpointName(event.answeredBy())
+            .responseName(event.responseName())
+            .method(cut(event.method(), MAX_METHOD_CHARS))
+            .path(Body.storable(cut(event.path(), MAX_PATH_CHARS)))
+            .query(write(queryPairs(event.request().query())))
+            .requestHeaders(write(headerPairs(event.request().headers(), secrets)))
+            .requestBody(request.text())
+            .requestBodyTruncated(request.truncated())
+            .status(event.status())
+            .responseHeaders(write(headerPairs(event.response().headers(), secrets)))
+            .responseBody(response.text())
+            .responseBodyTruncated(response.truncated())
+            .durationMs(event.durationMs())
+            .handledAt(event.handledAt())
+            .build();
+    store.add(log);
+    if (stream.subscribers(projectId) > 0) {
+      stream.publish(projectId, summary(RequestLogRow.of(log)));
     }
-
-    RequestLogSummaryResponse summary = summary(log);
-    afterCommit(() -> stream.publish(project.getId(), summary));
-  }
-
-  /** Drops the project's requests beyond the limits (see {@link RequestLogSweeper}). */
-  @Transactional
-  public void prune(UUID projectId) {
-    logs.prune(projectId, clock.instant().minus(RETENTION), KEEP);
   }
 
   /** The project's latest requests that match the filter, newest first. */
-  @Transactional(readOnly = true)
   public List<RequestLogSummaryResponse> list(UUID projectId, RequestLogFilter filter, User owner) {
     projectService.getOwnedProject(projectId, owner);
-    return logs
-        .findAll(
-            filter.forProject(projectId),
-            PageRequest.of(0, KEEP, Sort.by(Sort.Direction.DESC, "handledAt")))
+    store.flush(projectId);
+    return entities
+        .createQuery(filter.forProject(projectId, entities.getCriteriaBuilder()))
+        .setMaxResults(RequestLogStore.KEEP)
+        .getResultList()
         .stream()
         .map(RequestLogService::summary)
         .toList();
   }
 
-  @Transactional(readOnly = true)
   public RequestLogResponse get(UUID projectId, UUID logId, User owner) {
     projectService.getOwnedProject(projectId, owner);
+    store.flush(projectId);
     RequestLog log =
         logs.findByIdAndProjectId(logId, projectId)
             .orElseThrow(() -> ResourceNotFoundException.of("Request", logId));
@@ -184,37 +139,29 @@ public class RequestLogService {
         log.isResponseBodyTruncated());
   }
 
-  @Transactional
   public void clear(UUID projectId, User owner) {
     projectService.getOwnedProject(projectId, owner);
-    logs.deleteAllByProject(projectId);
+    store.clear(projectId);
   }
 
   /** Opens a live stream of the project's new requests. */
-  @Transactional(readOnly = true)
   public SseEmitter subscribe(UUID projectId, User owner) {
     projectService.getOwnedProject(projectId, owner);
     return stream.subscribe(projectId);
   }
 
-  private static RequestLogSummaryResponse summary(RequestLog log) {
+  private static RequestLogSummaryResponse summary(RequestLogRow row) {
     return new RequestLogSummaryResponse(
-        log.getId(),
-        log.getMethod(),
-        log.getPath(),
-        queryString(read(log.getQuery())),
-        log.getStatus(),
-        log.getDurationMs(),
-        log.getHandledAt(),
-        log.getEndpointId(),
-        log.getEndpointName(),
-        log.getResponseName());
-  }
-
-  private static void addApiKeyHeader(Set<String> secrets, AuthSettings auth) {
-    if (auth != null && auth.getApiKeyHeader() != null) {
-      secrets.add(auth.getApiKeyHeader().toLowerCase(Locale.ROOT));
-    }
+        row.id(),
+        row.method(),
+        row.path(),
+        queryString(read(row.query())),
+        row.status(),
+        row.durationMs(),
+        row.handledAt(),
+        row.endpointId(),
+        row.endpointName(),
+        row.responseName());
   }
 
   private static List<List<String>> headerPairs(HttpHeaders headers, Set<String> secrets) {
@@ -258,12 +205,8 @@ public class RequestLogService {
         .collect(Collectors.joining("&"));
   }
 
-  private static @Nullable String cut(@Nullable String body) {
-    return isCut(body) ? body.substring(0, MAX_BODY_CHARS) : body;
-  }
-
-  private static boolean isCut(@Nullable String body) {
-    return body != null && body.length() > MAX_BODY_CHARS;
+  private static String cut(String text, int max) {
+    return text.length() > max ? text.substring(0, max) : text;
   }
 
   private static String write(List<List<String>> pairs) {
@@ -276,17 +219,33 @@ public class RequestLogService {
         .toList();
   }
 
-  private static void afterCommit(Runnable action) {
-    if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-      action.run();
-      return;
+  /** A body as it is kept: cut to {@link #MAX_BODY_CHARS}. */
+  private record Body(@Nullable String text, boolean truncated) {
+
+    static Body of(@Nullable String body) {
+      return body == null
+          ? new Body(null, false)
+          : new Body(storable(cut(body, MAX_BODY_CHARS)), body.length() > MAX_BODY_CHARS);
     }
-    TransactionSynchronizationManager.registerSynchronization(
-        new TransactionSynchronization() {
-          @Override
-          public void afterCommit() {
-            action.run();
-          }
-        });
+
+    /** Reads only what is kept: a list of records may take megabytes. */
+    static Body of(byte[] body) {
+      if (body.length == 0) {
+        return new Body(null, false);
+      }
+      CharBuffer text = CharBuffer.allocate(Math.min(body.length, MAX_BODY_CHARS));
+      boolean truncated =
+          StandardCharsets.UTF_8
+              .newDecoder()
+              .onMalformedInput(CodingErrorAction.REPLACE)
+              .decode(ByteBuffer.wrap(body), text, true)
+              .isOverflow();
+      return new Body(storable(text.flip().toString()), truncated);
+    }
+
+    /** PostgreSQL refuses a text with a null character. */
+    static String storable(String text) {
+      return text.replace('\0', '\uFFFD');
+    }
   }
 }
