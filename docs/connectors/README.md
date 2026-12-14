@@ -113,7 +113,7 @@ Two things to keep in mind:
 
 - **The server runs on your machine, not in Docker.** A service published on a local port (for
   example `-p 9092:9092`) is reached at `localhost:9092` from the connection form.
-- **Private addresses are allowed by default.** If `MOCKUPAPI_WEBHOOKS_ALLOW_PRIVATE_TARGETS=false`
+- **Private addresses are allowed by default.** If `MOCKLYRE_WEBHOOKS_ALLOW_PRIVATE_TARGETS=false`
   is set, connections to `localhost` are refused on purpose.
 
 ## Tutorial: verify one connector
@@ -292,7 +292,7 @@ docker run -d --name mk-es -p 9200:9200 -e discovery.type=single-node \
   -e xpack.security.enabled=true -e xpack.security.http.ssl.enabled=false \
   -e ELASTIC_PASSWORD=s3cret docker.elastic.co/elasticsearch/elasticsearch:9.1.0
 curl -u elastic:s3cret -X POST localhost:9200/_security/api_key \
-  -H "Content-Type: application/json" -d '{"name":"mockeus"}'
+  -H "Content-Type: application/json" -d '{"name":"mocklyre"}'
 ```
 
 - Connection: URL `http://localhost:9200`, API key = the `encoded` value of the answer.
@@ -315,16 +315,16 @@ docker run -d --name mk-os -p 9201:9200 -e discovery.type=single-node \
 **ClickHouse**
 
 ```sh
-docker run -d --name mk-ch -p 8123:8123 -e CLICKHOUSE_USER=mockeus -e CLICKHOUSE_PASSWORD=s3cret \
+docker run -d --name mk-ch -p 8123:8123 -e CLICKHOUSE_USER=mocklyre -e CLICKHOUSE_PASSWORD=s3cret \
   -e CLICKHOUSE_DB=eventos clickhouse/clickhouse-server
 ```
 
 - The table must exist, with the stream's fields as columns:
   ```sh
-  docker exec mk-ch clickhouse-client -u mockeus --password s3cret -q \
+  docker exec mk-ch clickhouse-client -u mocklyre --password s3cret -q \
     "CREATE TABLE eventos.events (sensorId String, temperature Float64) ENGINE = MergeTree ORDER BY tuple()"
   ```
-- Connection: URL `http://localhost:8123`, database `eventos`, user `mockeus`.
+- Connection: URL `http://localhost:8123`, database `eventos`, user `mocklyre`.
 - Read: `SELECT * FROM eventos.events`. Check NDJSON and CSV, with no compression, gzip and zstd.
 - Also check what happens when the events have fields the table lacks. Today the insert fails; see
   [Known gaps](#known-gaps).
@@ -334,11 +334,11 @@ docker run -d --name mk-ch -p 8123:8123 -e CLICKHOUSE_USER=mockeus -e CLICKHOUSE
 ```sh
 docker run -d --name mk-influx -p 8086:8086 \
   -e DOCKER_INFLUXDB_INIT_MODE=setup -e DOCKER_INFLUXDB_INIT_USERNAME=admin \
-  -e DOCKER_INFLUXDB_INIT_PASSWORD=s3cret123 -e DOCKER_INFLUXDB_INIT_ORG=mockeus \
+  -e DOCKER_INFLUXDB_INIT_PASSWORD=s3cret123 -e DOCKER_INFLUXDB_INIT_ORG=mocklyre \
   -e DOCKER_INFLUXDB_INIT_BUCKET=eventos -e DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=tok influxdb:2
 ```
 
-- Connection: URL `http://localhost:8086`, organization `mockeus`, bucket `eventos`, token `tok`.
+- Connection: URL `http://localhost:8086`, organization `mocklyre`, bucket `eventos`, token `tok`.
 - Read: Data Explorer at http://localhost:8086. Whole numbers arrive as integers, text as strings.
 - Also test a bucket that does not exist: the test must say so.
 
@@ -346,7 +346,7 @@ docker run -d --name mk-influx -p 8086:8086 \
 
 ```sh
 docker run -d --name mk-loki -p 3100:3100 grafana/loki:3.5.0
-curl -G localhost:3100/loki/api/v1/query_range --data-urlencode 'query={source="mockeus"}'
+curl -G localhost:3100/loki/api/v1/query_range --data-urlencode 'query={source="mocklyre"}'
 ```
 
 - Connection: URL `http://localhost:3100`, no user.
@@ -363,7 +363,7 @@ docker run -d --name mk-splunk -p 8000:8000 -p 8088:8088 \
 ```
 
 - Connection: URL `http://localhost:8088`, token as above. Target index `main`.
-- Read: search `index=main source=mockeus` at http://localhost:8000 (admin / s3cret123).
+- Read: search `index=main source=mocklyre` at http://localhost:8000 (admin / s3cret123).
 - The test treats an empty event being refused (HTTP 400) as proof that the token works. Check this
   with a wrong token: it must fail as unauthorized, not pass.
 
@@ -433,8 +433,8 @@ channel from the dashboard's Realtime inspector.
 ## Automated tests
 
 ```sh
-cd mockup-api-server
-./gradlew test --tests 'com.darvybm.mockupapi.connector.*'
+cd mocklyre-server
+./gradlew test --tests 'com.darvybm.mocklyre.connector.*'
 ```
 
 | Test | What it covers | Needs |

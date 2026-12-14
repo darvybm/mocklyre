@@ -1,0 +1,59 @@
+export const description =
+  "Dispara los eventos en un canal de Pusher, con las peticiones firmadas con tu secreto.";
+
+# Pusher Channels
+
+Pusher Channels lleva eventos en tiempo real a navegadores y apps a través de canales. Con este conector, Mocklyre dispara cada evento en un canal por la API REST de Pusher, con cada petición firmada con el secreto de la app.
+
+## Qué puedes probar
+
+- Probar notificaciones, contadores y tableros en vivo sin un backend que los emita.
+- Ver cómo se porta tu frontend con ráfagas de eventos.
+- Demostrar una función en tiempo real con datos realistas.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Pusher Channels**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo      | Qué poner                                      |
+| ---------- | ---------------------------------------------- |
+| App ID     | El id de la app.                               |
+| API key    | La key de la app.                              |
+| API secret | El secreto, con el que se firma cada petición. |
+| Clúster    | El clúster de la app, como `us2` o `eu`.       |
+
+**Probar conexión** pide la lista de canales con una petición firmada.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Pusher Channels:
+
+| Opción  | Valor                                                       |
+| ------- | ----------------------------------------------------------- |
+| Canal   | El canal donde se dispara, como `lecturas`.                 |
+| Formato | JSON                                                        |
+| Envío   | De uno en uno, sin comprimir, en cuanto ocurre cada evento. |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada evento es un `POST` firmado a `/apps/<id>/events`. El nombre del evento de Pusher es el tipo del evento (o `event` si no tiene), y los datos son el evento en JSON:
+
+```json title="Cuerpo"
+{
+  "name": "event",
+  "channel": "lecturas",
+  "data": "{\"sensorId\": \"hum-01\", \"zone\": \"norte\", \"humidity\": 51.2, \"temperature\": 22.4, \"battery\": 87}"
+}
+```
+
+## Pruébalo en local
+
+Pusher solo existe en la nube. Con una app gratuita de Channels, la **Debug console** muestra cada evento. Un secreto equivocado hace fallar la prueba.
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de Pusher Channels, pero todavía no se ha probado
+  contra el servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mocklyre/issues).
+</Callout>

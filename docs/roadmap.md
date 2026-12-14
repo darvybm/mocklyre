@@ -60,7 +60,7 @@ sistema visual.
 
 Una sección de la landing con historias de situaciones reales (una flota de repartidores,
 cargadores eléctricos, monitores de pacientes...) que explican paso a paso cómo se resuelven con
-MockupAPI: de qué trata, por qué la fuente, los estados, los campos y los tipos de evento son los
+Mocklyre: de qué trata, por qué la fuente, los estados, los campos y los tipos de evento son los
 que son. Cada historia termina con la opción de clonar el proyecto en tu propia instalación.
 
 - Empezar con historias propias, escritas "para dummies", y abrirlo después a la comunidad para
@@ -86,7 +86,7 @@ industriales). No se hace ni en frontend hasta la segunda etapa.
   fuente publicado retenido en `.../<fuente>/status`. El estado "No envía nada" se apoya en el Last
   Will del protocolo.
 - Servidor: no incrustar un broker de terceros sino un broker simulado propio sobre
-  `netty-codec-mqtt`. MockupAPI es el único que publica, así que basta con CONNECT con la API key,
+  `netty-codec-mqtt`. Mocklyre es el único que publica, así que basta con CONNECT con la API key,
   suscripciones con comodines, QoS 0 y 1, retenidos, Last Will y keepalive. Al ser propio puede
   portarse mal a propósito (caos: rechazar con códigos, cortar, no confirmar, duplicar).
 - Puerto 1883 (8883 con TLS) opcional; MQTT sobre WebSocket por el puerto HTTPS siempre.

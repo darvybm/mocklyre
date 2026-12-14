@@ -1,0 +1,47 @@
+export const description =
+  "Envía los eventos de streams, recursos y webhooks a colas, bases de datos y cualquier URL.";
+
+# Conectores
+
+Los conectores llevan lo que pasa en Mocklyre a otros servicios: los eventos de un stream a Kafka, los cambios de un recurso a PostgreSQL, las entregas de un webhook a tu propia API por HTTP. Sirven para alimentar un pipeline de datos o un dashboard real con tráfico simulado.
+
+Funcionan en dos piezas:
+
+- Una **conexión**: a qué servicio y con qué credenciales. Se crea una vez por proyecto, en **Configuración**, y se puede **probar** antes de usarla.
+- Un **destino**: qué se envía por una conexión y a dónde (un tópico, una tabla, una cola). Se añade desde el stream, el recurso o el webhook.
+
+## Servicios
+
+Cada servicio tiene su página, con qué puedes probar, cómo conectarlo, qué le llega y cómo levantarlo en local.
+
+| Tipo               | Servicios                                                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colas y mensajería | [Kafka](/docs/funciones/conectores/kafka), [RabbitMQ](/docs/funciones/conectores/rabbitmq), [NATS](/docs/funciones/conectores/nats), [Redis Streams](/docs/funciones/conectores/redis), [MQTT](/docs/funciones/conectores/mqtt) |
+| Bases de datos     | [PostgreSQL](/docs/funciones/conectores/postgresql)                                                                                                                                                                             |
+| HTTP               | [HTTP: cualquier URL, con token opcional](/docs/funciones/conectores/http)                                                                                                                                                      |
+
+Hay más servicios en camino (otras colas, bases de datos, analítica, observabilidad, tiempo real y chat): aparecen aquí cuando su conector pasa las pruebas contra el servicio real.
+
+Cada servicio pide sus propios datos (URL, host y puerto, usuario, token, región…). Los secretos se guardan cifrados con la clave del servidor y nunca se vuelven a mostrar ni se exportan.
+
+<Callout type="aviso">
+  Cada conector se verifica contra el servicio real antes de darlo por bueno. El estado de cada uno
+  está en `docs/connectors/README.md` del repositorio; los que aún no están verificados pueden
+  necesitar ajustes.
+</Callout>
+
+## Destinos
+
+| Opción             | Qué hace                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Destino            | El tópico, la tabla, la cola, el índice o el canal                                                              |
+| Formato            | JSON, NDJSON, CSV o Avro, según lo que acepte el servicio                                                       |
+| Clave de partición | Qué campo decide la partición (Kafka y similares)                                                               |
+| Lotes              | Cuántos eventos por envío y cada cuánto, en los servicios que agrupan                                           |
+| Compresión         | Ninguna, gzip, Snappy, LZ4 o Zstandard                                                                          |
+| Aplicar el caos    | Si los duplicados, desórdenes y demás [caos](/docs/funciones/streams#caos) del stream llegan también al destino |
+| Operaciones        | Para un recurso: qué cambios se envían (crear, editar, borrar)                                                  |
+
+Las colas reciben los eventos de uno en uno y sin comprimir; PostgreSQL y HTTP, en lotes (por defecto, 500 eventos o cada 5 segundos).
+
+Cada destino se puede pausar y muestra cuántos eventos lleva enviados y su estado: **enviando**, **en pausa**, **inactivo** o **con error**, con el último error para corregirlo.

@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark-bg.svg">
-    <img src="docs/brand/logo.svg" alt="MockupAPI" height="56">
+    <img src="docs/brand/logo.svg" alt="Mocklyre" height="56">
   </picture>
 </p>
 
@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/darvybm/mockup-api/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/darvybm/mockup-api/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0E1116" alt="CI status"></a>
+  <a href="https://github.com/darvybm/mocklyre/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/darvybm/mocklyre/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0E1116" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-E66933?style=flat-square&labelColor=0E1116" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/status-rebuilding-E66933?style=flat-square&labelColor=0E1116" alt="Status: rebuilding">
 </p>
@@ -26,7 +26,7 @@
 </p>
 
 > [!NOTE]
-> MockupAPI is being rebuilt. The backend described here is complete; the new interface is under
+> Mocklyre is being rebuilt. The backend described here is complete; the new interface is under
 > active development and the screenshots will be added once it is ready.
 
 ## Table of contents
@@ -59,7 +59,7 @@ or another backend.
 
 ## Architecture
 
-MockupAPI is a monorepo with two independent applications, deployed separately and served under
+Mocklyre is a monorepo with two independent applications, deployed separately and served under
 the same domain.
 
 The **web app** is a single-page React application. It holds the public pages (`/` and `/login`)
@@ -77,8 +77,8 @@ the same **PostgreSQL** database.
 
 | Part | Stack |
 |---|---|
-| **Server** (`mockup-api-server`) | Java 21, Spring Boot 4, Spring Security (session and CSRF cookie), Spring Data JPA, Flyway, PostgreSQL, springdoc-openapi |
-| **Web app** (`mockup-api-app`) | React 19, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, React Hook Form with Zod, i18next |
+| **Server** (`mocklyre-server`) | Java 21, Spring Boot 4, Spring Security (session and CSRF cookie), Spring Data JPA, Flyway, PostgreSQL, springdoc-openapi |
+| **Web app** (`mocklyre-app`) | React 19, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, React Hook Form with Zod, i18next |
 | **Quality** | JUnit 5 and Testcontainers, Vitest with Testing Library and MSW, Spotless, Oxlint, Prettier, GitHub Actions |
 
 Both applications share an origin: in development the Vite server forwards `/api`, `/m` and the API
@@ -87,27 +87,27 @@ its API calls with TypeScript types generated from the server's OpenAPI document
 
 ## Self-hosting
 
-Run Mockeus and its database with Docker, from the repository root:
+Run Mocklyre and its database with Docker, from the repository root:
 
 ```bash
-MOCKUPAPI_ADMIN_PASSWORD=change-me-1 docker compose up -d
+MOCKLYRE_ADMIN_PASSWORD=change-me-1 docker compose up -d
 ```
 
 Then open http://localhost:8080 and sign in as `admin`. The image packages the web app inside the
-server, so one process serves the app, its API and the mocks. Without `MOCKUPAPI_ADMIN_PASSWORD`, a
-generated password is written once to the log (`docker compose logs mockeus`).
+server, so one process serves the app, its API and the mocks. Without `MOCKLYRE_ADMIN_PASSWORD`, a
+generated password is written once to the log (`docker compose logs mocklyre`).
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `MOCKEUS_PORT` | `8080` | Port on the host |
-| `MOCKUPAPI_ADMIN_PASSWORD` | generated | Password of the first administrator |
-| `POSTGRES_PASSWORD` | `mockeus` | Password of the bundled database |
-| `MOCKEUS_SECRET_KEY` | kept in a volume | Key that encrypts the connections' secrets |
-| `MOCKUPAPI_RESOURCES_MAX_RECORDS` | `100000` | Records each resource keeps at most |
+| `MOCKLYRE_PORT` | `8080` | Port on the host |
+| `MOCKLYRE_ADMIN_PASSWORD` | generated | Password of the first administrator |
+| `POSTGRES_PASSWORD` | `mocklyre` | Password of the bundled database |
+| `MOCKLYRE_SECRET_KEY` | kept in a volume | Key that encrypts the connections' secrets |
+| `MOCKLYRE_RESOURCES_MAX_RECORDS` | `100000` | Records each resource keeps at most |
 
 To build the same single jar without Docker, build the web app and pass its folder to Gradle:
-`pnpm build` in `mockup-api-app`, then `./gradlew bootJar -PappDist=../mockup-api-app/dist` in
-`mockup-api-server`. Run it with `SPRING_PROFILES_ACTIVE=prod` and a PostgreSQL datasource.
+`pnpm build` in `mocklyre-app`, then `./gradlew bootJar -PappDist=../mocklyre-app/dist` in
+`mocklyre-server`. Run it with `SPRING_PROFILES_ACTIVE=prod` and a PostgreSQL datasource.
 
 ## Getting started
 
@@ -120,7 +120,7 @@ To build the same single jar without Docker, build the web app and pass its fold
 ### 1. Start the server
 
 ```bash
-cd mockup-api-server
+cd mocklyre-server
 ./gradlew bootRun
 ```
 
@@ -134,12 +134,12 @@ In development you can sign in with:
 | `admin` | `admin123` |
 
 These credentials exist only in the `dev` profile. In any other environment the administrator gets
-a generated password, printed once in the log, or the one set in `MOCKUPAPI_ADMIN_PASSWORD`.
+a generated password, printed once in the log, or the one set in `MOCKLYRE_ADMIN_PASSWORD`.
 
 ### 2. Start the web app
 
 ```bash
-cd mockup-api-app
+cd mocklyre-app
 pnpm install
 pnpm dev
 ```
@@ -159,8 +159,8 @@ implements a growing part of them (see [The API contract](#the-api-contract)).
 ## Project structure
 
 ```
-mockup-api/
-├── mockup-api-server/          Spring Boot server
+mocklyre/
+├── mocklyre-server/          Spring Boot server
 │   └── src/main/java/.../
 │       ├── config/             security, OpenAPI, JPA auditing
 │       ├── controller/         management API (api/) and mock engine (engine/)
@@ -170,7 +170,7 @@ mockup-api/
 │       ├── dto/, mapper/       request and response models
 │       ├── validation/         custom constraints
 │       └── exception/          RFC 9457 error handling
-├── mockup-api-app/             React web app
+├── mocklyre-app/             React web app
 │   └── src/
 │       ├── app/                providers and routes
 │       ├── features/           one folder per feature (auth, projects, ...)
@@ -182,7 +182,7 @@ mockup-api/
 
 ## Development
 
-| Task | Server (`mockup-api-server`) | Web app (`mockup-api-app`) |
+| Task | Server (`mocklyre-server`) | Web app (`mocklyre-app`) |
 |---|---|---|
 | Run | `./gradlew bootRun` | `pnpm dev` |
 | Test | `./gradlew test` | `pnpm test` |
@@ -193,7 +193,7 @@ mockup-api/
 
 ### The API contract
 
-`mockup-api-app/src/lib/api/schema.d.ts` is the contract between the web app and the server. It
+`mocklyre-app/src/lib/api/schema.d.ts` is the contract between the web app and the server. It
 describes every operation the screens use, including those the server does not implement yet, and
 it is edited by hand: the server implements it, not the other way around.
 
@@ -203,8 +203,8 @@ or when the server serves one the contract does not describe. Operations still t
 listed, not reported as errors.
 
 ```bash
-cd mockup-api-server && ./gradlew build
-cd ../mockup-api-app && pnpm contract:check
+cd mocklyre-server && ./gradlew build
+cd ../mocklyre-app && pnpm contract:check
 ```
 
 CI runs the same check after the server build.

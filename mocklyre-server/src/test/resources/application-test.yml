@@ -1,0 +1,27 @@
+# Integration tests: a disposable PostgreSQL started by Testcontainers through its JDBC URL. Its
+# data lives in memory (tmpfs): it starts faster and tests that write thousands of records do not
+# wait on a slow disk, such as Docker Desktop's on Windows.
+spring:
+  datasource:
+    url: jdbc:tc:postgresql:18-alpine:///mocklyre?TC_TMPFS=/var/lib/postgresql:rw
+
+# The controllers that only exist in tests (such as /api/test) are not part of the API document.
+springdoc:
+  paths-to-exclude: /api/test/**
+
+mocklyre:
+  admin:
+    # Tests create their own users; the startup administrator would interfere with them.
+    bootstrap-enabled: false
+  sample-data:
+    enabled: false
+
+  inspector:
+    # Record requests in place, inside the test transaction
+    async: false
+
+  connectors:
+    # A fixed key, so tests never write a key file
+    secret-key: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+    timeout-ms: 5000
+    attempts: 2

@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: mockup-api-server
+        working-directory: mocklyre-server
     steps:
       - uses: actions/checkout@v7
 
@@ -38,14 +38,14 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: server-test-reports
-          path: mockup-api-server/build/reports/tests/
+          path: mocklyre-server/build/reports/tests/
 
       # Exported by the build's tests, for the contract check below.
       - name: Upload the OpenAPI document
         uses: actions/upload-artifact@v7
         with:
           name: openapi-document
-          path: mockup-api-server/build/openapi.json
+          path: mocklyre-server/build/openapi.json
           if-no-files-found: error
 
   app:
@@ -54,19 +54,19 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: mockup-api-app
+        working-directory: mocklyre-app
     steps:
       - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
         with:
-          package_json_file: mockup-api-app/package.json
+          package_json_file: mocklyre-app/package.json
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: mockup-api-app/.node-version
+          node-version-file: mocklyre-app/.node-version
           cache: pnpm
-          cache-dependency-path: mockup-api-app/pnpm-lock.yaml
+          cache-dependency-path: mocklyre-app/pnpm-lock.yaml
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -90,19 +90,19 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: mockup-api-app
+        working-directory: mocklyre-app
     steps:
       - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
         with:
-          package_json_file: mockup-api-app/package.json
+          package_json_file: mocklyre-app/package.json
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: mockup-api-app/.node-version
+          node-version-file: mocklyre-app/.node-version
           cache: pnpm
-          cache-dependency-path: mockup-api-app/pnpm-lock.yaml
+          cache-dependency-path: mocklyre-app/pnpm-lock.yaml
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -110,7 +110,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: openapi-document
-          path: mockup-api-server/build
+          path: mocklyre-server/build
 
       # Fails when an implemented operation differs from the app's contract; lists the rest.
       - name: Check the contract

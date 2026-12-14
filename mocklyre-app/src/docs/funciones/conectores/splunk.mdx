@@ -1,0 +1,72 @@
+export const description =
+  "Envía los eventos a Splunk por el HTTP Event Collector, al índice que elijas.";
+
+# Splunk HEC
+
+Splunk indexa y analiza datos de máquinas: logs, eventos y métricas. Su _HTTP Event Collector_ (HEC) recibe eventos por HTTP con un token. Con este conector, Mocklyre envía los eventos al HEC en lotes.
+
+## Qué puedes probar
+
+- Probar búsquedas, alertas y dashboards de Splunk con datos que no paran.
+- Llenar un índice de pruebas sin tocar los de producción.
+- Ensayar cómo se ven en Splunk los eventos rotos o repetidos.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Splunk HEC**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo | Qué poner                                                             |
+| ----- | --------------------------------------------------------------------- |
+| URL   | El HEC, como `http://localhost:8088` o `https://<tu-instancia>:8088`. |
+| Token | El token del HEC.                                                     |
+
+**Probar conexión** envía un evento vacío: con un token bueno, Splunk lo rechaza por vacío, no por credenciales.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Splunk HEC:
+
+| Opción     | Valor                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| Índice     | El índice donde se guardan, como `main`. El token debe poder escribir en él.                                        |
+| Formato    | JSON                                                                                                                |
+| Envío      | En lotes: por defecto 500 eventos o cada 5 segundos, lo que llegue antes. Los dos valores se cambian en el destino. |
+| Compresión | Ninguna o gzip.                                                                                                     |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada lote es un `POST` a `/services/collector/event` con un evento por línea:
+
+```json title="Una línea"
+{
+  "index": "main",
+  "sourcetype": "_json",
+  "source": "mocklyre",
+  "event": {
+    "sensorId": "hum-01",
+    "zone": "norte",
+    "humidity": 51.2,
+    "temperature": 22.4,
+    "battery": 87
+  }
+}
+```
+
+## Pruébalo en local
+
+```bash
+docker run -d --name mk-splunk -p 8000:8000 -p 8088:8088 \
+  -e SPLUNK_START_ARGS=--accept-license -e SPLUNK_GENERAL_TERMS=--accept-sgt-current-at-splunk-com \
+  -e SPLUNK_PASSWORD=s3cret123 -e SPLUNK_HEC_TOKEN=00000000-0000-0000-0000-000000000000 \
+  -e SPLUNK_HEC_SSL=false splunk/splunk:latest
+```
+
+En la conexión: URL `http://localhost:8088` y el token de arriba. En http://localhost:8000 (`admin` / `s3cret123`) busca `index=main source=mocklyre`.
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de Splunk HEC, pero todavía no se ha probado contra
+  el servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mocklyre/issues).
+</Callout>

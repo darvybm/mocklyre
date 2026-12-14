@@ -1,0 +1,67 @@
+export const description =
+  "Todo lo que se ajusta por proyecto: URL, autenticación, formato de respuestas, CORS y snapshots.";
+
+# Configuración del proyecto
+
+Cada proyecto tiene su propia configuración, en la sección **Configuración** de la consola. Afecta a todo lo que el proyecto responde.
+
+## URL del mock
+
+La dirección base del proyecto es `http://<servidor>/m/<id-público>`, con un id de ocho letras y números. **Regenerar** le da un id nuevo: la URL anterior deja de responder al instante, útil si se filtró.
+
+## Respuestas
+
+| Opción               | Valores                                                                                                   | Por defecto       |
+| -------------------- | --------------------------------------------------------------------------------------------------------- | ----------------- |
+| Formato de errores   | Problem Details (RFC 9457) o simple (`status`, `error`, `message`)                                        | Problem Details   |
+| Latencia por defecto | De 0 a 10 000 ms, para lo que no define la suya                                                           | 0 ms              |
+| Nombres de campos    | `camelCase` o `snake_case`                                                                                | `camelCase`       |
+| Paginación           | Por página, por desplazamiento o por cursor                                                               | Por página        |
+| Envoltorio           | La lista sola, u objeto con `data` y `meta`                                                               | La lista sola     |
+| Idioma de los datos  | Español (México o España), inglés (EE. UU. o Reino Unido), portugués (Brasil), francés, alemán o italiano | Español de México |
+
+El formato de errores solo cambia los errores que genera el propio mock; tus respuestas configuradas se envían como las escribiste.
+
+**Nombres de campos** convierte en las dos direcciones: con `snake_case`, un campo `publishedAt` sale como `published_at`, y un `POST` con `published_at` se guarda en `publishedAt`. Así puedes cambiar de convención sin rehacer los recursos.
+
+### Formatos de error
+
+```json
+// Problem Details
+{
+  "type": "https://mocklyre.darvybm.com/problems/not-found",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "No endpoint matches this path",
+  "instance": "/m/k3x9q2m7/libros"
+}
+```
+
+```json
+// Simple
+{ "status": 404, "error": "Not Found", "message": "No endpoint matches this path" }
+```
+
+## Autenticación
+
+Lo que el mock pide a quien lo llama. Ver [autenticación](/docs/funciones/autenticacion).
+
+## CORS
+
+Con CORS activo, el mock responde a las llamadas desde el navegador, preflight `OPTIONS` incluido. Puedes limitarlo a hasta 20 orígenes, como `https://app.ejemplo.mx`; con la lista vacía acepta cualquiera.
+
+## Conexiones
+
+Las bases de datos y brokers a los que el proyecto envía datos. Ver [conectores](/docs/funciones/conectores).
+
+## Snapshots automáticos
+
+Antes de un cambio que reemplaza muchos registros a la vez (regenerar, importar, restaurar), Mocklyre guarda un [snapshot](/docs/funciones/snapshots) automático para que puedas deshacerlo. Puedes apagarlos y elegir cuántos se conservan, de 1 a 10; los más antiguos se descartan.
+
+## Importar y exportar
+
+Lleva el proyecto entero a un archivo o tráelo de uno. Ver [importar y exportar](/docs/funciones/importar-exportar).
+
+## Zona de peligro
+
+**Eliminar el proyecto** lo borra con todo lo que contiene, y su URL deja de responder.
