@@ -8,8 +8,8 @@ import { cn } from "@/lib/cn";
 
 import type { StreamSummary } from "./api";
 import { agoLabels, NUMBER } from "./stream-format";
-import { useLiveSeries, useWidth } from "./stream-live";
-import { chartFrom, LIVE_MONITOR, type MonitorMetrics } from "./stream-monitor";
+import { useWidth } from "./stream-live";
+import { chartFrom, type MonitorMetrics } from "./stream-monitor";
 import { ChannelChip, PauseButton, PlaybackStatus, StatusLabel } from "./StreamParts";
 
 /**
@@ -26,13 +26,12 @@ export function StreamTile({
   projectId: string;
   /** The resource it reads, if any. */
   resource: { id: string; name: string } | undefined;
-  /** What the server counts for it now; with the mocks, its chart is simulated instead. */
+  /** What the server counts for it now. */
   live?: (MonitorMetrics & { chart: number[] }) | undefined;
 }) {
   const { t } = useTranslation();
   const running = stream.status === "RUNNING";
-  const simulated = useLiveSeries(stream.recent, running && !LIVE_MONITOR, stream.totalPerMinute);
-  const values = LIVE_MONITOR ? chartFrom(stream.recent, live?.chart ?? []) : simulated;
+  const values = chartFrom(stream.recent, live?.chart ?? []);
   const clients = live?.clients ?? stream.clients;
   const [chartRef, chartWidth] = useWidth();
   const Icon = isIconKey(stream.icon) ? ICONS[stream.icon] : NavStreams;
@@ -78,7 +77,7 @@ export function StreamTile({
         {chartWidth > 0 && (
           <Sparkline
             values={values}
-            labels={agoLabels(values.length, stream, t)}
+            labels={agoLabels(values.length, t)}
             formatValue={(value) => NUMBER.format(value)}
             label={t("streams.chart", { field })}
             width={chartWidth}

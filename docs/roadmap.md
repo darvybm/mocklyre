@@ -15,7 +15,7 @@ antes de construirla.
 | Editor de código real | Hecho | CodeMirror con los colores de la app, errores de JSON en el sitio y autocompletado de variables. |
 | Variables en el cuerpo | Hecho | El servidor rellena `{{request.path.*}}`, `query`, `header`, `body`, `faker.*`, `uuid` y `now`; en JSON escapa el texto y escribe `null` si falta el valor. |
 | Probar en vivo | Hecho | Drawer que evalúa la configuración actual, aunque no esté guardada: qué respuesta gana y por qué, latencia, fallos, estado, headers y cuerpo. |
-| Estadísticas de uso como línea de tendencia | Hecho | En las tarjetas del listado y en el detalle, con el reparto por respuesta. Datos de ejemplo en modo mock; el servidor guarda contadores por endpoint, día y respuesta durante 30 días. |
+| Estadísticas de uso como línea de tendencia | Hecho | En las tarjetas del listado y en el detalle, con el reparto por respuesta. El servidor guarda contadores por endpoint, día y respuesta durante 30 días. |
 
 ## Para más adelante
 
@@ -38,11 +38,6 @@ ejemplo de la Pokédex.
 ### Duplicar un proyecto
 
 Copiar un proyecto completo, con sus endpoints y respuestas, para partir de él.
-
-### Copiar como cURL en modo mock
-
-En modo mock la API falsa vive en el navegador, así que un cURL copiado no responde desde la
-terminal. Avisarlo en el menú y en el toast, y ofrecer "Probar aquí" con esa misma petición.
 
 ### Ajustes del proyecto que cada recurso puede cambiar
 
@@ -94,6 +89,6 @@ industriales). No se hace ni en frontend hasta la segunda etapa.
 
 ### Consola: siguientes pasos
 
-La consola ya envía peticiones reales al mock (en modo mock las responde el navegador), con
-historial local por proyecto y apertura desde el drawer de "Probar". Pendiente: guardar peticiones
-con nombre, variables de entorno y rellenar las credenciales reales del proyecto.
+La consola ya envía peticiones reales al mock, con historial local por proyecto y apertura desde el
+drawer de "Probar". Pendiente: guardar peticiones con nombre, variables de entorno y rellenar las
+credenciales reales del proyecto.

@@ -1,6 +1,28 @@
 import { describe, expect, it } from "vitest";
 
-import { alteredPercent, chaosProblems, exampleRun, NO_CHAOS } from "./stream-chaos";
+import { alteredPercent, chaosProblems, exampleRun, type StreamChaos } from "./stream-chaos";
+
+/** No chaos, with settings ready for when a kind is turned on. */
+const NO_CHAOS: StreamChaos = {
+  active: [],
+  duplicatePercent: 2,
+  outOfOrderPercent: 5,
+  maxDelaySeconds: 10,
+  missingPercent: 1,
+  wrongTypePercent: 1,
+  brokenJsonPercent: 1,
+  splitPercent: 5,
+  driftEveryMinutes: 60,
+  disconnectEveryMinutes: 30,
+  disconnectSeconds: 15,
+  massEveryMinutes: 120,
+  stallEveryMinutes: 10,
+  stallSeconds: 20,
+  tokenMinutes: 15,
+  rejectPercent: 10,
+  rejectStatus: 503,
+  handshakeSeconds: 3,
+};
 
 describe("chaosProblems", () => {
   it("checks only the kinds turned on", () => {

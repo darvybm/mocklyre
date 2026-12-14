@@ -554,18 +554,6 @@
     "title": "Página no encontrada",
     "description": "La dirección que buscas no existe o se ha movido."
   },
-  "mocks": {
-    "badge": "Modo mock",
-    "description": "La API responde desde el navegador con datos ficticios.",
-    "scenario": "Escenario",
-    "scenarios": {
-      "normal": "Normal",
-      "empty": "Listas vacías",
-      "server-error": "Error del servidor",
-      "slow": "Red lenta"
-    },
-    "reset": "Restablecer datos"
-  },
   "endpoints": {
     "title": "p-endpoints",
     "new": "Nuevo p-endpoint",
@@ -675,7 +663,7 @@
       "shareTitle": "Parte de las peticiones que respondió en los últimos 7 días",
       "noData": "Sin datos de uso todavía",
       "noDataLabel": "Por qué no hay datos",
-      "noDataHelp": "El servidor todavía no registra el uso de los mocks. Las estadísticas aparecerán cuando lo haga; en modo mock se muestran datos de ejemplo."
+      "noDataHelp": "No pudimos leer las estadísticas en este momento. El p-endpoint sigue respondiendo con normalidad."
     },
     "helpLabel": "Qué es un p-endpoint",
     "help": "Un p-endpoint es un endpoint personalizado (programmable endpoint): una ruta hecha a mano, con sus respuestas, reglas, escenarios y latencia. Los recursos, en cambio, generan sus endpoints CRUD solos.",

@@ -83,8 +83,7 @@ function requestFor(endpoint: EndpointSummary, auth: ConsoleAuth): ConsoleReques
 
 /**
  * Sends real requests to the project's mock API: the request with its params, headers, body,
- * auth and code on top, the response below, and the history on the side. In mock mode the mock
- * API is answered in the browser.
+ * auth and code on top, the response below, and the history on the side.
  */
 export function ConsolePage() {
   const { t } = useTranslation();

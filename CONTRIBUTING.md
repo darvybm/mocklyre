@@ -24,8 +24,7 @@ pnpm install
 pnpm dev
 ```
 
-Sign in with `admin` / `admin123` (only in the `dev` profile). The web app can also run on its
-in-browser mocks with `VITE_USE_MOCKS=true` in `mocklyre-app/.env.local`. The
+Sign in with `admin` / `admin123` (only in the `dev` profile). The
 [README](README.md#getting-started) has the details.
 
 ## Making a change
@@ -37,7 +36,7 @@ in-browser mocks with `VITE_USE_MOCKS=true` in `mocklyre-app/.env.local`. The
 3. Write code, identifiers and commit messages in English. The interface text is in Spanish and
    lives in `mocklyre-app/src/i18n/locales/es.json`.
 4. If you change an API operation, update the contract in `mocklyre-app/src/lib/api/schema.d.ts`
-   and the in-browser mocks in `mocklyre-app/src/mocks/` in the same pull request.
+   in the same pull request.
 5. Add or update tests for what you change.
 
 ## Checks

@@ -8,9 +8,9 @@ import { Select } from "@/components/ui/Select";
 import type { StreamDetail } from "./api";
 import { EventFeed } from "./EventFeed";
 import { sourceId } from "./stream-emitter";
-import { agoLabels, chartTickMs, NUMBER } from "./stream-format";
-import { ratesAround, useLiveSeries, useNow, useWidth } from "./stream-live";
-import { chartFrom, LIVE_MONITOR, type StreamLive, useStreamLive } from "./stream-monitor";
+import { agoLabels, CHART_TICK_MS, NUMBER } from "./stream-format";
+import { useWidth } from "./stream-live";
+import { chartFrom, type StreamLive, useStreamLive } from "./stream-monitor";
 import { MiniBars } from "./StreamParts";
 
 const ALL = "__all__";
@@ -67,20 +67,12 @@ function Metric({
   );
 }
 
-/** Events a second right now, moving around the stream's base rate, with its recent bars. */
+/** Events a second right now, with its recent bars. */
 function RateMetric({ stream, live }: { stream: StreamDetail; live: StreamLive | null }) {
   const { t } = useTranslation();
   const running = stream.status === "RUNNING";
-  const simulated = useLiveSeries(
-    ratesAround(stream.totalPerMinute, RATE_BARS),
-    running && !LIVE_MONITOR,
-    // A new bar a second, whatever the rate.
-    60,
-  );
   // The server counts each second; the bars read per minute.
-  const perMinute = LIVE_MONITOR
-    ? (live?.rates ?? []).slice(-RATE_BARS).map((count) => count * 60)
-    : simulated;
+  const perMinute = (live?.rates ?? []).slice(-RATE_BARS).map((count) => count * 60);
   const current = running ? (perMinute.at(-1) ?? 0) : 0;
   const perSecond = stream.totalPerMinute >= 60;
   return (
@@ -95,17 +87,10 @@ function RateMetric({ stream, live }: { stream: StreamDetail; live: StreamLive |
   );
 }
 
-/** Events sent since midnight, counted up while the stream runs. */
+/** Events sent since midnight, as the server counts them. */
 function TodayMetric({ stream, live }: { stream: StreamDetail; live: StreamLive | null }) {
   const { t } = useTranslation();
-  const running = stream.status === "RUNNING";
-  const [since] = useState(() => Date.now());
-  const now = useNow(1000, running && !LIVE_MONITOR);
-  const today = LIVE_MONITOR
-    ? (live?.metrics?.eventsToday ?? stream.eventsToday)
-    : Math.round(
-        stream.eventsToday + (stream.totalPerMinute / 60) * Math.max(0, (now - since) / 1000),
-      );
+  const today = live?.metrics?.eventsToday ?? stream.eventsToday;
   return (
     <Metric label={t("streams.liveTab.today")} value={NUMBER.format(today)}>
       {t("streams.liveTab.perHour", {
@@ -137,18 +122,8 @@ export function LiveTab({
   const index = entities.indexOf(entity);
   const live = useStreamLive(projectId, stream.id);
   // The server charts the whole stream; one entity's line is drawn from it.
-  const recent = LIVE_MONITOR ? chartFrom(stream.recent, live?.recent ?? []) : stream.recent;
-  const simulated = useLiveSeries(
-    index < 0 ? recent : seriesOf(recent, index, entities.length, count),
-    running && !LIVE_MONITOR,
-    stream.totalPerMinute,
-    `${entity}-${stream.chartField}-${stream.updatedAt}`,
-  );
-  const values = LIVE_MONITOR
-    ? index < 0
-      ? recent
-      : seriesOf(recent, index, entities.length, count)
-    : simulated;
+  const recent = chartFrom(stream.recent, live?.recent ?? []);
+  const values = index < 0 ? recent : seriesOf(recent, index, entities.length, count);
   const clients = live?.metrics?.clients ?? stream.clients;
   const [chartRef, chartWidth] = useWidth();
   const field = stream.chartField ?? t("streams.events");
@@ -156,7 +131,7 @@ export function LiveTab({
   const average = values.reduce((sum, value) => sum + value, 0) / Math.max(values.length, 1);
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const span = Math.round(((values.length - 1) * chartTickMs(stream)) / 1000);
+  const span = Math.round(((values.length - 1) * CHART_TICK_MS) / 1000);
   const ago = (seconds: number) =>
     seconds < 60
       ? t("streams.ago.seconds", { count: seconds })
@@ -220,7 +195,7 @@ export function LiveTab({
             {chartWidth > 0 && (
               <LineChart
                 values={values}
-                labels={agoLabels(values.length, stream, t)}
+                labels={agoLabels(values.length, t)}
                 formatValue={(value) => `${NUMBER.format(value)}${unit}`}
                 formatTick={(value) => NUMBER.format(value)}
                 label={t("streams.chart", { field })}

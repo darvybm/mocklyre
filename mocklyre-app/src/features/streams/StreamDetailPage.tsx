@@ -153,7 +153,7 @@ function StreamView({ stream, projectId }: { stream: StreamDetail; projectId: st
   const [confirming, setConfirming] = useState(false);
   const [exporting, setExporting] = useState(false);
   const remove = useDeleteStream(projectId, stream.id);
-  // The counts as the server has them now; with the mocks, as the stream was read.
+  // The counts as the server has them now.
   const live = useStreamLive(projectId, stream.id);
   useStatusFollowsLive(projectId, [stream], live?.metrics ? { [stream.id]: live.metrics } : {});
   const navigate = useNavigate();

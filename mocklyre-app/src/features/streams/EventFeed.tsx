@@ -9,24 +9,17 @@ import { LiveBars } from "@/components/ui/LiveBars";
 import { cn } from "@/lib/cn";
 
 import type { StreamSummary } from "./api";
-import { onSent } from "./stream-bus";
 import { brief, clock, NUMBER } from "./stream-format";
-import { prefersLessMotion } from "./stream-live";
-import { bodyOf, LIVE_MONITOR, type MonitorFrame, useStreamEvents } from "./stream-monitor";
+import { bodyOf, type MonitorFrame, useStreamEvents } from "./stream-monitor";
 
 /** Lines kept in the list, and events kept waiting to be shown. */
 const LIST_LENGTH = 60;
 const WAITING_LENGTH = 300;
-/** Events are made in small batches, and shown one a second at most so they can be read. */
-const MAKE_EVERY_MS = 500;
+/** Events show one a second at most, so they can be read. */
 const SHOW_EVERY_MS = 1000;
-const MAX_BATCH = 25;
 /** Fields shown on a line, besides the entity. */
 const LINE_FIELDS = 3;
 const ALL = "__all__";
-/** Share of events that are notices, sent when something happens, not with the rhythm. */
-const OCCASIONAL_SHARE = 0.08;
-
 /** Puts the cursor in the search box when it opens. */
 const focusOnMount = (input: HTMLInputElement | null) => {
   input?.focus();
@@ -69,43 +62,6 @@ function entitiesOf(stream: StreamSummary, field: string | null): string[] {
 }
 
 /**
- * What the next event is: now and then a notice, otherwise a regular event; null when the
- * stream has no notices and its events need no name.
- */
-function typeOf(stream: StreamSummary): string | null {
-  // Only a stream of its own fields sends notices; the others keep them for when they switch back.
-  const notices = stream.source === "FIELDS" ? stream.notices : [];
-  if (notices.length === 0) return null;
-  if (Math.random() < OCCASIONAL_SHARE) {
-    return notices[Math.floor(Math.random() * notices.length)]?.name ?? null;
-  }
-  return stream.eventName;
-}
-
-/** One event built from the stream's sample: its chart field moves and its entity changes. */
-function eventOf(
-  stream: StreamSummary,
-  seq: number,
-  entityField: string | null,
-  entities: string[],
-): FeedEvent {
-  const entity = entities.length > 0 ? entities[Math.floor(Math.random() * entities.length)] : null;
-  const type = typeOf(stream);
-  const sample = (type && stream.noticeSamples[type]) || stream.sample;
-  const body = Object.fromEntries(
-    Object.entries(sample).map(([name, value]) => {
-      if (name === stream.chartField && typeof value === "number") {
-        const spread = Math.max(Math.abs(value) * 0.05, 1);
-        return [name, Math.round((value + (Math.random() - 0.5) * 2 * spread) * 100) / 100];
-      }
-      if (name === entityField && entity) return [name, entity];
-      return [name, value];
-    }),
-  );
-  return { seq, at: new Date(), entity: entity ?? null, type, body };
-}
-
-/**
  * The events a stream sends, newest on top, as a dark terminal column. One new line a second at
  * most, so they can be read: the rest wait, counted, until asked for. It stops while the pointer
  * is over the list or when frozen, can follow one entity, and shows the event picked in full at
@@ -142,58 +98,11 @@ export function EventFeed({
   // Events not shown yet, newest first; the count goes on past the ones kept.
   const queue = useRef<FeedEvent[]>([]);
   const lastSeq = useRef(0);
-  const owed = useRef(0);
   const stopped = frozen || hovering;
   const following = entity === ALL ? entities : [entity];
 
-  // The stream as last drawn, for the timer: it restarts only when the rate or entities change.
-  const latest = useRef({ stream, entityField, total: entities.length, typeFilter, query });
-  useEffect(() => {
-    latest.current = { stream, entityField, total: entities.length, typeFilter, query };
-  });
-
-  // Makes events at the stream's rate while it runs, for the entities followed.
-  const followingKey = following.join(",");
-  const { totalPerMinute: eventsPerMinute } = stream;
-  useEffect(() => {
-    if (!running || LIVE_MONITOR || prefersLessMotion()) return undefined;
-    const followed = followingKey ? followingKey.split(",") : [];
-    const timer = setInterval(() => {
-      const {
-        stream: source,
-        entityField: field,
-        total,
-        typeFilter: only,
-        query: text,
-      } = latest.current;
-      const share = total > 0 ? followed.length / total : 1;
-      owed.current += ((eventsPerMinute * share) / 60_000) * MAKE_EVERY_MS;
-      const count = Math.floor(owed.current);
-      if (count === 0) return;
-      owed.current -= count;
-      // Events of other types are made and let go, so a type keeps its share of the rate.
-      const made = Array.from({ length: Math.min(count, MAX_BATCH) }, () =>
-        eventOf(source, 0, field, followed),
-      )
-        .filter((event) => (only === ALL || event.type === only) && matches(event, text))
-        .map((event) => {
-          lastSeq.current += 1;
-          // Fresh events, made just above: numbering them in place copies nothing.
-          return Object.assign(event, { seq: lastSeq.current });
-        })
-        .toReversed();
-      if (made.length === 0) return;
-      const kept = only === ALL && text === "" ? count : made.length;
-      queue.current = [...made, ...queue.current].slice(0, WAITING_LENGTH);
-      setWaiting((current) => current + kept);
-    }, MAKE_EVERY_MS);
-    return () => clearInterval(timer);
-  }, [running, followingKey, eventsPerMinute]);
-
-  // What the server sent, in batches: kept waiting like the simulated ones; those sent by hand
-  // go on top at once.
+  // What the server sent, in batches, waits to be shown; those sent by hand go on top at once.
   useStreamEvents(projectId, stream.id, (frames: MonitorFrame[], skipped: number) => {
-    const { typeFilter: only, query: text } = latest.current;
     const followed = new Set(following);
     const all = entity === ALL;
     const made: FeedEvent[] = [];
@@ -210,7 +119,7 @@ export function EventFeed({
         manual: frame.manual,
       };
       if (!all && (frame.source === null || !followed.has(frame.source))) continue;
-      if ((only !== ALL && event.type !== only) || !matches(event, text)) continue;
+      if ((typeFilter !== ALL && event.type !== typeFilter) || !matches(event, query)) continue;
       (frame.manual ? sent : made).push(event);
     }
     if (sent.length > 0) {
@@ -219,33 +128,10 @@ export function EventFeed({
     if (made.length === 0 && skipped === 0) return;
     queue.current = [...made.toReversed(), ...queue.current].slice(0, WAITING_LENGTH);
     setWaiting(
-      (current) => current + made.length + (all && only === ALL && text === "" ? skipped : 0),
+      (current) =>
+        current + made.length + (all && typeFilter === ALL && query === "" ? skipped : 0),
     );
   });
-
-  // An event sent by hand shows on top at once, whatever is waiting; from the server, it comes
-  // with the others.
-  const { id: streamId, typeField } = stream;
-  useEffect(
-    () =>
-      LIVE_MONITOR
-        ? undefined
-        : onSent(streamId, (body) => {
-            lastSeq.current += 1;
-            const sentEntity = entityField ? body[entityField] : undefined;
-            const type = body[typeField];
-            const sent: FeedEvent = {
-              seq: lastSeq.current,
-              at: new Date(),
-              entity: typeof sentEntity === "string" ? sentEntity : null,
-              type: typeof type === "string" ? type : null,
-              body,
-              manual: true,
-            };
-            setList((current) => [sent, ...current].slice(0, LIST_LENGTH));
-          }),
-    [streamId, typeField, entityField],
-  );
 
   // Shows the newest waiting event once a second, unless stopped.
   useEffect(() => {

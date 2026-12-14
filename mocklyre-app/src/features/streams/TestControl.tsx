@@ -9,7 +9,6 @@ import { toast } from "@/components/ui/toast";
 import { CodeEditor } from "@/features/endpoints/editor/CodeEditor";
 
 import { useForceState, useSendEvent, useStreamAction, type StreamDetail } from "./api";
-import { announceSent } from "./stream-bus";
 import { sourceId } from "./stream-emitter";
 import { NUMBER } from "./stream-format";
 
@@ -89,7 +88,6 @@ function SendEvent({ projectId, stream }: { projectId: string; stream: StreamDet
             if (!event) return;
             send.mutate(event, {
               onSuccess: (sent) => {
-                announceSent(stream.id, event);
                 toast.success(
                   t("streams.control.sent", {
                     count: sent.clients,
