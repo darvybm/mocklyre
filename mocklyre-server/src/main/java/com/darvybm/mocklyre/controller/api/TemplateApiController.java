@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "Templates", description = "Ready-made projects to start from")
+@Tag(name = "Templates", description = "Ready-made projects and pieces to start from")
 @RestController
 @RequiredArgsConstructor
 public class TemplateApiController {
@@ -28,7 +29,9 @@ public class TemplateApiController {
 
   @Operation(
       summary = "List the templates",
-      description = "The ones that come with Mocklyre, by title. With kind, only those of it.")
+      description =
+          "The ones that come with Mocklyre, by title. With kind, only those offered there:"
+              + " project, resource, endpoint, stream, webhook or scenario.")
   @GetMapping("/api/templates")
   public List<TemplateSummary> listTemplates(
       @RequestParam(required = false) @Nullable String kind) {
@@ -46,5 +49,20 @@ public class TemplateApiController {
   public ImportResponse createFromTemplate(
       @PathVariable String templateId, @Valid @RequestBody TemplateProjectRequest request) {
     return templates.createProject(templateId, request, currentUser.getCurrentUser());
+  }
+
+  @Operation(
+      summary = "Add a template to a project",
+      description =
+          "Creates the template's pieces in the project, with the values it asks for; one left out"
+              + " takes its default. A piece whose path or name is taken comes in as a copy, and"
+              + " the project's settings stay as they are. The answer is the one of importing.")
+  @ProblemResponses({400, 403, 404})
+  @PostMapping("/api/projects/{projectId}/templates/{templateId}")
+  public ImportResponse addTemplate(
+      @PathVariable UUID projectId,
+      @PathVariable String templateId,
+      @Valid @RequestBody TemplateProjectRequest request) {
+    return templates.addToProject(projectId, templateId, request, currentUser.getCurrentUser());
   }
 }

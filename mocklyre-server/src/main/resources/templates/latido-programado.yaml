@@ -1,0 +1,38 @@
+mocklyre: 1
+kind: webhook
+template:
+  id: latido-programado
+  title: Latido programado
+  description: Un aviso cada minuto para comprobar que tu app recibe, valida la firma y responde a tiempo. Llega pausado.
+  category: pruebas
+  icon: clock
+  tags: [programado, heartbeat, firma]
+  galleries: [webhook]
+  variables:
+    - key: webhookUrl
+      label: URL que lo recibe
+      default: https://example.com/webhooks/latido
+spec:
+  name: Latido
+  icon: null
+  url: "{{template.webhookUrl}}"
+  status: PAUSED
+  trigger: { kind: SCHEDULE, everySeconds: 60 }
+  content: { eventType: heartbeat, envelope: STANDARD, body: null, headers: {}, variants: [], manualData: {} }
+  delivery:
+    method: POST
+    delayMinMs: 0
+    delayMaxMs: 0
+    timeoutMs: 10000
+    retries: { enabled: true, maxAttempts: 5, initialDelaySeconds: 60, multiplier: 5.0 }
+  signature: { enabled: true, style: TIMESTAMPED, header: X-Mocklyre-Signature }
+  chaos:
+    active: []
+    duplicatePercent: 5
+    outOfOrderPercent: 10
+    delayPercent: 10
+    delayMs: 5000
+    invalidSignaturePercent: 5
+    brokenJsonPercent: 2
+    missingFieldsPercent: 5
+    burstSize: 10

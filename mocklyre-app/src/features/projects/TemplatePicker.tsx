@@ -1,6 +1,19 @@
 import { useTranslation } from "react-i18next";
 
-import { IconCard, IconCart, IconCpu, IconLock, IconStartTemplate } from "@/components/icons";
+import {
+  IconCard,
+  IconCart,
+  IconCheck,
+  IconClock,
+  IconCpu,
+  IconFile,
+  IconLock,
+  IconPulse,
+  IconSend,
+  IconStartTemplate,
+  IconUser,
+  IconWebhook,
+} from "@/components/icons";
 import { Alert } from "@/components/ui/Alert";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
@@ -10,7 +23,19 @@ import { cn } from "@/lib/cn";
 
 import type { TemplateSummary } from "./api";
 
-const TEMPLATE_ICONS = { cart: IconCart, lock: IconLock, card: IconCard, cpu: IconCpu } as const;
+const TEMPLATE_ICONS = {
+  cart: IconCart,
+  lock: IconLock,
+  card: IconCard,
+  cpu: IconCpu,
+  user: IconUser,
+  task: IconCheck,
+  post: IconFile,
+  mail: IconSend,
+  heart: IconPulse,
+  clock: IconClock,
+  bell: IconWebhook,
+} as const;
 
 function iconOf(template: TemplateSummary) {
   const icon = Object.entries(TEMPLATE_ICONS).find(([key]) => key === template.icon);
@@ -25,6 +50,7 @@ function Pieces({ template }: { template: TemplateSummary }) {
     ["endpoints", template.endpoints],
     ["streams", template.streams],
     ["webhooks", template.webhooks],
+    ["scenarios", template.scenarios],
   ] as const;
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] text-fg-subtle">
@@ -38,8 +64,8 @@ function Pieces({ template }: { template: TemplateSummary }) {
 }
 
 /**
- * The templates a new project can start from, as cards, and below the chosen one the values it
- * asks for (a store's name, a currency), each with its default already in place.
+ * Templates as cards (for a new project or a section's gallery), and below the chosen one the
+ * values it asks for (a store's name, a currency), each with its default already in place.
  */
 export function TemplatePicker({
   templates,

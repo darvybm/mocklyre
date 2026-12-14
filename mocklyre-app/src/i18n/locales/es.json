@@ -442,7 +442,9 @@
         "streams_one": "{{count}} stream",
         "streams_other": "{{count}} streams",
         "webhooks_one": "{{count}} webhook",
-        "webhooks_other": "{{count}} webhooks"
+        "webhooks_other": "{{count}} webhooks",
+        "scenarios_one": "{{count}} escenario",
+        "scenarios_other": "{{count}} escenarios"
       }
     },
     "create": {
@@ -4449,6 +4451,7 @@
     "label": "Qué puedes hacer aquí",
     "resources": {
       "api": "Simular una API REST",
+      "templates": "Empezar desde una plantilla",
       "json": "Crear desde un JSON de ejemplo",
       "data": "Guardar datos para tus p-endpoints",
       "openapi": "Importar un OpenAPI",
@@ -4456,6 +4459,7 @@
     },
     "endpoints": {
       "custom": "Diseñar una respuesta a medida",
+      "templates": "Usar una plantilla de servicio",
       "curl": "Copiar una ruta desde un cURL",
       "postman": "Traer una colección de Postman",
       "resource": "Responder con datos de un recurso",
@@ -4470,6 +4474,7 @@
     },
     "webhooks": {
       "new": "Avisar cuando algo cambie",
+      "templates": "Partir de una plantilla",
       "signature": "Verificar la firma en tu app",
       "chaos": "Probar entregas que fallan"
     },
@@ -4479,6 +4484,28 @@
       "EMPTY_DATA": "Sin datos",
       "EXPIRED_TOKEN": "Sesión caducada",
       "SALE_DAY": "Día de rebajas"
+    }
+  },
+  "templates": {
+    "gallery": {
+      "link": "Usar una plantilla",
+      "use": "Usar plantilla",
+      "adding": "Agregando…",
+      "added": "Plantilla agregada",
+      "partial_one": "{{count}} pieza no se pudo agregar",
+      "partial_other": "{{count}} piezas no se pudieron agregar",
+      "resource": {
+        "title": "Plantillas de recursos",
+        "description": "Recursos con sus campos y datos de ejemplo, listos para usar. Si ya tienes uno con la misma ruta, llega como copia."
+      },
+      "endpoint": {
+        "title": "Plantillas de p-endpoints",
+        "description": "Servicios completos, con sus rutas, reglas y errores. Si una ruta ya existe, llega como copia."
+      },
+      "webhook": {
+        "title": "Plantillas de webhooks",
+        "description": "Avisos listos para enviar a tu app. Llegan pausados: actívalos cuando tu URL esté lista."
+      }
     }
   }
 }

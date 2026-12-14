@@ -1,0 +1,119 @@
+mocklyre: 1
+kind: project
+template:
+  id: pasarela-pagos
+  title: Pagos tipo pasarela
+  description: Cobros que se guardan al crearlos, una tarjeta que siempre se rechaza, reembolsos y un webhook de pago completado.
+  category: pagos
+  icon: card
+  tags: [pagos, tarjetas, reembolsos, webhooks]
+  galleries: [project, endpoint, webhook]
+  variables:
+    - key: currency
+      label: Moneda
+      default: MXN
+      options: [MXN, USD, EUR]
+    - key: declinedCard
+      label: Tarjeta que se rechaza
+      default: "4000000000000002"
+    - key: webhookUrl
+      label: URL que recibe el webhook
+      default: https://example.com/webhooks/pagos
+spec:
+  name: Pagos
+  description: Una pasarela de pagos creada desde la plantilla.
+  settings: null
+items:
+  - kind: resource
+    spec:
+      name: Cobros
+      icon: null
+      basePath: /payments
+      operations: []
+      fields:
+            - { name: id, type: INTEGER, generator: null, args: [], required: true, unique: true, references: null }
+            - { name: amount, type: NUMBER, generator: finance.amount, args: [], required: true, unique: false, references: null }
+            - { name: currency, type: STRING, generator: fixed, args: [], value: "{{template.currency}}", required: false, unique: false, references: null }
+            - { name: customer, type: STRING, generator: internet.email, args: [], required: false, unique: false, references: null }
+            - { name: status, type: STRING, generator: oneOf, args: [completado, reembolsado], required: false, unique: false, references: null }
+            - { name: createdAt, type: DATE, generator: date.recent, args: [], required: false, unique: false, references: null }
+  - kind: endpoint
+    spec:
+      name: Crear cobro
+      description: "Guarda el cobro como completado; la tarjeta {{template.declinedCard}} responde 402."
+      collection: Pagos
+      method: POST
+      pathTemplate: /payments
+      enabled: true
+      authMode: INHERIT
+      responses:
+        - { name: Cobro creado, defaultResponse: true, statusCode: 201, contentType: application/json, rules: [],
+            source: { resourcePath: /payments, action: CREATE, key: null, filters: null, fields: null, changes: '{"amount": {{request.body.amount}}, "customer": "{{request.body.customer}}", "currency": "{{template.currency}}", "status": "completado", "createdAt": "{{now}}"}' } }
+        - name: Tarjeta rechazada
+          defaultResponse: false
+          priority: 1
+          matchMode: ALL
+          statusCode: 402
+          contentType: application/json
+          body: '{"error": "card_declined", "message": "La tarjeta fue rechazada"}'
+          rules:
+            - { source: BODY, key: $.card, operator: EQUALS, value: "{{template.declinedCard}}" }
+  - kind: endpoint
+    spec:
+      name: Un cobro
+      collection: Pagos
+      method: GET
+      pathTemplate: /payments/{id}
+      enabled: true
+      authMode: INHERIT
+      responses:
+        - { name: OK, defaultResponse: true, statusCode: 200, contentType: application/json, rules: [],
+            source: { resourcePath: /payments, action: GET, key: "{{request.path.id}}", filters: null, fields: null, changes: null } }
+  - kind: endpoint
+    spec:
+      name: Listar cobros
+      collection: Pagos
+      method: GET
+      pathTemplate: /payments
+      enabled: true
+      authMode: INHERIT
+      responses:
+        - { name: OK, defaultResponse: true, statusCode: 200, contentType: application/json, rules: [],
+            source: { resourcePath: /payments, action: LIST, key: null, filters: null, fields: null, changes: null } }
+  - kind: endpoint
+    spec:
+      name: Reembolsar cobro
+      description: Marca el cobro como reembolsado y lo devuelve.
+      collection: Pagos
+      method: POST
+      pathTemplate: /payments/{id}/refund
+      enabled: true
+      authMode: INHERIT
+      responses:
+        - { name: Reembolsado, defaultResponse: true, statusCode: 200, contentType: application/json, rules: [],
+            source: { resourcePath: /payments, action: UPDATE, key: "{{request.path.id}}", filters: null, fields: null, changes: '{"status": "reembolsado"}' } }
+  - kind: webhook
+    spec:
+      name: Pago completado
+      icon: null
+      url: "{{template.webhookUrl}}"
+      status: PAUSED
+      trigger: { kind: RESOURCE, resourcePath: /payments, events: [CREATED] }
+      content: { eventType: payment.succeeded, envelope: STANDARD, body: null, headers: {}, variants: [], manualData: {} }
+      delivery:
+        method: POST
+        delayMinMs: 0
+        delayMaxMs: 0
+        timeoutMs: 10000
+        retries: { enabled: true, maxAttempts: 5, initialDelaySeconds: 60, multiplier: 5.0 }
+      signature: { enabled: true, style: TIMESTAMPED, header: X-Mocklyre-Signature }
+      chaos:
+        active: []
+        duplicatePercent: 5
+        outOfOrderPercent: 10
+        delayPercent: 10
+        delayMs: 5000
+        invalidSignaturePercent: 5
+        brokenJsonPercent: 2
+        missingFieldsPercent: 5
+        burstSize: 10
