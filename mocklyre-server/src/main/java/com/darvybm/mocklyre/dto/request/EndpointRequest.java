@@ -25,7 +25,35 @@ public record EndpointRequest(
     @Valid @Nullable AuthSettingsRequest auth,
     @NotEmpty @Valid @Size(max = 20) List<ResponseRequest> responses,
     /** Collection that groups it in the panel; null or blank for none. */
-    @Size(max = 100) @Nullable String collection) {
+    @Size(max = 100) @Nullable String collection,
+    /** What it checks before answering: a signature, failing the first calls. Null for none. */
+    @Valid @Nullable EndpointChecks checks) {
+
+  /** An endpoint that checks nothing before answering. */
+  public EndpointRequest(
+      String name,
+      String description,
+      HttpMethod method,
+      String pathTemplate,
+      boolean enabled,
+      Instant expiresAt,
+      AuthMode authMode,
+      @Nullable AuthSettingsRequest auth,
+      List<ResponseRequest> responses,
+      @Nullable String collection) {
+    this(
+        name,
+        description,
+        method,
+        pathTemplate,
+        enabled,
+        expiresAt,
+        authMode,
+        auth,
+        responses,
+        collection,
+        null);
+  }
 
   /** An endpoint in no collection. */
   public EndpointRequest(

@@ -123,6 +123,28 @@ Cada p-endpoint elige qué credenciales pide:
 
 Si las credenciales faltan o no valen, el p-endpoint responde `401` con la cabecera `WWW-Authenticate`, en el formato de errores del proyecto.
 
+## Para tus pruebas
+
+En **Ajustes** del p-endpoint hay dos comprobaciones que sirven para probar cómo se comporta tu cliente o tu servicio:
+
+- **Comprobar firma.** Responde 401 si el header que elijas no trae el HMAC del cuerpo calculado con la clave, como firman sus avisos Stripe, GitHub o una pasarela de pagos. Eliges el algoritmo (SHA-256 por defecto, SHA-1 o SHA-512), si va en hexadecimal o Base64 y un prefijo opcional, como `sha256=`.
+- **Fallar las primeras veces.** Las primeras N llamadas responden con el estado que elijas (503 por defecto) y las siguientes responden normal. Sirve para probar reintentos. La cuenta vuelve a empezar al guardar el p-endpoint.
+
+Tus pruebas automáticas también pueden consultar qué llegó. Cada p-endpoint tiene una clave de control que va en el header `X-Control-Key`:
+
+```bash
+# Las últimas llamadas que recibió, con cuerpo, headers y query
+curl http://localhost:8080/m/k3x9q2m7/_endpoints/<id>/requests -H "X-Control-Key: ck_..."
+
+# Vuelve a empezar la cuenta de fallos
+curl -X POST http://localhost:8080/m/k3x9q2m7/_endpoints/<id>/reset -H "X-Control-Key: ck_..."
+```
+
+<Callout type="nota">
+  La clave de la firma no viaja al exportar: el p-endpoint se importa sin comprobarla y la vista
+  previa lo avisa.
+</Callout>
+
 ## Errores que genera el mock
 
 Cuando el propio mock responde con un error (ruta inexistente, p-endpoint caducado, credenciales que faltan o un fallo simulado), lo hace en el **formato de errores** del proyecto: Problem Details (RFC 9457) o uno simple con `status`, `error` y `message`. Tus respuestas configuradas se envían tal cual las escribiste.

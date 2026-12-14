@@ -367,6 +367,7 @@ function EndpointForm({
           <RouteBar publicId={publicId} error={errorOf("pathTemplate")} />
           <EndpointSettings
             projectAuthType={projectAuthType}
+            publicId={publicId}
             fieldError={(path) => errorOf(path)}
           />
         </div>

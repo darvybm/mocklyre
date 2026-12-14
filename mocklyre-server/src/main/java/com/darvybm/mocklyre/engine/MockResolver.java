@@ -55,6 +55,7 @@ public class MockResolver {
   private final Clock clock;
   private final BodyTemplate bodyTemplate;
   private final ResourceSources sources;
+  private final EndpointChecker checker;
 
   @Transactional(readOnly = true)
   public Resolution resolve(String publicId, IncomingRequest request) {
@@ -215,6 +216,11 @@ public class MockResolver {
       if (rejected.isPresent()) {
         return rejected.get();
       }
+    }
+    EndpointChecker.Refusal refusal = checker.check(endpoint, request);
+    if (refusal != null) {
+      return new Resolution.Rejected(
+          context, refusal.status(), refusal.message(), new HttpHeaders(), endpoint.getId());
     }
 
     // A scenario can leave out the latency and failures each response has of its own.

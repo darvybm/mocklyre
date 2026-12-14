@@ -72,6 +72,14 @@ public class MockEndpoint extends BaseEntity {
   @Column(length = 100)
   private String collection;
 
+  /** What it checks before answering (see EndpointChecks), as JSON; null for nothing. */
+  @Column(name = "checks")
+  private String checksJson;
+
+  /** Sent by tests in X-Control-Key to read what it received and start its checks over. */
+  @Column(name = "control_key", nullable = false, length = 40)
+  private String controlKey = ControlKeys.next();
+
   @NotNull
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 10)
