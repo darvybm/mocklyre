@@ -838,9 +838,13 @@ async function importBody(request: Request) {
     )
     .response();
   if (invalid) return invalid;
-  const parsed = parseDocument(body.content ?? "", (raw) =>
-    isAsyncApi(raw) ? fromAsyncApi(raw) : null,
-  );
+  // The mock reads Mocklyre and AsyncAPI; OpenAPI, Postman and cURL are read by the server.
+  let source: Schemas["ImportSource"] = "MOCKLYRE";
+  const parsed = parseDocument(body.content ?? "", (raw) => {
+    if (!isAsyncApi(raw)) return null;
+    source = "ASYNCAPI";
+    return fromAsyncApi(raw);
+  });
   if (!parsed.ok) {
     return problem(
       400,
@@ -850,7 +854,7 @@ async function importBody(request: Request) {
       parsed.issues.map((issue) => ({ field: issue.path || "document", message: issue.message })),
     );
   }
-  return { body, parsed };
+  return { body, parsed, source };
 }
 
 /** The project's settings as one more piece: replaced or left as they are, never copied. */
@@ -996,6 +1000,7 @@ export const portabilityHandlers = [
       );
       return HttpResponse.json({
         format: parsed.format,
+        source: read.source,
         projectName,
         items,
         warnings: [],
@@ -1025,6 +1030,7 @@ export const portabilityHandlers = [
     await apply(created.id, planned, warnings);
     return HttpResponse.json({
       format: parsed.format,
+      source: read.source,
       projectName: finalName,
       items: planned.map(toItem),
       warnings,
@@ -1051,6 +1057,7 @@ export const portabilityHandlers = [
     }
     return HttpResponse.json({
       format: parsed.format,
+      source: read.source,
       projectName: document.kind === "project" ? document.spec.name : null,
       items: [
         ...settingsItem(document, actions[SETTINGS_KEY], !body.preview),

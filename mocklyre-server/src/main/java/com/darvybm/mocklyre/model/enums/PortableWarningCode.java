@@ -7,5 +7,7 @@ public enum PortableWarningCode {
   SNAPSHOT_DROPPED,
   REPLAY_DROPPED,
   MISSING_REFERENCE,
-  PROJECT_SETTINGS
+  PROJECT_SETTINGS,
+  /** An operation of another format that has no place in Mocklyre, such as HEAD /pets. */
+  SKIPPED_OPERATION
 }

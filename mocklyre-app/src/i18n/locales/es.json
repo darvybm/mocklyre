@@ -3901,18 +3901,35 @@
     "import": {
       "title": "Importar",
       "projectTitle": "Importar un proyecto",
-      "description": "Un archivo de Mocklyre, con una pieza o un proyecto entero, o un documento AsyncAPI. Antes de aplicar nada verás qué se crea.",
-      "projectDescription": "Se crea un proyecto nuevo con todo lo que trae el archivo.",
+      "description": "Un archivo de Mocklyre, un OpenAPI o Swagger, una colección de Postman, un documento AsyncAPI o un comando cURL: se reconoce solo. Antes de aplicar nada verás qué se crea.",
+      "projectDescription": "Se crea un proyecto nuevo con todo lo que trae: un archivo de Mocklyre, un OpenAPI o Swagger, una colección de Postman, un AsyncAPI o un comando cURL.",
       "drop": "Arrastra un archivo o haz clic para elegirlo",
-      "formats": "JSON o YAML exportado desde Mocklyre, o un documento AsyncAPI",
-      "paste": "O pega el contenido",
+      "formats": "JSON o YAML de Mocklyre, OpenAPI, Swagger, Postman o AsyncAPI",
+      "paste": "O pega el contenido o un comando cURL",
       "review": "Revisar",
       "back": "Atrás",
-      "unreadable": "El contenido no es un archivo de Mocklyre ni un documento AsyncAPI.",
-      "summary_one": "El archivo trae {{count}} pieza en {{format}}.",
-      "summary_other": "El archivo trae {{count}} piezas en {{format}}.",
-      "summaryProject_one": "Proyecto «{{name}}»: {{count}} pieza en {{format}}.",
-      "summaryProject_other": "Proyecto «{{name}}»: {{count}} piezas en {{format}}.",
+      "unreadable": "No reconocemos el contenido: debe ser un archivo de Mocklyre, OpenAPI, Swagger, Postman o AsyncAPI, o un comando cURL.",
+      "summary_one": "Leído como {{source}}: trae {{count}} pieza.",
+      "summary_other": "Leído como {{source}}: trae {{count}} piezas.",
+      "summaryProject_one": "Proyecto «{{name}}», leído como {{source}}: {{count}} pieza.",
+      "summaryProject_other": "Proyecto «{{name}}», leído como {{source}}: {{count}} piezas.",
+      "sources": {
+        "MOCKLYRE": "Mocklyre ({{format}})",
+        "ASYNCAPI": "AsyncAPI",
+        "OPENAPI": "OpenAPI",
+        "SWAGGER": "Swagger 2.0",
+        "POSTMAN": "colección de Postman",
+        "CURL": "cURL"
+      },
+      "curlResponse": "Respuesta del endpoint",
+      "curlResponseHelp": "Pega la respuesta real del comando y el endpoint la devolverá. Sin ella responde 200 con {}.",
+      "curlResponseHelpLabel": "Qué respuesta usa",
+      "placeholders": {
+        "mocklyre": "mocklyre: 1\nkind: resource\nspec:\n  name: …",
+        "openapi": "openapi: 3.1.0\ninfo:\n  title: …\npaths:\n  /usuarios: …",
+        "postman": "{\n  \"info\": { \"name\": … },\n  \"item\": [ … ]\n}",
+        "curl": "curl https://api.ejemplo.com/v1/usuarios/42"
+      },
       "settings": "Ajustes del proyecto",
       "exists": "Ya existe",
       "actionFor": "Qué hacer con {{name}}",
@@ -3943,7 +3960,8 @@
       "SNAPSHOT_DROPPED": "El escenario «{{item}}» usaba un snapshot, que no viaja en el archivo: queda sin datos propios.",
       "REPLAY_DROPPED": "El stream «{{item}}» reproducía un archivo, que no viaja: se exporta con sus propios campos.",
       "MISSING_REFERENCE": "«{{item}}» apunta a «{{detail}}», que no existe en el proyecto: esa parte se dejó fuera.",
-      "PROJECT_SETTINGS": "Los ajustes del proyecto no se cambiaron."
+      "PROJECT_SETTINGS": "Los ajustes del proyecto no se cambiaron.",
+      "SKIPPED_OPERATION": "«{{item}}» no se importó: Mocklyre no responde ese método."
     }
   },
   "docs": {

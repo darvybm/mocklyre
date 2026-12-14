@@ -12,10 +12,12 @@ import com.darvybm.mocklyre.dto.response.PortableWarning;
 import com.darvybm.mocklyre.dto.response.ProjectResponse;
 import com.darvybm.mocklyre.dto.response.StreamDetailResponse;
 import com.darvybm.mocklyre.dto.response.StreamSummaryResponse;
+import com.darvybm.mocklyre.exception.InvalidFieldsException;
 import com.darvybm.mocklyre.exception.ResourceNotFoundException;
 import com.darvybm.mocklyre.model.entity.Project;
 import com.darvybm.mocklyre.model.entity.User;
 import com.darvybm.mocklyre.model.enums.ImportAction;
+import com.darvybm.mocklyre.model.enums.ImportSource;
 import com.darvybm.mocklyre.model.enums.PortableFormat;
 import com.darvybm.mocklyre.model.enums.PortableKind;
 import com.darvybm.mocklyre.model.enums.PortableStandard;
@@ -68,6 +70,9 @@ public class PortabilityService {
   private final ProjectExporter exporter;
   private final ProjectImporter importer;
   private final AsyncApi asyncApi;
+  private final OpenApiImport openApi;
+  private final PostmanImport postman;
+  private final CurlImport curl;
   private final PortableText text;
   private final JsonMapper mapper;
 
@@ -205,10 +210,30 @@ public class PortabilityService {
 
   // ------------------------------------------------------------------ import
 
-  /** Reads a document of Mocklyre or AsyncAPI, failing with every problem of its envelope. */
-  private record Parsed(PortableFormat format, PortableDocument document) {}
+  /**
+   * A document read and, when it is of another format, translated: the pieces it holds and what had
+   * no place in them.
+   */
+  private record Parsed(
+      PortableFormat format,
+      ImportSource source,
+      PortableDocument document,
+      List<PortableWarning> warnings) {}
 
   private Parsed parse(String content) {
+    return parse(content, null);
+  }
+
+  /** {@code response} is the body of the endpoints of a cURL command; null for {}. */
+  private Parsed parse(String content, @Nullable String response) {
+    if (CurlImport.isCurl(content)) {
+      Translated translated = curl.translate(content, response);
+      if (translated.document().pieces().isEmpty()) {
+        throw InvalidFieldsException.of("content", "has no cURL command with a URL");
+      }
+      return new Parsed(
+          PortableFormat.JSON, ImportSource.CURL, translated.document(), translated.warnings());
+    }
     return parsed(text.read(content));
   }
 
@@ -217,11 +242,28 @@ public class PortabilityService {
     return parsed(text.readFile(file, spools));
   }
 
+  /** Told apart by content: AsyncAPI, OpenAPI or Swagger, Postman, or Mocklyre's own. */
   private Parsed parsed(Read read) {
     JsonNode tree = read.tree();
-    PortableDocument document =
-        AsyncApi.isAsyncApi(tree) ? asyncApi.streams(tree) : PortableDocument.of(tree);
-    return new Parsed(read.format(), document);
+    if (AsyncApi.isAsyncApi(tree)) {
+      return new Parsed(read.format(), ImportSource.ASYNCAPI, asyncApi.streams(tree), List.of());
+    }
+    Translated translated = null;
+    ImportSource source = ImportSource.MOCKLYRE;
+    if (OpenApiImport.isOpenApi(tree)) {
+      translated = openApi.translate(tree);
+      source = OpenApiImport.isSwagger(tree) ? ImportSource.SWAGGER : ImportSource.OPENAPI;
+    } else if (PostmanImport.isPostman(tree)) {
+      translated = postman.translate(tree);
+      source = ImportSource.POSTMAN;
+    }
+    if (translated == null) {
+      return new Parsed(read.format(), source, PortableDocument.of(tree), List.of());
+    }
+    if (translated.document().pieces().isEmpty()) {
+      throw InvalidFieldsException.of("document", "has no operation Mocklyre can serve");
+    }
+    return new Parsed(read.format(), source, translated.document(), translated.warnings());
   }
 
   /** Into a project that exists: each piece created, copied, replaced or left out. */
@@ -229,7 +271,12 @@ public class PortabilityService {
     projectService.getOwnedProject(projectId, owner);
     try (RecordSpools spools = RecordSpools.none(mapper)) {
       return importInto(
-          projectId, parse(request.content()), spools, request.preview(), request.actions(), owner);
+          projectId,
+          parse(request.content(), request.response()),
+          spools,
+          request.preview(),
+          request.actions(),
+          owner);
     }
   }
 
@@ -259,7 +306,7 @@ public class PortabilityService {
       User owner) {
     PortableDocument document = parsed.document();
     List<Planned> planned = importer.plan(projectId, document.pieces(), actions);
-    List<PortableWarning> warnings = new ArrayList<>();
+    List<PortableWarning> warnings = new ArrayList<>(parsed.warnings());
     boolean settings = document.project() != null && document.project().path("settings").isObject();
     ImportAction settingsAction =
         actions.get(SETTINGS_KEY) == ImportAction.REPLACE
@@ -292,6 +339,7 @@ public class PortabilityService {
     planned.stream().map(Planned::item).forEach(items::add);
     return new ImportResponse(
         parsed.format(),
+        parsed.source(),
         document.project() == null ? null : PortableDocument.text(document.project(), "name"),
         items,
         warnings,
@@ -302,7 +350,11 @@ public class PortabilityService {
   public ImportResponse importProject(ImportRequest request, User owner) {
     try (RecordSpools spools = RecordSpools.none(mapper)) {
       return importProject(
-          parse(request.content()), spools, request.preview(), request.actions(), owner);
+          parse(request.content(), request.response()),
+          spools,
+          request.preview(),
+          request.actions(),
+          owner);
     }
   }
 
@@ -340,7 +392,8 @@ public class PortabilityService {
                       null,
                       null))
               .toList();
-      return new ImportResponse(parsed.format(), projectName, items, List.of(), null);
+      return new ImportResponse(
+          parsed.format(), parsed.source(), projectName, items, parsed.warnings(), null);
     }
     String finalName = freeName(projectName, owner);
     ProjectResponse created =
@@ -351,7 +404,7 @@ public class PortabilityService {
                 spec == null ? null : colorOf(spec),
                 spec == null ? null : optionalText(spec, "icon")),
             owner);
-    List<PortableWarning> warnings = new ArrayList<>();
+    List<PortableWarning> warnings = new ArrayList<>(parsed.warnings());
     if (spec != null && spec.path("settings").isObject()) {
       applySettings(created.id(), spec, owner, warnings);
     }
@@ -359,6 +412,7 @@ public class PortabilityService {
     importer.apply(created.id(), owner, planned, warnings, spools);
     return new ImportResponse(
         parsed.format(),
+        parsed.source(),
         finalName,
         planned.stream().map(Planned::item).toList(),
         warnings,

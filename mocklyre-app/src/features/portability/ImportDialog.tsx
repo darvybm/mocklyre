@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
+import { HelpHint } from "@/components/ui/HelpHint";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { toast } from "@/components/ui/toast";
@@ -103,24 +104,31 @@ function PieceRow({
   );
 }
 
-/**
- * Imports a Mocklyre document, from a file or pasted: first what it holds and what would happen
- * to each piece, chosen one by one, then the outcome. Without a project id it creates a project.
- */
 /** Largest file shown in the editor; a larger one is sent as it is, without reading it here. */
 const SHOWN_MAX = 1_000_000;
 
+/** What the user said they bring, which only changes the example in the editor. */
+export type ImportHint = "mocklyre" | "openapi" | "postman" | "curl";
+
+/**
+ * Imports a document, from a file or pasted: Mocklyre's own, OpenAPI or Swagger, a Postman
+ * collection, AsyncAPI or a cURL command, told apart by the server. First what it holds and what
+ * would happen to each piece, chosen one by one, then the outcome. Without a project id it creates
+ * a project.
+ */
 export function ImportDialog({
   projectId,
   open,
   onOpenChange,
   onImported,
+  hint = "mocklyre",
 }: {
   projectId: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** After importing, such as to open the project created. */
   onImported?: (response: ImportResponse) => void;
+  hint?: ImportHint;
 }) {
   const { t } = useTranslation();
   const importer = useImport(projectId);
@@ -133,6 +141,8 @@ export function ImportDialog({
   const [plan, setPlan] = useState<ImportResponse>();
   const [actions, setActions] = useState<Record<string, ImportAction>>({});
   const [outcome, setOutcome] = useState<ImportResponse>();
+  // A cURL command's endpoint answers this body; empty for {}.
+  const [curlBody, setCurlBody] = useState("");
 
   const reset = () => {
     setContent("");
@@ -142,6 +152,7 @@ export function ImportDialog({
     setPlan(undefined);
     setActions({});
     setOutcome(undefined);
+    setCurlBody("");
   };
   const close = (next: boolean) => {
     onOpenChange(next);
@@ -183,7 +194,7 @@ export function ImportDialog({
 
   const run = () =>
     importer.mutate(
-      { content, preview: false, actions, file: largeFile },
+      { content, preview: false, actions, file: largeFile, response: curlBody || null },
       {
         onSuccess: (response) => {
           onImported?.(response);
@@ -263,17 +274,18 @@ export function ImportDialog({
         ) : plan ? (
           <div className="flex flex-col gap-4">
             <p className="text-sm text-fg-muted">
-              {plan.projectName
+              {plan.projectName && plan.source !== "CURL"
                 ? t("portability.import.summaryProject", {
                     name: plan.projectName,
                     count: plan.items.length,
-                    format: plan.format,
+                    source: t(`portability.import.sources.${plan.source}`, { format: plan.format }),
                   })
                 : t("portability.import.summary", {
                     count: plan.items.length,
-                    format: plan.format,
+                    source: t(`portability.import.sources.${plan.source}`, { format: plan.format }),
                   })}
             </p>
+            <Warnings warnings={plan.warnings} />
             <ul className="flex flex-col divide-y divide-line">
               {plan.items.map((item) => (
                 <PieceRow
@@ -286,6 +298,27 @@ export function ImportDialog({
                 />
               ))}
             </ul>
+            {plan.source === "CURL" && (
+              <div className="flex flex-col gap-1.5">
+                <span className="flex items-center gap-1.5">
+                  <label htmlFor="import-response" className="text-sm font-medium">
+                    {t("portability.import.curlResponse")}
+                  </label>
+                  <HelpHint label={t("portability.import.curlResponseHelpLabel")}>
+                    {t("portability.import.curlResponseHelp")}
+                  </HelpHint>
+                </span>
+                <Textarea
+                  id="import-response"
+                  rows={5}
+                  value={curlBody}
+                  onChange={(event) => setCurlBody(event.target.value)}
+                  placeholder="{}"
+                  className="font-mono text-xs"
+                  spellCheck={false}
+                />
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-4">
@@ -341,7 +374,7 @@ export function ImportDialog({
                   setFileName(undefined);
                   setIssues([]);
                 }}
-                placeholder={"mocklyre: 1\nkind: resource\nspec:\n  name: …"}
+                placeholder={t(`portability.import.placeholders.${hint}`)}
                 className="font-mono text-xs"
                 spellCheck={false}
               />

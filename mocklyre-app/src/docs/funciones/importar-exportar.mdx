@@ -50,3 +50,22 @@ Los archivos grandes se leen por partes mientras llegan, así que su tamaño no 
   Para los registros de un solo recurso, usa **Importar** en su pestaña **Datos**: reemplaza la
   lista o añade al final. Ver [recursos](/docs/funciones/recursos#datos).
 </Callout>
+
+### Desde OpenAPI, Postman o cURL
+
+El mismo diálogo lee otros formatos y los reconoce solo; la vista previa dice cómo lo leyó. Desde **p-endpoints**, el menú **Importar** ofrece cada uno, y también sirven para crear un proyecto nuevo.
+
+| Formato                   | Qué se crea                                                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenAPI 3.x y Swagger 2.0 | Un p-endpoint por operación, con el ejemplo del documento o uno generado desde su esquema. Cada etiqueta (tag) se vuelve una colección            |
+| Colección de Postman v2.x | Un p-endpoint por petición, que responde sus ejemplos guardados. Las carpetas se vuelven colecciones; las anidadas se unen como «Pedidos / Admin» |
+| Comando cURL              | Un p-endpoint con el método y la ruta del comando, que responde 200 con `{}` o con la respuesta que pegues en la vista previa                     |
+
+Cuando un OpenAPI describe una lista y sus registros con el mismo esquema, como `GET /pets` y `GET /pets/{petId}`, Mocklyre crea un **recurso solo de datos** y p-endpoints que lo leen y lo cambian: lo que crees con `POST /pets` aparece después en `GET /pets/{id}`, como en la API real.
+
+La primera respuesta de éxito es la de siempre. Las demás que el documento describe (un 404, un 422) responden cuando la petición envía el header `Prefer: code=404`.
+
+<Callout type="nota">
+  Los métodos que Mocklyre no responde, como `HEAD` u `OPTIONS`, se dejan fuera y la vista previa lo
+  avisa.
+</Callout>

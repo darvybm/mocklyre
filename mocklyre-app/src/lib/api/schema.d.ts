@@ -3185,7 +3185,7 @@ export interface components {
          */
         ImportAction: "CREATE" | "COPY" | "REPLACE" | "SKIP";
         ImportRequest: {
-            /** @description The document, as JSON or YAML text. */
+            /** @description The document, as JSON or YAML text, or a cURL command. */
             content: string;
             /** @description True to only tell what would happen, changing nothing. */
             preview: boolean;
@@ -3193,6 +3193,8 @@ export interface components {
             actions: {
                 [key: string]: components["schemas"]["ImportAction"];
             };
+            /** @description A cURL command only: the body its endpoint answers, such as the real response pasted; null or empty for {}. */
+            response?: string | null;
         };
         /**
          * @description Something the document could not carry or the import could not do, such as
@@ -3200,12 +3202,14 @@ export interface components {
          */
         PortableWarning: {
             /** @enum {string} */
-            code: "SECRETS_REMOVED" | "AUTH_REMOVED" | "SNAPSHOT_DROPPED" | "REPLAY_DROPPED" | "MISSING_REFERENCE" | "PROJECT_SETTINGS";
+            code: "SECRETS_REMOVED" | "AUTH_REMOVED" | "SNAPSHOT_DROPPED" | "REPLAY_DROPPED" | "MISSING_REFERENCE" | "PROJECT_SETTINGS" | "SKIPPED_OPERATION";
             /** @description The piece it is about, as its kind and path or name; null for the document. */
             item: string | null;
             /** @description What is missing, such as a connection's name. */
             detail: string | null;
         };
+        /** @enum {string} */
+        ImportSource: "MOCKLYRE" | "ASYNCAPI" | "OPENAPI" | "SWAGGER" | "POSTMAN" | "CURL";
         ImportItem: {
             /** @description Stable within the document, such as "resource:/captures". */
             key: string;
@@ -3231,6 +3235,8 @@ export interface components {
         };
         ImportResponse: {
             format: components["schemas"]["PortableFormat"];
+            /** @description What the document was written as, told apart by its content. */
+            source: components["schemas"]["ImportSource"];
             /** @description The document's project, when it carries one. */
             projectName: string | null;
             items: components["schemas"]["ImportItem"][];

@@ -43,40 +43,6 @@ public class AsyncApi {
   private static final String ARRAY = "array";
   private static final String PROPERTIES = "properties";
   private static final String EVENTS_PER_MINUTE = "x-mocklyre-events-per-minute";
-  private static final int MAX_REF_DEPTH = 20;
-  private static final int MAX_FIELD_DEPTH = 10;
-
-  /** Fake data for well-known field names, as the app picks it when it makes fields. */
-  private static final List<NameGenerator> BY_NAME =
-      List.of(
-          new NameGenerator("^e?-?mail$|email", "internet.email", FieldType.STRING),
-          new NameGenerator("phone|telefono|tel$", "phone.number", FieldType.STRING),
-          new NameGenerator("^first_?name$|^nombre$", "person.firstName", FieldType.STRING),
-          new NameGenerator("^last_?name$|^apellido$", "person.lastName", FieldType.STRING),
-          new NameGenerator("^(full_?)?name$", "person.fullName", FieldType.STRING),
-          new NameGenerator("user_?name", "internet.username", FieldType.STRING),
-          new NameGenerator(
-              "avatar|image|photo|picture|imagen|foto", "image.url", FieldType.STRING),
-          new NameGenerator("url|website|link", "internet.url", FieldType.STRING),
-          new NameGenerator("city|ciudad", "location.city", FieldType.STRING),
-          new NameGenerator("country|pais", "location.country", FieldType.STRING),
-          new NameGenerator("address|direccion", "location.streetAddress", FieldType.STRING),
-          new NameGenerator("title|titulo", "lorem.sentence", FieldType.STRING),
-          new NameGenerator(
-              "description|descripcion|bio|body|content", "lorem.paragraph", FieldType.STRING),
-          new NameGenerator("price|precio|amount|monto|total", "commerce.price", FieldType.NUMBER),
-          new NameGenerator("company|empresa", "company.name", FieldType.STRING),
-          new NameGenerator("color", "color.human", FieldType.STRING),
-          new NameGenerator("birth|nacimiento", "date.birthdate", FieldType.DATE),
-          new NameGenerator("(created|updated|deleted)_?at$|^fecha", "date.recent", FieldType.DATE),
-          new NameGenerator(
-              "^(age|edad|count|quantity|cantidad|stock)$", "number.int", FieldType.INTEGER));
-
-  private record NameGenerator(Pattern pattern, String key, FieldType type) {
-    NameGenerator(String regex, String key, FieldType type) {
-      this(Pattern.compile(regex, Pattern.CASE_INSENSITIVE), key, type);
-    }
-  }
 
   private final JsonMapper mapper;
 
@@ -270,7 +236,7 @@ public class AsyncApi {
    * with fields from its message's schema, ready for the usual import review.
    */
   public PortableDocument streams(JsonNode document) {
-    Resolver resolve = new Resolver(document);
+    SchemaFields resolve = new SchemaFields(mapper, document);
     List<Found> found =
         document.path("asyncapi").asString().startsWith("2.")
             ? channels2(document, resolve)
@@ -293,8 +259,8 @@ public class AsyncApi {
     return new PortableDocument(project, pieces);
   }
 
-  private ObjectNode stream(Found channel, Resolver resolve) {
-    ObjectNode root = field("", resolve.apply(channel.payload()), true, resolve, 0);
+  private ObjectNode stream(Found channel, SchemaFields resolve) {
+    ObjectNode root = resolve.field("", channel.payload(), true, 0);
     ArrayNode fields;
     if (root.path(TYPE).asString().equals(FieldType.OBJECT.name())
         && root.path("fields").isArray()
@@ -304,7 +270,7 @@ public class AsyncApi {
       fields = mapper.createArrayNode();
       String type = root.path(TYPE).asString();
       fields.add(
-          newField(
+          resolve.newField(
               "value",
               type.equals(FieldType.OBJECT.name()) ? FieldType.STRING : FieldType.valueOf(type),
               true));
@@ -353,22 +319,22 @@ public class AsyncApi {
   }
 
   /** The channels of a 3.x document, with the payload of their first message. */
-  private List<Found> channels3(JsonNode document, Resolver resolve) {
+  private List<Found> channels3(JsonNode document, SchemaFields resolve) {
     JsonNode servers = document.path("servers");
     List<Found> found = new ArrayList<>();
     document
         .path("channels")
         .properties()
         .forEach(entry -> {
-          JsonNode channel = resolve.apply(entry.getValue());
+          JsonNode channel = resolve.resolve(entry.getValue());
           JsonNode messages = channel.path("messages");
           JsonNode message =
               messages.isObject() && !messages.isEmpty()
-                  ? resolve.apply(messages.values().iterator().next())
+                  ? resolve.resolve(messages.values().iterator().next())
                   : mapper.missingNode();
           JsonNode server =
               channel.path("servers").isArray() && !channel.path("servers").isEmpty()
-                  ? resolve.apply(channel.path("servers").get(0))
+                  ? resolve.resolve(channel.path("servers").get(0))
                   : servers.isObject() && !servers.isEmpty()
                       ? servers.values().iterator().next()
                       : mapper.missingNode();
@@ -390,7 +356,7 @@ public class AsyncApi {
   /**
    * The channels of a 2.x document: the key is the address, the message hangs from an operation.
    */
-  private List<Found> channels2(JsonNode document, Resolver resolve) {
+  private List<Found> channels2(JsonNode document, SchemaFields resolve) {
     JsonNode servers = document.path("servers");
     JsonNode first =
         servers.isObject() && !servers.isEmpty()
@@ -403,13 +369,13 @@ public class AsyncApi {
         .properties()
         .forEach(entry -> {
           String address = entry.getKey();
-          JsonNode channel = resolve.apply(entry.getValue());
+          JsonNode channel = resolve.resolve(entry.getValue());
           JsonNode operation =
-              resolve.apply(
+              resolve.resolve(
                   channel.has("subscribe") ? channel.get("subscribe") : channel.path("publish"));
-          JsonNode message = resolve.apply(operation.path("message"));
+          JsonNode message = resolve.resolve(operation.path("message"));
           if (message.path("oneOf").isArray() && !message.path("oneOf").isEmpty()) {
-            message = resolve.apply(message.path("oneOf").get(0));
+            message = resolve.resolve(message.path("oneOf").get(0));
           }
           found.add(
               new Found(
@@ -434,168 +400,5 @@ public class AsyncApi {
             .replaceAll("/{2,}", "/")
             .replaceAll("^[/-]+|[/-]+$", "");
     return cleaned.isEmpty() ? "/eventos" : "/" + cleaned;
-  }
-
-  /** A field from a JSON Schema property: its type, the values it can take, nested fields. */
-  private ObjectNode field(
-      String name, JsonNode raw, boolean required, Resolver resolve, int depth) {
-    JsonNode schema = resolve.apply(raw);
-    if (schema.has("const")) {
-      JsonNode value = schema.get("const");
-      ObjectNode field = newField(name, typeOfValue(value), required);
-      field.put("generator", FIXED);
-      field.set("value", value);
-      return field;
-    }
-    JsonNode values = schema.path("enum");
-    if (values.isArray() && !values.isEmpty()) {
-      ArrayNode args = mapper.createArrayNode();
-      boolean numbers = true;
-      boolean integers = true;
-      for (JsonNode value : values) {
-        if (value.isString() || value.isNumber()) {
-          args.add(value);
-          numbers &= value.isNumber();
-          integers &= value.isIntegralNumber();
-        }
-      }
-      FieldType type =
-          numbers && !args.isEmpty()
-              ? (integers ? FieldType.INTEGER : FieldType.NUMBER)
-              : FieldType.STRING;
-      ObjectNode field = newField(name, type, required);
-      field.put("generator", ONE_OF);
-      field.set("args", args);
-      return field;
-    }
-    String type = typeOf(schema);
-    switch (type) {
-      case INTEGER -> {
-        return withGenerator(newField(name, FieldType.INTEGER, required), name, FieldType.INTEGER);
-      }
-      case NUMBER -> {
-        return withGenerator(newField(name, FieldType.NUMBER, required), name, FieldType.NUMBER);
-      }
-      case "boolean" -> {
-        return newField(name, FieldType.BOOLEAN, required);
-      }
-      case OBJECT -> {
-        ObjectNode field = newField(name, FieldType.OBJECT, required);
-        ArrayNode nested = field.putArray("fields");
-        if (depth < MAX_FIELD_DEPTH) {
-          Set<String> needed = new HashSet<>();
-          schema.path("required").forEach(key -> needed.add(key.asString()));
-          schema
-              .path(PROPERTIES)
-              .properties()
-              .forEach(entry ->
-                  nested.add(
-                      field(
-                          entry.getKey(),
-                          entry.getValue(),
-                          needed.contains(entry.getKey()),
-                          resolve,
-                          depth + 1)));
-        }
-        return field;
-      }
-      case ARRAY -> {
-        int min = schema.path("minItems").isNumber() ? schema.path("minItems").asInt() : 1;
-        int max =
-            schema.path("maxItems").isNumber() ? schema.path("maxItems").asInt() : Math.max(min, 3);
-        ObjectNode field = newField(name, FieldType.ARRAY, required);
-        field.putArray("args").add(min).add(max);
-        field.set(
-            "items",
-            depth < MAX_FIELD_DEPTH
-                ? field("", schema.path("items"), true, resolve, depth + 1)
-                : newField("", FieldType.STRING, true));
-        return field;
-      }
-      default -> {
-        String format = schema.path("format").asString("");
-        if (format.equals("uuid")) {
-          return newField(name, FieldType.UUID, required);
-        }
-        if (format.equals("date-time") || format.equals("date")) {
-          return newField(name, FieldType.DATE, required);
-        }
-        return withGenerator(newField(name, FieldType.STRING, required), name, FieldType.STRING);
-      }
-    }
-  }
-
-  /** The schema's type; with a list of types, the first that is not null. */
-  private static String typeOf(JsonNode schema) {
-    JsonNode type = schema.path(TYPE);
-    if (type.isArray()) {
-      for (JsonNode candidate : type) {
-        if (candidate.isString() && !candidate.asString().equals("null")) {
-          return candidate.asString();
-        }
-      }
-      return "";
-    }
-    return type.isString() ? type.asString() : "";
-  }
-
-  private static FieldType typeOfValue(JsonNode value) {
-    if (value.isBoolean()) {
-      return FieldType.BOOLEAN;
-    }
-    if (value.isNumber()) {
-      return value.isIntegralNumber() ? FieldType.INTEGER : FieldType.NUMBER;
-    }
-    return FieldType.STRING;
-  }
-
-  /** A field with the defaults for everything not given, as the app makes a new one. */
-  private ObjectNode newField(String name, FieldType type, boolean required) {
-    ObjectNode field = mapper.createObjectNode();
-    field.put("name", name);
-    field.put(TYPE, type.name());
-    field.putNull("generator");
-    field.putArray("args");
-    field.put("required", required);
-    field.put("unique", false);
-    field.putNull("references");
-    return field;
-  }
-
-  /** The fake data generator that suits a field by its name and type, if one does. */
-  private static ObjectNode withGenerator(ObjectNode field, String name, FieldType type) {
-    BY_NAME.stream()
-        .filter(candidate -> candidate.type() == type && candidate.pattern().matcher(name).find())
-        .findFirst()
-        .ifPresent(candidate -> field.put("generator", candidate.key()));
-    return field;
-  }
-
-  /** Follows local "$ref"s such as "#/components/schemas/Order"; anything else stays as it is. */
-  private final class Resolver {
-    private final JsonNode document;
-
-    Resolver(JsonNode document) {
-      this.document = document;
-    }
-
-    JsonNode apply(JsonNode value) {
-      JsonNode current = value;
-      for (int depth = 0; depth <= MAX_REF_DEPTH; depth++) {
-        if (!current.isObject() || !current.path("$ref").isString()) {
-          return current;
-        }
-        String ref = current.path("$ref").asString();
-        if (!ref.startsWith("#/")) {
-          return mapper.createObjectNode();
-        }
-        JsonNode target = document;
-        for (String part : ref.substring(2).split("/", -1)) {
-          target = target.path(part.replace("~1", "/").replace("~0", "~"));
-        }
-        current = target;
-      }
-      return mapper.createObjectNode();
-    }
   }
 }
