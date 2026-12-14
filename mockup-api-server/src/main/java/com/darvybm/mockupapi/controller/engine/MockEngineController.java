@@ -1,6 +1,7 @@
 package com.darvybm.mockupapi.controller.engine;
 
 import com.darvybm.mockupapi.engine.EngineErrors;
+import com.darvybm.mockupapi.engine.EngineResponse;
 import com.darvybm.mockupapi.engine.MockEngine;
 import com.darvybm.mockupapi.model.enums.ErrorFormat;
 import jakarta.servlet.http.HttpServletRequest;
@@ -8,6 +9,7 @@ import java.io.IOException;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,7 +28,7 @@ public class MockEngineController {
   private final MockRequestAdapter adapter;
 
   @RequestMapping({"/m/{publicId}", "/m/{publicId}/**"})
-  public ResponseEntity<byte[]> handle(HttpServletRequest request) throws IOException {
+  public @Nullable ResponseEntity<byte[]> handle(HttpServletRequest request) throws IOException {
     MockRequestAdapter.Target target = adapter.target(request).orElseThrow();
     byte[] body = request.getInputStream().readNBytes(MAX_BODY_BYTES + 1);
     if (body.length > MAX_BODY_BYTES) {
@@ -37,8 +39,13 @@ public class MockEngineController {
               ErrorFormat.PROBLEM_DETAILS,
               request.getRequestURI()));
     }
-    return adapter.toEntity(
-        engine.handle(target.publicId(), adapter.toIncoming(request, target.path(), body)));
+    EngineResponse response =
+        engine.handle(target.publicId(), adapter.toIncoming(request, target.path(), body));
+    if (response.isDropped()) {
+      DroppedConnections.drop(request);
+      return null;
+    }
+    return adapter.toEntity(response);
   }
 
   @ExceptionHandler(Exception.class)

@@ -1,12 +1,15 @@
 package com.darvybm.mockupapi.stream;
 
 import com.darvybm.mockupapi.dto.request.ResourceFieldDto;
+import com.darvybm.mockupapi.dto.scenario.ScenarioStreamOverride;
 import com.darvybm.mockupapi.dto.stream.StreamPlayback;
 import com.darvybm.mockupapi.dto.stream.StreamReplay;
 import com.darvybm.mockupapi.dto.stream.StreamRun;
 import com.darvybm.mockupapi.engine.Resolution.ProjectContext;
 import com.darvybm.mockupapi.model.entity.AuthSettings;
+import com.darvybm.mockupapi.model.entity.MockRecord;
 import com.darvybm.mockupapi.model.entity.MockResource;
+import com.darvybm.mockupapi.model.entity.MockScenario;
 import com.darvybm.mockupapi.model.entity.MockStream;
 import com.darvybm.mockupapi.model.entity.Project;
 import com.darvybm.mockupapi.model.entity.StreamRecording;
@@ -20,9 +23,12 @@ import com.darvybm.mockupapi.repository.MockStreamRepository;
 import com.darvybm.mockupapi.repository.ProjectRepository;
 import com.darvybm.mockupapi.repository.StreamRecordingRepository;
 import com.darvybm.mockupapi.repository.StreamReplayFileRepository;
+import com.darvybm.mockupapi.scenario.ScenarioJson;
+import com.darvybm.mockupapi.scenario.ScenarioLookup;
 import com.darvybm.mockupapi.service.ResourceData;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +50,8 @@ public class StreamStore {
   private final ProjectRepository projects;
   private final MockResourceRepository resources;
   private final ResourceData resourceData;
+  private final ScenarioLookup scenarioLookup;
+  private final ScenarioJson scenarioJson;
   private final StreamRecordingRepository recordings;
   private final StreamReplayFileRepository replayFiles;
   private final StreamJson json;
@@ -69,6 +77,14 @@ public class StreamStore {
     }
     ProjectContext context = ProjectContext.of(project);
     AuthSettings auth = copy(project.getAuth());
+    // Streams follow the project's active scenario: its records and what it changes in each.
+    Optional<MockScenario> active = scenarioLookup.active(projectId);
+    UUID dataset = active.map(scenarioLookup::dataset).orElse(MockRecord.REAL);
+    Map<UUID, ScenarioStreamOverride> overrides = new HashMap<>();
+    active.ifPresent(scenario ->
+        scenarioJson
+            .streams(scenario)
+            .forEach(override -> overrides.put(override.streamId(), override)));
     List<Plan> plans = new ArrayList<>();
     for (MockStream stream : streams.findAllByProjectIdOrderByCreatedAtAsc(projectId)) {
       StreamDefinition definition = json.definition(stream);
@@ -91,26 +107,36 @@ public class StreamStore {
               json.recent(stream),
               json.run(stream),
               json.playback(stream),
-              stream.getSource() == StreamSource.RESOURCE ? resource(projectId, definition) : null,
-              stream.getSource() == StreamSource.REPLAY ? replay(stream, definition) : null));
+              stream.getSource() == StreamSource.RESOURCE
+                  ? resource(projectId, definition, dataset)
+                  : null,
+              stream.getSource() == StreamSource.REPLAY ? replay(stream, definition) : null,
+              overrides.get(stream.getId()),
+              active.map(MockScenario::isIgnoreOwnChaos).orElse(false),
+              dataset));
     }
     return Optional.of(new ProjectPlans(project.getPublicId(), plans));
   }
 
-  private Plan.@Nullable ResourceData resource(UUID projectId, StreamDefinition definition) {
+  private Plan.@Nullable ResourceData resource(
+      UUID projectId, StreamDefinition definition, UUID dataset) {
     if (definition.resourcePath() == null) {
       return null;
     }
     return resources
         .findByProjectIdAndBasePath(projectId, definition.resourcePath())
-        .map(this::resourceData)
+        .map(resource -> resourceData(resource, dataset))
         .orElse(null);
   }
 
-  private Plan.ResourceData resourceData(MockResource resource) {
+  private Plan.ResourceData resourceData(MockResource resource, UUID dataset) {
     List<ResourceFieldDto> fields = resourceData.fields(resource);
     return new Plan.ResourceData(
-        resource.getId(), resource.getIdField(), fields, resourceData.records(resource));
+        resource.getId(),
+        resource.getIdField(),
+        fields,
+        resourceData.records(resource, dataset),
+        dataset);
   }
 
   private @Nullable List<Plan.Timed> replay(MockStream stream, StreamDefinition definition) {

@@ -163,6 +163,7 @@ export function toUpdate(scenario: Scenario): ScenarioUpdate {
       : null,
     network: scenario.network,
     auth: scenario.auth,
+    ignoreOwnChaos: scenario.ignoreOwnChaos,
     endpoints: scenario.endpoints,
     streams: scenario.streams,
     webhooks: scenario.webhooks,

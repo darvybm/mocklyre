@@ -15,6 +15,9 @@ import lombok.Setter;
 /**
  * One record of a resource: a JSON object, its key (the id field's value as text) and its place in
  * the list. Records change often and in bulk, so they have no auditing or version columns.
+ *
+ * <p>The real records belong to the dataset {@link #REAL}; a scenario with data of its own keeps
+ * its records in a dataset named by its id.
  */
 @Getter
 @Setter
@@ -23,12 +26,18 @@ import lombok.Setter;
 @Table(name = "resource_records")
 public class MockRecord {
 
+  /** The dataset of a resource's real records: the nil UUID. */
+  public static final UUID REAL = new UUID(0, 0);
+
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
   private UUID id;
 
   @Column(name = "resource_id", nullable = false, updatable = false)
   private UUID resourceId;
+
+  @Column(nullable = false, updatable = false)
+  private UUID dataset;
 
   @Column(name = "record_key", nullable = false)
   private String recordKey;
@@ -40,7 +49,12 @@ public class MockRecord {
   private String data;
 
   public MockRecord(UUID resourceId, String recordKey, long position, String data) {
+    this(resourceId, REAL, recordKey, position, data);
+  }
+
+  public MockRecord(UUID resourceId, UUID dataset, String recordKey, long position, String data) {
     this.resourceId = resourceId;
+    this.dataset = dataset;
     this.recordKey = recordKey;
     this.position = position;
     this.data = data;

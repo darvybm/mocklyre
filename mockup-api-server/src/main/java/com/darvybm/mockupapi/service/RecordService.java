@@ -118,7 +118,7 @@ public class RecordService {
     record.put(resource.getIdField(), nextId(resource, fields));
     record.putAll(body);
     String key = checkedKey(resource, record);
-    if (records.existsByResourceIdAndRecordKey(resource.getId(), key)) {
+    if (records.existsByResourceIdAndDatasetAndRecordKey(resource.getId(), MockRecord.REAL, key)) {
       throw new ConflictException("A record already has " + resource.getIdField() + " " + key);
     }
     data.addFirst(resource, record);
@@ -138,7 +138,8 @@ public class RecordService {
     }
     String key = checkedKey(resource, record);
     if (!key.equals(row.getRecordKey())
-        && records.existsByResourceIdAndRecordKey(resource.getId(), key)) {
+        && records.existsByResourceIdAndDatasetAndRecordKey(
+            resource.getId(), MockRecord.REAL, key)) {
       throw new ConflictException("A record already has " + resource.getIdField() + " " + key);
     }
     data.update(resource, row, record);
@@ -201,7 +202,7 @@ public class RecordService {
 
   private MockRecord row(MockResource resource, String recordId) {
     return records
-        .findByResourceIdAndRecordKey(resource.getId(), recordId)
+        .findByResourceIdAndDatasetAndRecordKey(resource.getId(), MockRecord.REAL, recordId)
         .orElseThrow(() -> ResourceNotFoundException.of("Record", recordId));
   }
 
@@ -225,7 +226,7 @@ public class RecordService {
     if (type != FieldType.INTEGER) {
       return UUID.randomUUID().toString();
     }
-    return records.findKeys(resource.getId()).stream()
+    return records.findKeys(resource.getId(), MockRecord.REAL).stream()
             .mapToLong(RecordService::asLong)
             .max()
             .orElse(0)

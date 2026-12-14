@@ -2,12 +2,15 @@ package com.darvybm.mockupapi.engine;
 
 import com.darvybm.mockupapi.engine.Resolution.ProjectContext;
 import com.darvybm.mockupapi.engine.Resolution.ResponsePlan;
+import com.darvybm.mockupapi.engine.Resolution.ScenarioEffect;
 import com.darvybm.mockupapi.model.enums.ErrorFormat;
+import com.darvybm.mockupapi.scenario.ScenarioLookup;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -21,6 +24,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class MockEngine {
 
+  /** How long a request that times out in a scenario waits before its 504. */
+  static final Duration TIMEOUT = Duration.ofSeconds(8);
+
   private final MockResolver resolver;
   private final ResourceEngine resourceEngine;
   private final EngineErrors errors;
@@ -33,51 +39,92 @@ public class MockEngine {
     long start = System.nanoTime();
     String instance = "/m/" + publicId + request.path();
     Resolution resolution = resolver.resolve(publicId, request);
-
-    EngineResponse response =
-        switch (resolution) {
-          case Resolution.ProjectNotFound notFound ->
-              errors.error(
-                  404, "No mock API exists at this address", ErrorFormat.PROBLEM_DETAILS, instance);
-          case Resolution.Rejected rejected ->
-              withCors(
-                  rejected.project(),
-                  request,
-                  errors.error(
-                      rejected.status(),
-                      rejected.message(),
-                      rejected.project().errorFormat(),
-                      instance,
-                      rejected.headers()));
-          case Resolution.Preflight preflight ->
-              new EngineResponse(
-                  204,
-                  cors.preflight(
-                      preflight.project(), request.headers(), preflight.allowedMethods()),
-                  new byte[0]);
-          case Resolution.Respond respond ->
-              withCors(respond.project(), request, answer(respond, request, instance));
-          case Resolution.ResourceCall call -> {
-            pause(call.delay());
-            EngineResponse answered =
-                call.fail()
-                    ? errors.error(
-                        call.failureStatus(),
-                        "Simulated failure",
-                        call.project().errorFormat(),
-                        instance)
-                    : resourceEngine.handle(call, request, instance);
-            yield withCors(
-                call.project(),
-                request,
-                "HEAD".equals(request.method())
-                    ? new EngineResponse(answered.status(), answered.headers(), new byte[0])
-                    : answered);
-          }
-        };
-
+    EngineResponse response = answer(resolution, request, instance);
+    ProjectContext answered = contextOf(resolution);
+    ScenarioEffect scenario = answered == null ? null : answered.scenario();
+    if (scenario != null && !response.isDropped()) {
+      // Says which scenario answered, so the console and the inspector show it.
+      response.headers().set(ScenarioLookup.HEADER, scenario.slug());
+    }
     publish(resolution, request, response, start);
     return response;
+  }
+
+  private EngineResponse answer(Resolution resolution, IncomingRequest request, String instance) {
+    ProjectContext context = contextOf(resolution);
+    ScenarioEffect scenario = context == null ? null : context.scenario();
+    if (scenario != null) {
+      pause(scenario.delay());
+      if (scenario.timeout()) {
+        pause(TIMEOUT);
+        return withCors(
+            context,
+            request,
+            errors.error(
+                504, "The server took too long to answer", context.errorFormat(), instance));
+      }
+      if (scenario.errorStatus() != null) {
+        return withCors(
+            context,
+            request,
+            errors.error(
+                scenario.errorStatus(),
+                "Simulated by the scenario",
+                context.errorFormat(),
+                instance));
+      }
+    }
+    return switch (resolution) {
+      case Resolution.Dropped dropped -> EngineResponse.dropped();
+      case Resolution.ProjectNotFound notFound ->
+          errors.error(
+              404, "No mock API exists at this address", ErrorFormat.PROBLEM_DETAILS, instance);
+      case Resolution.Rejected rejected ->
+          withCors(
+              rejected.project(),
+              request,
+              errors.error(
+                  rejected.status(),
+                  rejected.message(),
+                  rejected.project().errorFormat(),
+                  instance,
+                  rejected.headers()));
+      case Resolution.Preflight preflight ->
+          new EngineResponse(
+              204,
+              cors.preflight(preflight.project(), request.headers(), preflight.allowedMethods()),
+              new byte[0]);
+      case Resolution.Respond respond ->
+          withCors(respond.project(), request, answer(respond, request, instance));
+      case Resolution.ResourceCall call -> {
+        pause(call.delay());
+        EngineResponse answered =
+            call.fail()
+                ? errors.error(
+                    call.failureStatus(),
+                    "Simulated failure",
+                    call.project().errorFormat(),
+                    instance)
+                : resourceEngine.handle(call, request, instance);
+        yield withCors(
+            call.project(),
+            request,
+            "HEAD".equals(request.method())
+                ? new EngineResponse(answered.status(), answered.headers(), new byte[0])
+                : answered);
+      }
+    };
+  }
+
+  private static @Nullable ProjectContext contextOf(Resolution resolution) {
+    return switch (resolution) {
+      case Resolution.Dropped dropped -> dropped.project();
+      case Resolution.ProjectNotFound notFound -> null;
+      case Resolution.Rejected rejected -> rejected.project();
+      case Resolution.Preflight preflight -> preflight.project();
+      case Resolution.Respond respond -> respond.project();
+      case Resolution.ResourceCall call -> call.project();
+    };
   }
 
   private EngineResponse answer(
@@ -138,6 +185,7 @@ public class MockEngine {
         answeredBy = call.resourceName();
       }
       case Resolution.Rejected rejected -> projectId = rejected.project().projectId();
+      case Resolution.Dropped dropped -> projectId = dropped.project().projectId();
       case Resolution.Preflight preflight -> projectId = preflight.project().projectId();
       case Resolution.ProjectNotFound notFound -> {
         // No project to attribute the request to.

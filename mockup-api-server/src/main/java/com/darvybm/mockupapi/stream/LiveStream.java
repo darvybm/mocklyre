@@ -1,6 +1,7 @@
 package com.darvybm.mockupapi.stream;
 
 import com.darvybm.mockupapi.dto.request.ResourceFieldDto;
+import com.darvybm.mockupapi.dto.scenario.ScenarioStreamOverride;
 import com.darvybm.mockupapi.dto.stream.StreamChaos;
 import com.darvybm.mockupapi.dto.stream.StreamEmitter;
 import com.darvybm.mockupapi.dto.stream.StreamNotice;
@@ -198,7 +199,7 @@ final class LiveStream {
       }
       lastTick = now;
     }
-    if (!next.definition().chaos().equals(before.definition().chaos())) {
+    if (!next.chaos().equals(before.chaos())) {
       restartChaos(now);
     }
   }
@@ -244,7 +245,7 @@ final class LiveStream {
   }
 
   private void restartChaos(Instant now) {
-    StreamChaos chaos = plan.definition().chaos();
+    StreamChaos chaos = plan.chaos();
     Integer seed = plan.definition().seed();
     chaosRandom = seed == null ? new Random() : new Random(seed * 31L + 7);
     nextDrift =
@@ -292,7 +293,10 @@ final class LiveStream {
             own.run(),
             own.playback(),
             own.resource(),
-            own.replay());
+            own.replay(),
+            own.scenario(),
+            own.ignoreOwnChaos(),
+            own.dataset());
   }
 
   // ------------------------------------------------------------------ the beat
@@ -310,7 +314,9 @@ final class LiveStream {
     }
     releaseHeld(now);
     Plan own = plan;
-    if (own.status() != StreamStatus.RUNNING) {
+    // A scenario that pauses the stream keeps its clients connected but makes no events.
+    if (own.status() != StreamStatus.RUNNING
+        || (own.scenario() != null && own.scenario().paused())) {
       return;
     }
     if (own.definition().rhythm().stop() != null) {
@@ -403,7 +409,9 @@ final class LiveStream {
                 * (1 + (rhythm.peakFactor() - 1) * Math.exp(-(distance * distance) / 8));
           }
         };
-    return Math.min(rate * factor, StreamRhythm.MAX_PER_MINUTE);
+    ScenarioStreamOverride scenario = own.scenario();
+    double speed = scenario == null ? 1 : scenario.speed();
+    return Math.min(rate * factor * speed, StreamRhythm.MAX_PER_MINUTE);
   }
 
   private void checkStop(Plan own, Instant now) {
@@ -457,7 +465,7 @@ final class LiveStream {
             new EventMaker(
                 definition,
                 hub.generator(),
-                hub.idsOf(own.projectId()),
+                hub.idsOf(own.projectId(), own.dataset()),
                 own.locale(),
                 random,
                 count);
@@ -493,7 +501,12 @@ final class LiveStream {
                 seed);
         maker =
             new EventMaker(
-                records, hub.generator(), hub.idsOf(own.projectId()), own.locale(), random, 1);
+                records,
+                hub.generator(),
+                hub.idsOf(own.projectId(), own.dataset()),
+                own.locale(),
+                random,
+                1);
         sources = new Source[0];
         anySilent = false;
         stories = false;
@@ -843,7 +856,10 @@ final class LiveStream {
     boolean original = replay.timing() == StreamReplayTiming.ORIGINAL && timed(events);
     if (original) {
       long first = events.getFirst().at();
-      double elapsed = Duration.between(passStartedAt, now).toMillis() * (double) replay.speed();
+      // The active scenario's speed plays the recording faster or slower too.
+      double scenarioSpeed = own.scenario() == null ? 1 : own.scenario().speed();
+      double elapsed =
+          Duration.between(passStartedAt, now).toMillis() * (double) replay.speed() * scenarioSpeed;
       int sent = 0;
       while (cursor < events.size()
           && events.get(cursor).at() - first <= elapsed
@@ -923,9 +939,17 @@ final class LiveStream {
       boolean chaotic,
       boolean manual) {
     seq++;
-    StreamChaos chaos = plan.definition().chaos();
+    // The active scenario pauses the stream, or loses, repeats and holds back some events.
+    ScenarioStreamOverride scenario = chaotic ? plan.scenario() : null;
+    if (scenario != null && (scenario.paused() || rolled(scenario.dropRate()))) {
+      return;
+    }
+    StreamChaos chaos = plan.chaos();
     if (!chaotic || chaos.active().isEmpty()) {
-      deliver(new Frame(seq, now, source, type, hub.json(event), null, event, null, null, manual));
+      handOut(
+          new Frame(seq, now, source, type, hub.json(event), null, event, null, null, manual),
+          scenario,
+          now);
       counted(1, manual);
       return;
     }
@@ -991,11 +1015,31 @@ final class LiveStream {
                   manual)));
       return;
     }
-    deliver(frame);
+    handOut(frame, scenario, now);
     if (chaos.on(StreamChaosKind.DUPLICATES) && chance(chaos.duplicatePercent())) {
       deliver(frame.again());
       counted(1, true);
     }
+  }
+
+  /**
+   * Hands a frame out as the active scenario says: held back for 1 to 3 seconds so later ones pass
+   * it, or sent twice.
+   */
+  private void handOut(Frame frame, @Nullable ScenarioStreamOverride scenario, Instant now) {
+    if (scenario != null && rolled(scenario.disorderRate())) {
+      held.add(new Held(now.plusMillis(1_000 + chaosRandom.nextInt(2_001)), frame));
+      return;
+    }
+    deliver(frame);
+    if (scenario != null && rolled(scenario.duplicateRate())) {
+      deliver(frame.again());
+      counted(1, true);
+    }
+  }
+
+  private boolean rolled(double percent) {
+    return percent > 0 && chaosRandom.nextDouble() * 100 < percent;
   }
 
   private boolean chance(int percent) {
@@ -1099,7 +1143,7 @@ final class LiveStream {
       }
       refusedUntil.remove(who(address, agent));
     }
-    StreamChaos chaos = plan.definition().chaos();
+    StreamChaos chaos = plan.chaos();
     if (chaos.on(StreamChaosKind.REJECT_CONNECTIONS) && chance(chaos.rejectPercent())) {
       return chaos.rejectStatus();
     }
@@ -1108,7 +1152,7 @@ final class LiveStream {
 
   /** How long a new connection waits before its first byte, as SLOW_HANDSHAKE asks. */
   Duration handshake() {
-    StreamChaos chaos = plan.definition().chaos();
+    StreamChaos chaos = plan.chaos();
     return chaos.on(StreamChaosKind.SLOW_HANDSHAKE)
         ? Duration.ofSeconds(Math.max(chaos.handshakeSeconds(), 0))
         : Duration.ZERO;
@@ -1134,7 +1178,7 @@ final class LiveStream {
   }
 
   private void planClientChaos(StreamClient client, Instant now) {
-    StreamChaos chaos = plan.definition().chaos();
+    StreamChaos chaos = plan.chaos();
     if (chaos.on(StreamChaosKind.DISCONNECTS)) {
       long every = Math.max(chaos.disconnectEveryMinutes(), 1) * 60_000L;
       // Somewhere between half and all of the interval, so clients do not all drop together.
@@ -1183,7 +1227,7 @@ final class LiveStream {
 
   /** Connection chaos that is due: clients dropped, all at once, stalls and tokens ended. */
   void connectionChaos(Instant now) {
-    StreamChaos chaos = plan.definition().chaos();
+    StreamChaos chaos = plan.chaos();
     if (chaos.active().isEmpty() || plan.status() != StreamStatus.RUNNING) {
       return;
     }

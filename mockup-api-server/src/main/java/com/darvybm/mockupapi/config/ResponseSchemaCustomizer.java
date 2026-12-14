@@ -2,6 +2,7 @@ package com.darvybm.mockupapi.config;
 
 import com.darvybm.mockupapi.dto.request.ProfileUpdateRequest;
 import com.darvybm.mockupapi.dto.response.UserResponse;
+import com.darvybm.mockupapi.dto.scenario.ScenarioNetwork;
 import com.darvybm.mockupapi.dto.stream.StreamEmitter;
 import com.darvybm.mockupapi.dto.webhook.WebhookTrigger;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -46,7 +47,8 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
       findRecords(
           UserResponse.class.getPackageName(),
           StreamEmitter.class.getPackageName(),
-          WebhookTrigger.class.getPackageName());
+          WebhookTrigger.class.getPackageName(),
+          ScenarioNetwork.class.getPackageName());
 
   /** Request records by simple name. */
   private final Map<String, Class<?>> requestTypes =
@@ -151,7 +153,9 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
       if (property == null) {
         continue;
       }
-      required.add(name);
+      if (!optional(component)) {
+        required.add(name);
+      }
       if (component.getAnnotatedType().isAnnotationPresent(Nullable.class)) {
         properties.put(name, allowNull(property));
       }
@@ -163,6 +167,15 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
    * OpenAPI 3.1 expresses nullability as an extra {@code null} type. A reference to another schema
    * cannot take a type of its own, so it becomes "that schema or null".
    */
+  /** Whether a field may be left out: its schema says so, as for optional parts of a request. */
+  private static boolean optional(RecordComponent component) {
+    io.swagger.v3.oas.annotations.media.Schema annotation =
+        component.getAccessor().getAnnotation(io.swagger.v3.oas.annotations.media.Schema.class);
+    return annotation != null
+        && annotation.requiredMode()
+            == io.swagger.v3.oas.annotations.media.Schema.RequiredMode.NOT_REQUIRED;
+  }
+
   private static Schema<?> allowNull(Schema<?> property) {
     if (property.get$ref() != null) {
       Schema<Object> nullable = new Schema<>();

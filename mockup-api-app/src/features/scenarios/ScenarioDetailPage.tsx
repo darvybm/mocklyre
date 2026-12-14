@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/DropdownMenu";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HelpHint } from "@/components/ui/HelpHint";
+import { Switch } from "@/components/ui/Switch";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -270,6 +271,21 @@ function ScenarioView({ scenario, projectId }: { scenario: Scenario; projectId: 
           <CopyButton value={header} label={t("scenarios.copyHeader")} />
         </span>
         <HelpHint label={t("scenarios.detail.howLabel")}>{t("scenarios.detail.how")}</HelpHint>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="scenario-own-chaos" className="text-sm font-medium text-fg">
+              {t("scenarios.detail.ignoreOwnChaos")}
+            </label>
+            <HelpHint label={t("scenarios.detail.ignoreOwnChaos")}>
+              {t("scenarios.detail.ignoreOwnChaosHelp")}
+            </HelpHint>
+          </div>
+          <Switch
+            id="scenario-own-chaos"
+            checked={draft.ignoreOwnChaos}
+            onCheckedChange={(ignoreOwnChaos) => setDraft({ ...draft, ignoreOwnChaos })}
+          />
+        </div>
       </div>
 
       <div className="flex flex-col gap-3">

@@ -15,7 +15,8 @@ class CorsSupportTest {
   private final CorsSupport cors = new CorsSupport();
 
   private static ProjectContext project(boolean enabled, List<String> origins) {
-    return new ProjectContext(UUID.randomUUID(), ErrorFormat.PROBLEM_DETAILS, enabled, origins);
+    return new ProjectContext(
+        UUID.randomUUID(), ErrorFormat.PROBLEM_DETAILS, enabled, origins, null);
   }
 
   private static HttpHeaders origin(String origin) {

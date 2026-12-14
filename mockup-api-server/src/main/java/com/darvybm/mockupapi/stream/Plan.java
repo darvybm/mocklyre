@@ -1,6 +1,8 @@
 package com.darvybm.mockupapi.stream;
 
 import com.darvybm.mockupapi.dto.request.ResourceFieldDto;
+import com.darvybm.mockupapi.dto.scenario.ScenarioStreamOverride;
+import com.darvybm.mockupapi.dto.stream.StreamChaos;
 import com.darvybm.mockupapi.dto.stream.StreamPlayback;
 import com.darvybm.mockupapi.dto.stream.StreamRun;
 import com.darvybm.mockupapi.engine.Resolution.ProjectContext;
@@ -21,6 +23,9 @@ import org.jspecify.annotations.Nullable;
  *
  * @param resource the resource it reads, when its source is RESOURCE and the resource exists
  * @param replay the events it plays back, when its source is REPLAY and they exist
+ * @param scenario what the active scenario changes in it, when it changes something
+ * @param ignoreOwnChaos whether the active scenario leaves out the stream's own chaos
+ * @param dataset the records it reads and points to: the real ones, or the active scenario's
  */
 record Plan(
     UUID id,
@@ -41,11 +46,26 @@ record Plan(
     @Nullable StreamRun run,
     @Nullable StreamPlayback playback,
     @Nullable ResourceData resource,
-    @Nullable List<Timed> replay) {
+    @Nullable List<Timed> replay,
+    @Nullable ScenarioStreamOverride scenario,
+    boolean ignoreOwnChaos,
+    UUID dataset) {
 
-  /** What a stream reads of a resource: how its records are made, and the records now. */
+  /** The chaos it runs with: its own, or none while the active scenario leaves it out. */
+  StreamChaos chaos() {
+    return ignoreOwnChaos ? StreamChaos.NONE : definition.chaos();
+  }
+
+  /**
+   * What a stream reads of a resource: how its records are made, and the records now, taken from a
+   * dataset: the real records, or those of the active scenario.
+   */
   record ResourceData(
-      UUID id, String idField, List<ResourceFieldDto> fields, List<Map<String, Object>> records) {}
+      UUID id,
+      String idField,
+      List<ResourceFieldDto> fields,
+      List<Map<String, Object>> records,
+      UUID dataset) {}
 
   /** A played-back event, with its time in epoch milliseconds when it carries one. */
   record Timed(@Nullable Long at, Map<String, Object> event) {}
@@ -57,6 +77,7 @@ record Plan(
         || !locale.equals(before.locale)
         || naming != before.naming
         || resource != before.resource
-        || replay != before.replay;
+        || replay != before.replay
+        || !dataset.equals(before.dataset);
   }
 }

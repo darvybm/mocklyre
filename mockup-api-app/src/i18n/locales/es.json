@@ -3446,6 +3446,8 @@
       "saveAndActivate": "Guardar y activar",
       "howLabel": "Cómo se usa",
       "how": "Actívalo para que todas las peticiones del proyecto lo usen, o envía esta cabecera en una petición para aplicarlo solo a ella. Así varios tests pueden usar escenarios distintos a la vez.",
+      "ignoreOwnChaos": "Solo el escenario",
+      "ignoreOwnChaosHelp": "Mientras sirve, se ignoran la latencia, los fallos y el caos propios de p-endpoints, recursos, streams y webhooks, y solo cuenta lo que define el escenario. Apagado, los dos se suman.",
       "loadError": "No pudimos cargar el escenario.",
       "notFound": "Este escenario ya no existe.",
       "back": "Volver a escenarios"
