@@ -1,0 +1,67 @@
+export const description =
+  "Escribe los eventos como puntos en un bucket de InfluxDB 2, con el line protocol.";
+
+# InfluxDB
+
+InfluxDB es una base de datos de series temporales: guarda medidas con su hora, para consultarlas y dibujarlas en el tiempo. Con este conector, Mocklyre escribe cada evento como un punto en un bucket.
+
+## Qué puedes probar
+
+- Dibujar en Grafana o en el Data Explorer series de sensores, métricas o precios que no paran.
+- Probar alertas y tareas de InfluxDB con valores que cruzan umbrales.
+- Medir cómo responde tu bucket con el ritmo de escritura que esperas.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **InfluxDB**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo        | Qué poner                                       |
+| ------------ | ----------------------------------------------- |
+| URL          | El servidor, como `http://localhost:8086`.      |
+| Organización | El nombre de la organización.                   |
+| Bucket       | El bucket donde se escribe.                     |
+| Token        | Un token con permiso de escritura en el bucket. |
+
+**Probar conexión** busca el bucket en la organización con el token, y avisa si no existe.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de InfluxDB:
+
+| Opción      | Valor                                                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| Measurement | El nombre de la medida, como `temperatura`.                                                                         |
+| Formato     | JSON                                                                                                                |
+| Envío       | En lotes: por defecto 500 eventos o cada 5 segundos, lo que llegue antes. Los dos valores se cambian en el destino. |
+| Compresión  | Ninguna o gzip.                                                                                                     |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada lote es un `POST` a `/api/v2/write` en _line protocol_, con precisión de milisegundos. Cada campo del evento es un campo del punto: los enteros con `i`, el texto entre comillas y los objetos y listas como su JSON.
+
+```text title="Line protocol"
+temperatura sensorId="hum-01",zone="norte",humidity=51.2,temperature=22.4,battery=87i 1765584000000
+```
+
+## Pruébalo en local
+
+```bash
+docker run -d --name mk-influx -p 8086:8086 \
+  -e DOCKER_INFLUXDB_INIT_MODE=setup -e DOCKER_INFLUXDB_INIT_USERNAME=admin \
+  -e DOCKER_INFLUXDB_INIT_PASSWORD=s3cret123 -e DOCKER_INFLUXDB_INIT_ORG=mocklyre \
+  -e DOCKER_INFLUXDB_INIT_BUCKET=eventos -e DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=tok influxdb:2
+```
+
+En la conexión: URL `http://localhost:8086`, organización `mocklyre`, bucket `eventos`, token `tok`. Los puntos se ven en el **Data Explorer** de http://localhost:8086.
+
+## Limitaciones
+
+Todos los campos se escriben como _fields_, ninguno como _tag_.
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de InfluxDB, pero todavía no se ha probado contra el
+  servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mockup-api/issues).
+</Callout>

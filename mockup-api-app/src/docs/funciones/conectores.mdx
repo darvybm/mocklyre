@@ -1,0 +1,49 @@
+export const description =
+  "Envía los eventos de streams, recursos y webhooks a Kafka, bases de datos, colas y herramientas.";
+
+# Conectores
+
+Los conectores llevan lo que pasa en Mocklyre a otros servicios: los eventos de un stream a Kafka, los cambios de un recurso a PostgreSQL, las entregas de un webhook a Slack. Sirven para alimentar un pipeline de datos o un dashboard real con tráfico simulado.
+
+Funcionan en dos piezas:
+
+- Una **conexión**: a qué servicio y con qué credenciales. Se crea una vez por proyecto, en **Configuración**, y se puede **probar** antes de usarla.
+- Un **destino**: qué se envía por una conexión y a dónde (un tópico, una tabla, una cola). Se añade desde el stream, el recurso o el webhook.
+
+## Servicios
+
+Cada servicio tiene su página, con qué puedes probar, cómo conectarlo, qué le llega y cómo levantarlo en local.
+
+| Tipo                  | Servicios                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colas y mensajería    | [Kafka](/docs/funciones/conectores/kafka), [Confluent Cloud](/docs/funciones/conectores/confluent), [Redpanda](/docs/funciones/conectores/redpanda), [RabbitMQ](/docs/funciones/conectores/rabbitmq), [NATS](/docs/funciones/conectores/nats), [Redis Streams](/docs/funciones/conectores/redis), [MQTT](/docs/funciones/conectores/mqtt)                                                                                  |
+| Analítica y datos     | [Tinybird](/docs/funciones/conectores/tinybird), [ClickHouse](/docs/funciones/conectores/clickhouse), [InfluxDB](/docs/funciones/conectores/influxdb), [TimescaleDB](/docs/funciones/conectores/timescale), [Elasticsearch](/docs/funciones/conectores/elasticsearch), [OpenSearch](/docs/funciones/conectores/opensearch), [Mixpanel](/docs/funciones/conectores/mixpanel), [PostHog](/docs/funciones/conectores/posthog) |
+| Observabilidad        | [Datadog](/docs/funciones/conectores/datadog), [Splunk](/docs/funciones/conectores/splunk), [New Relic](/docs/funciones/conectores/new-relic), [Grafana Loki](/docs/funciones/conectores/loki)                                                                                                                                                                                                                             |
+| Tiempo real           | [Ably](/docs/funciones/conectores/ably), [Pusher](/docs/funciones/conectores/pusher), [Supabase Realtime](/docs/funciones/conectores/supabase)                                                                                                                                                                                                                                                                             |
+| Bases de datos        | [PostgreSQL](/docs/funciones/conectores/postgresql), [MySQL](/docs/funciones/conectores/mysql), [CockroachDB](/docs/funciones/conectores/cockroachdb)                                                                                                                                                                                                                                                                      |
+| Chat y avisos         | [Slack](/docs/funciones/conectores/slack), [Discord](/docs/funciones/conectores/discord), [Telegram](/docs/funciones/conectores/telegram)                                                                                                                                                                                                                                                                                  |
+| HTTP y automatización | [HTTP](/docs/funciones/conectores/http), [Zapier](/docs/funciones/conectores/zapier), [n8n](/docs/funciones/conectores/n8n), [Make](/docs/funciones/conectores/make)                                                                                                                                                                                                                                                       |
+
+Cada servicio pide sus propios datos (URL, host y puerto, usuario, token, región…). Los secretos se guardan cifrados con la clave del servidor y nunca se vuelven a mostrar ni se exportan.
+
+<Callout type="aviso">
+  Cada conector se verifica contra el servicio real antes de darlo por bueno. El estado de cada uno
+  está en `docs/connectors/README.md` del repositorio; los que aún no están verificados pueden
+  necesitar ajustes.
+</Callout>
+
+## Destinos
+
+| Opción             | Qué hace                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Destino            | El tópico, la tabla, la cola, el índice o el canal                                                              |
+| Formato            | JSON, NDJSON, CSV o Avro, según lo que acepte el servicio                                                       |
+| Clave de partición | Qué campo decide la partición (Kafka y similares)                                                               |
+| Lotes              | Cuántos eventos por envío y cada cuánto, en los servicios que agrupan                                           |
+| Compresión         | Ninguna, gzip, Snappy, LZ4 o Zstandard                                                                          |
+| Aplicar el caos    | Si los duplicados, desórdenes y demás [caos](/docs/funciones/streams#caos) del stream llegan también al destino |
+| Operaciones        | Para un recurso: qué cambios se envían (crear, editar, borrar)                                                  |
+
+Las colas, el tiempo real, el chat y la automatización reciben los eventos de uno en uno y sin comprimir; el resto, en lotes (por defecto, 500 eventos o cada 5 segundos).
+
+Cada destino se puede pausar y muestra cuántos eventos lleva enviados y su estado: **enviando**, **en pausa**, **inactivo** o **con error**, con el último error para corregirlo.

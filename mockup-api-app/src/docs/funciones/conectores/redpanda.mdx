@@ -1,0 +1,63 @@
+export const description =
+  "Publica los eventos en Redpanda, compatible con Kafka, con la misma conexión y los mismos formatos.";
+
+# Redpanda
+
+Redpanda es una plataforma de streaming compatible con el protocolo de Kafka, escrita en C++ y sin ZooKeeper ni JVM. Para Mocklyre es un Kafka más: la conexión, el particionado y los formatos son los del conector de [Apache Kafka](/docs/funciones/conectores/kafka).
+
+## Qué puedes probar
+
+- Tener un broker ligero en local para probar consumidores de Kafka.
+- Alimentar Redpanda Connect o un pipeline que ya use Redpanda.
+- Ensayar particionado, formatos y caos igual que con Kafka.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Redpanda**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo                  | Qué poner                                                                                    |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| Servidores bootstrap   | Uno o varios brokers separados por comas, como `broker1:9092,broker2:9092`.                  |
+| Protocolo de seguridad | `PLAINTEXT`, `SSL`, `SASL_PLAINTEXT` o `SASL_SSL` (el valor por defecto).                    |
+| Mecanismo SASL         | `PLAIN` (por defecto), `SCRAM-SHA-256` o `SCRAM-SHA-512`. Solo cuenta con un protocolo SASL. |
+| Usuario                | Obligatorio con un protocolo SASL.                                                           |
+| Contraseña             | La del usuario SASL.                                                                         |
+
+**Probar conexión** pide al clúster la lista de brokers y responde cuántos encontró.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Redpanda:
+
+| Opción             | Valor                                                                    |
+| ------------------ | ------------------------------------------------------------------------ |
+| Topic              | El topic donde se escriben los mensajes, como `lecturas`.                |
+| Formato            | JSON, Avro o CSV                                                         |
+| Envío              | De uno en uno, sin comprimir, en cuanto ocurre cada evento.              |
+| Clave de partición | Un campo del evento cuyo valor es la clave del mensaje, como `sensorId`. |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Lo mismo que con [Kafka](/docs/funciones/conectores/kafka#que-llega): un mensaje por evento, con la clave de partición como clave del mensaje.
+
+## Pruébalo en local
+
+```bash
+docker run -d --name mk-redpanda -p 9092:9092 docker.redpanda.com/redpandadata/redpanda:latest \
+  redpanda start --overprovisioned --smp 1 --memory 1G \
+  --kafka-addr PLAINTEXT://0.0.0.0:9092 --advertise-kafka-addr PLAINTEXT://localhost:9092
+```
+
+En la conexión: servidores `localhost:9092` y protocolo `PLAINTEXT`. Para leer:
+
+```bash
+docker exec mk-redpanda rpk topic consume lecturas
+```
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de Redpanda, pero todavía no se ha probado contra el
+  servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mockup-api/issues).
+</Callout>

@@ -1,0 +1,68 @@
+export const description =
+  "Cada respuesta del proveedor de pagos, del aprobado al rechazo, y el webhook firmado que llega después.";
+
+# Integrar un proveedor de pagos
+
+Tu checkout habla con un proveedor de pagos. El sandbox del proveedor aprueba casi todo, y probar un rechazo por fondos insuficientes, un timeout o un webhook duplicado es difícil o imposible. En esta guía simulas el proveedor completo: su API y sus webhooks.
+
+<Steps>
+
+### Crea el p-endpoint del cobro
+
+En **p-endpoints**, crea `POST /v1/payments` con tres respuestas:
+
+| Prioridad      | Estado | Regla                                      | Cuerpo                              |
+| -------------- | ------ | ------------------------------------------ | ----------------------------------- |
+| 1              | `402`  | Cuerpo `$.card` igual a `4000000000000002` | `{ "error": "card_declined" }`      |
+| 2              | `402`  | Cuerpo `$.amount` regex `^[0-9]{6,}`       | `{ "error": "insufficient_funds" }` |
+| Predeterminada | `201`  | Ninguna                                    | El pago aprobado                    |
+
+La segunda rechaza los importes de seis cifras o más. Las reglas se revisan por prioridad, y si ninguna se cumple, el pago se aprueba.
+
+Pruébalo con el cuerpo que enviaría tu checkout:
+
+```bash
+curl -X POST "http://localhost:8080/m/k3x9q2m7/v1/payments" \
+  -H "Content-Type: application/json" \
+  -d '{ "amount": 45990, "currency": "MXN", "card": "4242424242424242", "orderId": "ord_1042" }'
+```
+
+Cambia `card` por `4000000000000002` para ver el rechazo.
+
+### Devuelve lo que te enviaron
+
+Marca la respuesta aprobada como [plantilla](/docs/funciones/plantillas), para que refleje el cobro:
+
+```json
+{
+  "id": "pay_{{uuid}}",
+  "amount": {{request.body.amount}},
+  "currency": "{{request.body.currency}}",
+  "status": "succeeded",
+  "created": "{{now}}"
+}
+```
+
+### Añade la latencia real
+
+Dale a la respuesta aprobada una latencia de 400 a 1 500 ms y una **tasa de fallos** del 2 % con `503`. Tu checkout tiene que mostrar el estado de carga y reintentar sin cobrar dos veces.
+
+### Envía el webhook del proveedor
+
+En **Webhooks**, crea uno que apunte a tu app, por ejemplo `http://localhost:3000/webhooks/payments`:
+
+- **Disparador**: manual, para lanzarlo desde tus pruebas justo después del cobro.
+- **Tipo de evento**: `payment.succeeded`, con el sobre **estándar**.
+- **Variante**: `payment.failed` cuando `$.status` de los datos es igual a `failed`.
+- **Firma**: con fecha (`t=…,v1=…`), en la cabecera que use tu proveedor.
+
+### Comprueba que tu receptor es robusto
+
+Activa en el webhook el caos de **duplicados**, **desordenados** y **firma inválida**. Tu app debe ignorar lo repetido por `X-Mockup-Event-Id`, rechazar lo mal firmado y aguantar el desorden.
+
+</Steps>
+
+## Siguientes pasos
+
+- Fuerza el rechazo para una prueba concreta con un [escenario](/docs/funciones/escenarios) de **respuesta forzada**, sin cambiar las reglas.
+- Lanza el webhook desde tus pruebas con `POST /m/<id>/_webhooks/<webhook>/send` ([webhooks](/docs/funciones/webhooks#historial-y-control)).

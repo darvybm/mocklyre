@@ -32,24 +32,64 @@ export function useExportDocument(projectId: string, body: ExportRequest, enable
 export function useImport(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: Schemas["ImportRequest"]) =>
-      projectId
-        ? request(
-            api.POST("/api/projects/{projectId}/import", {
-              params: { path: { projectId } },
-              body,
-            }),
-          )
-        : request(api.POST("/api/projects/import", { body })),
+    mutationFn: (body: Schemas["ImportRequest"] & { file?: File }) =>
+      body.file
+        ? importFile(projectId, body.file, { preview: body.preview, actions: body.actions })
+        : projectId
+          ? request(
+              api.POST("/api/projects/{projectId}/import", {
+                params: { path: { projectId } },
+                body,
+              }),
+            )
+          : request(api.POST("/api/projects/import", { body })),
     onSuccess: (_, body) =>
       body.preview ? undefined : queryClient.invalidateQueries({ queryKey: ["projects"] }),
   });
 }
 
+/**
+ * Sends a document file as it is, with the options next to it: the server reads it as it arrives
+ * and streams its records to the database, so a large file never goes through the browser as text.
+ */
+function importFile(projectId: string | null, file: File, options: Schemas["ImportOptions"]) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("options", new Blob([JSON.stringify(options)], { type: "application/json" }));
+  // The form goes as it is (the body below only names its parts); the browser writes its boundary.
+  const sent = { body: { file: file.name, options }, bodySerializer: () => form };
+  return projectId
+    ? request(
+        api.POST("/api/projects/{projectId}/import/file", {
+          params: { path: { projectId } },
+          ...sent,
+        }),
+      )
+    : request(api.POST("/api/projects/import/file", sent));
+}
+
+/**
+ * Downloads the document as a file the server writes as it reads the records, so a project with
+ * many of them never sits whole in memory, here or there.
+ */
+export async function downloadExport(projectId: string, body: ExportRequest, filename: string) {
+  const { data } = await api.POST("/api/projects/{projectId}/export/file", {
+    params: { path: { projectId } },
+    body,
+    parseAs: "blob",
+  });
+  if (!data) throw new Error("export failed");
+  saveBlob(filename, data);
+}
+
 /** Saves text as a file the browser downloads. */
 export function download(filename: string, content: string) {
   const type = filename.endsWith(".json") ? "application/json" : "application/yaml";
-  const url = URL.createObjectURL(new Blob([content], { type }));
+  saveBlob(filename, new Blob([content], { type }));
+}
+
+function saveBlob(filename: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;

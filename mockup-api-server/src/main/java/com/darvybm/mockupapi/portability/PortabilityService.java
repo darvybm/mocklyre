@@ -28,6 +28,10 @@ import com.darvybm.mockupapi.portability.ProjectImporter.Planned;
 import com.darvybm.mockupapi.repository.ProjectRepository;
 import com.darvybm.mockupapi.service.ProjectService;
 import com.darvybm.mockupapi.service.StreamService;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -36,6 +40,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -79,35 +84,74 @@ public class PortabilityService {
       return asyncApiExport(project, request.items(), format, owner, mock);
     }
     Session session = exporter.session(project, owner, request.records());
+    Built built = build(session, request);
+    return new ExportResponse(
+        PortableText.fileName(built.name(), format, "mockupapi"),
+        text.write(built.document(), format),
+        List.copyOf(session.warnings));
+  }
+
+  /**
+   * The same document written straight to a stream, for files with many records: the records are
+   * read from the database and written a chunk at a time as the document reaches them, so memory
+   * stays the same whatever their number. The file name is given before the first byte is written.
+   */
+  @Transactional(readOnly = true)
+  public void exportFile(
+      UUID projectId,
+      ExportRequest request,
+      User owner,
+      AsyncApi.Server server,
+      Consumer<String> fileName,
+      OutputStream out)
+      throws IOException {
+    Project project = projectService.getOwnedProject(projectId, owner);
+    if (request.standard() == PortableStandard.ASYNCAPI) {
+      // Streams carry no records: the document is small.
+      ExportResponse small = export(projectId, request, owner, server);
+      fileName.accept(small.filename());
+      out.write(small.content().getBytes(StandardCharsets.UTF_8));
+      return;
+    }
+    Session session = exporter.session(project, owner, request.records());
+    session.streamRecords();
+    Built built = build(session, request);
+    fileName.accept(PortableText.fileName(built.name(), request.format(), "mockupapi"));
+    text.write(built.document(), request.format(), out, session.tails);
+  }
+
+  /** A MockupAPI document and the name of its file. */
+  private record Built(ObjectNode document, String name) {}
+
+  private Built build(Session session, ExportRequest request) {
     ObjectNode document = mapper.createObjectNode();
     document.put("mockupapi", PortableDocument.VERSION);
-    String name;
     if (request.items() == null) {
       whole(document, session, exporter.all(session));
-      name = project.getName();
-    } else {
-      List<Exported> pieces = new ArrayList<>();
-      for (ExportPiece wanted : request.items()) {
-        pieces.add(
-            exporter
-                .piece(session, wanted.kind(), wanted.id())
-                .orElseThrow(() -> ResourceNotFoundException.of("Piece", wanted.id())));
-      }
-      if (pieces.isEmpty()) {
-        throw ResourceNotFoundException.of("Piece", "none");
-      }
-      if (pieces.size() == 1) {
-        document.setAll(pieces.getFirst().item());
-        name = pieces.getFirst().name();
-      } else {
-        whole(document, session, pieces.stream().map(Exported::item).toList());
-        name = project.getName();
-      }
+      return new Built(document, session.project.getName());
     }
-    return new ExportResponse(
-        PortableText.fileName(name, format, "mockupapi"),
-        text.write(document, format),
-        List.copyOf(session.warnings));
+    List<Exported> pieces = new ArrayList<>();
+    for (ExportPiece wanted : request.items()) {
+      pieces.add(
+          exporter
+              .piece(session, wanted.kind(), wanted.id())
+              .orElseThrow(() -> ResourceNotFoundException.of("Piece", wanted.id())));
+    }
+    if (pieces.isEmpty()) {
+      throw ResourceNotFoundException.of("Piece", "none");
+    }
+    if (pieces.size() == 1) {
+      ObjectNode item = pieces.getFirst().item();
+      document.setAll(item);
+      // The piece is the document now: what was to be written at its end follows it.
+      Consumer<tools.jackson.core.JsonGenerator> tail = session.tails.remove(item);
+      if (tail != null) {
+        session.tails.put(document, tail);
+      }
+      return new Built(document, pieces.getFirst().name());
+    }
+    whole(document, session, pieces.stream().map(Exported::item).toList());
+    return new Built(document, session.project.getName());
   }
 
   private void whole(ObjectNode document, Session session, List<ObjectNode> items) {
@@ -165,7 +209,15 @@ public class PortabilityService {
   private record Parsed(PortableFormat format, PortableDocument document) {}
 
   private Parsed parse(String content) {
-    Read read = text.read(content);
+    return parsed(text.read(content));
+  }
+
+  /** A file, read as it arrives: the records go to the spools (see RecordSpools). */
+  private Parsed parse(InputStream file, RecordSpools spools) {
+    return parsed(text.readFile(file, spools));
+  }
+
+  private Parsed parsed(Read read) {
     JsonNode tree = read.tree();
     PortableDocument document =
         AsyncApi.isAsyncApi(tree) ? asyncApi.streams(tree) : PortableDocument.of(tree);
@@ -175,9 +227,37 @@ public class PortabilityService {
   /** Into a project that exists: each piece created, copied, replaced or left out. */
   public ImportResponse importInto(UUID projectId, ImportRequest request, User owner) {
     projectService.getOwnedProject(projectId, owner);
-    Parsed parsed = parse(request.content());
+    try (RecordSpools spools = RecordSpools.none(mapper)) {
+      return importInto(
+          projectId, parse(request.content()), spools, request.preview(), request.actions(), owner);
+    }
+  }
+
+  /**
+   * The same from a file sent as it is, for documents with many records: they stream from the file
+   * to temporary files while it is read, and from there to the database, never all in memory. The
+   * temporary files go when the import ends.
+   */
+  public ImportResponse importFileInto(
+      UUID projectId,
+      InputStream file,
+      boolean preview,
+      Map<String, ImportAction> actions,
+      User owner) {
+    projectService.getOwnedProject(projectId, owner);
+    try (RecordSpools spools = new RecordSpools(mapper)) {
+      return importInto(projectId, parse(file, spools), spools, preview, actions, owner);
+    }
+  }
+
+  private ImportResponse importInto(
+      UUID projectId,
+      Parsed parsed,
+      RecordSpools spools,
+      boolean preview,
+      Map<String, ImportAction> actions,
+      User owner) {
     PortableDocument document = parsed.document();
-    Map<String, ImportAction> actions = request.actions();
     List<Planned> planned = importer.plan(projectId, document.pieces(), actions);
     List<PortableWarning> warnings = new ArrayList<>();
     boolean settings = document.project() != null && document.project().path("settings").isObject();
@@ -186,14 +266,14 @@ public class PortabilityService {
             ? ImportAction.REPLACE
             : ImportAction.SKIP;
     String settingsRef = null;
-    if (!request.preview()) {
+    if (!preview) {
       if (settings && settingsAction == ImportAction.REPLACE) {
         settingsRef =
             applySettings(projectId, document.project(), owner, warnings)
                 ? PortableDocument.text(document.project(), "name")
                 : null;
       }
-      importer.apply(projectId, owner, planned, warnings);
+      importer.apply(projectId, owner, planned, warnings, spools);
     }
     List<ImportItem> items = new ArrayList<>();
     if (settings) {
@@ -220,12 +300,31 @@ public class PortabilityService {
 
   /** Into a new project, named after the document's: every piece is created. */
   public ImportResponse importProject(ImportRequest request, User owner) {
-    Parsed parsed = parse(request.content());
+    try (RecordSpools spools = RecordSpools.none(mapper)) {
+      return importProject(
+          parse(request.content()), spools, request.preview(), request.actions(), owner);
+    }
+  }
+
+  /** The same from a file sent as it is (see {@link #importFileInto}). */
+  public ImportResponse importFileProject(
+      InputStream file, boolean preview, Map<String, ImportAction> actions, User owner) {
+    try (RecordSpools spools = new RecordSpools(mapper)) {
+      return importProject(parse(file, spools), spools, preview, actions, owner);
+    }
+  }
+
+  private ImportResponse importProject(
+      Parsed parsed,
+      RecordSpools spools,
+      boolean preview,
+      Map<String, ImportAction> actions,
+      User owner) {
     PortableDocument document = parsed.document();
     ObjectNode spec = document.project();
     String projectName =
         spec != null ? PortableDocument.text(spec, "name") : document.pieces().getFirst().name();
-    if (request.preview()) {
+    if (preview) {
       List<ImportItem> items =
           document.ordered().stream()
               .map(piece ->
@@ -235,7 +334,7 @@ public class PortabilityService {
                       piece.name(),
                       piece.ref(),
                       false,
-                      request.actions().get(piece.key()) == ImportAction.SKIP
+                      actions.get(piece.key()) == ImportAction.SKIP
                           ? ImportAction.SKIP
                           : ImportAction.CREATE,
                       null,
@@ -256,8 +355,8 @@ public class PortabilityService {
     if (spec != null && spec.path("settings").isObject()) {
       applySettings(created.id(), spec, owner, warnings);
     }
-    List<Planned> planned = importer.plan(created.id(), document.pieces(), request.actions());
-    importer.apply(created.id(), owner, planned, warnings);
+    List<Planned> planned = importer.plan(created.id(), document.pieces(), actions);
+    importer.apply(created.id(), owner, planned, warnings, spools);
     return new ImportResponse(
         parsed.format(),
         finalName,

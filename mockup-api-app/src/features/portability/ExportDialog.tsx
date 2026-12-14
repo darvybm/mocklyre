@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/Switch";
 import { toast } from "@/components/ui/toast";
 import { CodeViewer } from "@/features/endpoints/editor/CodeEditor";
 
-import { download, useExportDocument, type ExportRequest } from "./api";
+import { download, downloadExport, useExportDocument, type ExportRequest } from "./api";
 import { recordsRanges, type PortableFormat } from "./document";
 import { Warnings } from "./Warnings";
 
@@ -50,8 +50,31 @@ export function ExportDialog({
   const [format, setFormat] = useState<PortableFormat>("YAML");
   const [records, setRecords] = useState(true);
   const [standard, setStandard] = useState<PortableStandard>("MOCKUPAPI");
-  const exported = useExportDocument(projectId, { items, records, format, standard }, open);
+  // The preview leaves the records out: with many of them it would be huge, here and on the server.
+  // The file downloaded carries them, written by the server as it reads them.
+  const exported = useExportDocument(projectId, { items, records: false, format, standard }, open);
+  const [saving, setSaving] = useState(false);
   const file = exported.data;
+
+  /** Downloads the file: with records, as the server streams it; else the text shown. */
+  const save = async () => {
+    if (!file) return;
+    if (records && withRecords && standard === "MOCKUPAPI") {
+      setSaving(true);
+      try {
+        await downloadExport(projectId, { items, records, format, standard }, file.filename);
+      } catch {
+        toast.error(t("errors.unexpected"));
+        return;
+      } finally {
+        setSaving(false);
+      }
+    } else {
+      download(file.filename, file.content);
+    }
+    toast.success(t("portability.export.downloaded"), file.filename);
+    onOpenChange(false);
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -70,15 +93,7 @@ export function ExportDialog({
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               {t("common.cancel")}
             </Button>
-            <Button
-              disabled={!file}
-              onClick={() => {
-                if (!file) return;
-                download(file.filename, file.content);
-                toast.success(t("portability.export.downloaded"), file.filename);
-                onOpenChange(false);
-              }}
-            >
+            <Button disabled={!file || saving} onClick={() => void save()}>
               <IconDownload className="size-4" aria-hidden />
               {t("portability.export.download")}
             </Button>

@@ -1,0 +1,29 @@
+export const description =
+  "Prueba tus p-endpoints desde el navegador y copia la petición como cURL, fetch o axios.";
+
+# Consola
+
+La consola es un cliente HTTP dentro de Mocklyre para probar el mock sin salir de la página: eliges un p-endpoint, ajustas la petición, la envías y ves la respuesta.
+
+## Armar la petición
+
+| Pestaña | Qué ajustas                                                                     |
+| ------- | ------------------------------------------------------------------------------- |
+| Params  | Los parámetros de la ruta y de la query                                         |
+| Headers | Las cabeceras; cada fila se puede apagar sin borrarla                           |
+| Body    | El cuerpo, para `POST`, `PUT` y `PATCH`                                         |
+| Auth    | Las credenciales: las del proyecto o unas propias; la consola añade la cabecera |
+| Código  | La misma petición como **cURL**, **fetch** o **axios**, lista para copiar       |
+
+## Ver la respuesta
+
+La respuesta se muestra como **JSON** formateado, en **Raw** o con sus **Headers**, junto al estado y el tiempo. Puedes copiarla, descargarla y ajustar las líneas largas.
+
+## Historial
+
+Cada petición enviada queda en el **historial**, agrupada por día, para repetirla con un clic. **Limpiar** lo vacía.
+
+<Callout type="consejo">
+  Desde el [Inspector](/docs/funciones/inspector), **Abrir en la consola** trae cualquier petición
+  real de tu app para repetirla tal cual o con cambios.
+</Callout>

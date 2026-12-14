@@ -1,0 +1,146 @@
+export const description =
+  "Flujos de eventos en tiempo real por SSE o WebSocket: fuentes, estados, ritmo, caos y repetición.";
+
+# Streams
+
+Un stream envía eventos en tiempo real a quien se conecta: lecturas de sensores, precios de la bolsa, posiciones GPS, logs. Sirve para construir y probar dashboards, mapas y consumidores de eventos sin esperar al backend real.
+
+Cada proyecto admite hasta 50 streams.
+
+## Conectarse
+
+Cada stream vive en una ruta del proyecto y se sirve por **Server-Sent Events** o por **WebSocket**, según su canal.
+
+```bash
+# SSE
+curl -N "http://localhost:8080/m/k3x9q2m7/sensors"
+```
+
+```js
+// WebSocket
+const socket = new WebSocket("ws://localhost:8080/m/k3x9q2m7/sensors");
+socket.onmessage = (message) => console.log(JSON.parse(message.data));
+```
+
+Los streams van antes que los p-endpoints y los recursos de la misma ruta, y piden las mismas [credenciales](/docs/funciones/autenticacion) que el proyecto.
+
+### Elegir qué recibir
+
+- **Por fuente**: `?entities=therm-01,therm-02` recibe solo los eventos de esas fuentes.
+- **Por WebSocket**, el cliente puede cambiar de idea sin reconectar:
+
+```json
+{ "type": "subscribe", "entities": ["therm-01"], "types": ["alert"] }
+{ "type": "pause" }
+{ "type": "resume" }
+```
+
+En SSE, cada evento lleva su número como `id`: un cliente que se reconecta con `Last-Event-ID` continúa donde lo dejó.
+
+## Crear un stream
+
+Empieza **en blanco** o con un modelo: **Sensores**, **Bolsa**, **Transacciones**, **GPS**, **Logs**, **Analítica web**, **Pedidos** o **Casa inteligente**. Cada modelo trae campos, fuentes y ritmo listos para usar y modificar.
+
+Los eventos salen de una de tres fuentes:
+
+| Origen     | Eventos                                                                                                                                                                                              |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Campos     | Los que defines, con [generadores](/docs/referencia/generadores)                                                                                                                                     |
+| Recurso    | De un [recurso](/docs/funciones/recursos) del proyecto: **registros nuevos** inventados, sus **cambios** reales (lo que se crea, edita o borra por la API) o un **muestreo** de registros existentes |
+| Repetición | Los de un archivo o una grabación, uno tras otro                                                                                                                                                     |
+
+### Campos
+
+Además de los generadores de siempre, los streams tienen dos propios para valores que se mueven en el tiempo:
+
+- **Señal en onda** (`stream.wave`): oscila alrededor de una base, con ruido y picos ocasionales.
+- **Señal en caminata** (`stream.walk`): cada valor parte del anterior, como un precio.
+
+## Fuentes
+
+Con **fuentes**, el stream simula varias cosas que envían eventos, como 20 termómetros. Cada una tiene un id (`therm-01`, `therm-02`…) y:
+
+- **Rasgos**: se generan una vez y no cambian, como el modelo o la ubicación.
+- **Valores vivos**: números que cambian con el tiempo, como la temperatura o la batería. Cada uno **no cambia**, **sube y baja**, **varía al azar**, **baja**, **sube** o **sube y reinicia**, siempre dentro de su rango.
+- **Estados**: situaciones entre las que se mueve, como _cargando_ o _desconectada_. Cada estado dura entre unos minutos y otros, pasa a otro según unos pesos, puede **silenciar** la fuente y puede **fijar** valores vivos (la batería a 0 mientras está apagada).
+
+Los campos del evento leen de la fuente con `source.id`, `source.trait`, `source.state` y `source.status`. Puedes fijar a mano los valores de algunas fuentes, y una **semilla** distinta da otro reparto.
+
+## Avisos
+
+Un aviso es un evento especial que sale en un momento concreto, como `order.delivered` o `battery.low`, con los campos comunes, su nombre en el campo de tipo y campos propios. Se envía:
+
+- Al **entrar** o **salir** de un estado.
+- **Cuando** un valor vivo cumple una condición (`<`, `<=`, `>`, `>=`, `=`, `≠`), una vez cada vez que pasa a cumplirse.
+- **Cada** tantos segundos, por fuente.
+
+## Ritmo
+
+| Modo      | Comportamiento                             |
+| --------- | ------------------------------------------ |
+| Constante | Siempre el mismo ritmo                     |
+| Aleatorio | Cambia al azar entre un mínimo y un máximo |
+| Ráfagas   | Un ritmo base con picos cada cierto tiempo |
+| Por horas | Sube hacia una hora pico y baja después    |
+
+El ritmo cuenta en total o **por fuente**, hasta 60 000 eventos por minuto. Opcionalmente, el stream se pausa solo tras un número de eventos o de minutos.
+
+## Caos
+
+Para probar que tu consumidor aguanta lo que pasa en producción. Cada tipo se activa por separado:
+
+| Datos             | Qué pasa                                                         |
+| ----------------- | ---------------------------------------------------------------- |
+| Duplicados        | El mismo evento llega dos veces seguidas                         |
+| Desordenados      | Algunos llegan después de otros más nuevos                       |
+| Campos faltantes  | Falta un campo que normalmente trae                              |
+| Tipos incorrectos | Un campo llega con otro tipo, como un número en texto            |
+| JSON roto         | El evento llega cortado                                          |
+| Mensajes partidos | El evento llega en dos escrituras (SSE) o dos frames (WebSocket) |
+| Cambio de esquema | Aparece un campo nuevo o uno cambia de tipo, sin avisar          |
+
+| Conexión              | Qué pasa                                                   |
+| --------------------- | ---------------------------------------------------------- |
+| Cortes de conexión    | La conexión se cae cada cierto tiempo y vuelve             |
+| Desconexión masiva    | Todos los clientes se desconectan a la vez                 |
+| Pausas y avalanchas   | El envío se detiene y luego llega todo de golpe            |
+| Token que expira      | Pasado un tiempo, la conexión se cierra como no autorizada |
+| Conexiones rechazadas | Una parte de las nuevas recibe `401`, `429` o `503`        |
+| Conexión lenta        | Las nuevas tardan unos segundos en recibir el primer byte  |
+
+## Grabar y repetir
+
+**Grabar** guarda los eventos que salen, hasta 10 000 o 5 minutos, y se pueden descargar. Una grabación, o un archivo tuyo, se puede **repetir** como origen del stream:
+
+- **NDJSON**: un objeto por línea, o `{"at", "event"}` como las grabaciones.
+- **CSV**: con fila de cabecera.
+
+Hasta 50 000 eventos y 10 MB. Si los eventos traen `at` o `timestamp`, se pueden repetir con sus **tiempos originales**, a 1, 2 o 10 veces la velocidad; si no, siguen el ritmo del stream. Al final, se repite en bucle o se pausa.
+
+## Controlarlo desde fuera
+
+Cada stream tiene una **clave de control**, que puedes regenerar, para manejarlo desde tus pruebas o tu CI, con `POST` y la cabecera `X-Control-Key`:
+
+| Ruta                           | Hace                                                 |
+| ------------------------------ | ---------------------------------------------------- |
+| `/_control/events`             | Envía ya el evento del cuerpo (JSON)                 |
+| `/_control/pause`              | Pausa el stream                                      |
+| `/_control/resume`             | Lo reanuda                                           |
+| `/_control/restart`            | Lo reinicia desde cero                               |
+| `/_control/sources/{id}/state` | Pone una fuente en un estado: `{"state": "offline"}` |
+
+```bash
+curl -X POST "http://localhost:8080/m/k3x9q2m7/sensors/_control/events" \
+  -H "X-Control-Key: $CONTROL_KEY" -H "Content-Type: application/json" \
+  -d '{ "sensor": "therm-01", "temperature": 99.5 }'
+# 202 { "clients": 3, "sentAt": "..." }
+```
+
+## Monitor
+
+En la consola, cada stream muestra en vivo los eventos que salen, un gráfico del campo que elijas, los clientes conectados y lo que les pasa (conexiones, suscripciones, pausas, cortes y reconexiones). Desde ahí también envías eventos a mano.
+
+<Callout type="consejo">
+  Los [escenarios](/docs/funciones/escenarios) pueden pausar un stream, cambiar su velocidad o
+  perder, duplicar y desordenar eventos sin tocar su configuración.
+</Callout>

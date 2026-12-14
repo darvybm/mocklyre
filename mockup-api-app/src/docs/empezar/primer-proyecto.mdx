@@ -1,0 +1,65 @@
+export const description =
+  "Crea un proyecto, un recurso y haz tu primera petición en cinco minutos.";
+
+# Tu primer proyecto
+
+En esta guía creas una API de libros con datos realistas y la consultas desde la terminal. Al terminar tendrás un CRUD completo en `/m/<id-público>/books`.
+
+<Steps>
+
+### Crea el proyecto
+
+En la consola, pulsa **Nuevo proyecto**, ponle un nombre (por ejemplo, _Librería_) y créalo vacío. Cada proyecto recibe un id público de ocho caracteres, como `k3x9q2m7`, que forma su dirección: `http://localhost:8080/m/k3x9q2m7`.
+
+### Describe un recurso
+
+Entra en **Recursos** y crea uno llamado `books`, con la ruta `/books`. Añade sus campos:
+
+| Campo         | Tipo   | Generador       |
+| ------------- | ------ | --------------- |
+| `id`          | Entero | automático      |
+| `title`       | Texto  | Título de libro |
+| `price`       | Número | Precio          |
+| `publishedAt` | Fecha  | Fecha pasada    |
+
+O cambia a la vista **Plantilla** y pega el recurso entero:
+
+```json
+{
+  "id": "$integer",
+  "title": "$book.title",
+  "price": "$commerce.price(5, 60, 2)",
+  "publishedAt": "$date.past(30)"
+}
+```
+
+La [plantilla del objeto](/docs/funciones/recursos#plantilla-del-objeto) explica cada parte.
+
+### Genera los datos
+
+Al guardar, Mocklyre genera los registros con datos realistas en el idioma del proyecto. Los ves y editas en la pestaña **Datos**, y puedes regenerarlos cuando quieras, hasta cien mil.
+
+### Haz tu primera petición
+
+Copia la URL del proyecto desde la cabecera de la consola y prueba:
+
+```bash
+curl "http://localhost:8080/m/k3x9q2m7/books?page=1&size=5&sort=price,desc"
+```
+
+```json
+[
+  { "id": 17, "title": "La sombra del viento", "price": 48.9, "publishedAt": "2001-04-17" },
+  { "id": 3, "title": "Rayuela", "price": 45.5, "publishedAt": "1963-06-28" }
+]
+```
+
+El total llega en la cabecera `X-Total-Count`. Crea, cambia o borra registros con `POST`, `PUT`, `PATCH` y `DELETE`: los cambios se guardan y la siguiente lectura los refleja.
+
+</Steps>
+
+## Siguientes pasos
+
+- Conoce todo lo que hacen los [recursos](/docs/funciones/recursos): filtros, búsqueda, relaciones y validación.
+- Mira cada petición en el **Inspector** mientras tu app la hace.
+- Guarda el estado de tus datos con un **snapshot** antes de experimentar.

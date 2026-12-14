@@ -1,0 +1,64 @@
+export const description =
+  "Publica los eventos en un topic MQTT con QoS 1, para simular dispositivos IoT.";
+
+# Broker MQTT
+
+MQTT es el protocolo de mensajería del IoT: dispositivos y servicios publican y se suscriben a _topics_ jerárquicos a través de un broker (Mosquitto, EMQX, HiveMQ…). Con este conector, Mocklyre publica cada evento en un topic con **QoS 1**, así que el broker confirma cada mensaje.
+
+## Qué puedes probar
+
+- Simular una flota de sensores publicando en tu broker sin un solo dispositivo real.
+- Probar reglas, bridges y suscriptores de Home Assistant, Node-RED o tu backend IoT.
+- Ver cómo reacciona tu sistema cuando un dispositivo manda lecturas rotas o repetidas.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Broker MQTT**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo      | Qué poner                                                                                                                             |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| URL        | La dirección del broker: `tcp://`, `ssl://`, `ws://` o `wss://`. También vale `mqtt://` (como `tcp://`) y `mqtts://` (como `ssl://`). |
+| Usuario    | Si el broker pide credenciales.                                                                                                       |
+| Contraseña | La del usuario.                                                                                                                       |
+
+**Probar conexión** se conecta al broker y responde con su dirección.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Broker MQTT:
+
+| Opción  | Valor                                                       |
+| ------- | ----------------------------------------------------------- |
+| Topic   | El topic donde se publica, como `casa/salon/temperatura`.   |
+| Formato | JSON                                                        |
+| Envío   | De uno en uno, sin comprimir, en cuanto ocurre cada evento. |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada evento es un mensaje JSON con QoS 1 en el topic del destino.
+
+```json title="casa/salon/temperatura"
+{
+  "sensorId": "hum-01",
+  "zone": "norte",
+  "humidity": 51.2,
+  "temperature": 22.4,
+  "battery": 87
+}
+```
+
+## Pruébalo en local
+
+```bash
+docker run -d --name mk-mqtt -p 1883:1883 eclipse-mosquitto:2 mosquitto -c /mosquitto-no-auth.conf
+docker exec mk-mqtt mosquitto_sub -t "#" -v
+```
+
+En la conexión: URL `tcp://localhost:1883`, sin usuario. El segundo comando muestra cada topic y su mensaje.
+
+<Callout type="nota">
+  Este conector se prueba automáticamente contra Broker MQTT en Docker. Aún falta su verificación
+  completa a mano, con todos los casos de error.
+</Callout>

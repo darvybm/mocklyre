@@ -1,0 +1,72 @@
+export const description =
+  "Prueba un producto hecho de servicios: cada uno simulado, sus colas, y el que se cae a mitad del flujo.";
+
+# Un producto de microservicios
+
+Tu servicio de pedidos llama a inventario, a pagos y a envíos, y publica eventos en una cola. Para probarlo de punta a punta necesitas los otros tres en pie, con datos coherentes, y además ver qué pasa cuando uno falla justo a la mitad. En esta guía simulas los servicios vecinos en un solo proyecto.
+
+<Steps>
+
+### Un recurso por servicio vecino
+
+Crea los [recursos](/docs/funciones/recursos) `/customers`, `/inventory` y `/shipments`, en ese orden. Pega cada plantilla en la vista **Plantilla**:
+
+```json title="/customers"
+{
+  "id": "$uuid",
+  "name": "$person.fullName",
+  "email": "$internet.email|unique",
+  "city": "$location.city"
+}
+```
+
+```json title="/inventory"
+{
+  "id": "$integer",
+  "sku": "$helpers.fromRegExp([A-Z]{3}-[0-9]{4})|unique",
+  "name": "$commerce.productName",
+  "stock": "$number.int(0, 500)",
+  "warehouse": "$oneOf(MTY-1, GDL-2, CDMX-3)"
+}
+```
+
+```json title="/shipments"
+{
+  "id": "$uuid",
+  "customerId": "$ref(/customers)",
+  "status": "$oneOf(pending, in_transit, delivered, returned)",
+  "carrier": "$oneOf(DHL, FedEx, Estafeta)",
+  "estimatedAt": "$date.soon(7)"
+}
+```
+
+`customerId` es una **referencia**: siempre apunta a un cliente que existe, y `?expand=customer` lo incluye en la respuesta.
+
+### Los contratos que no son CRUD
+
+Lo que no es un CRUD va en [p-endpoints](/docs/funciones/endpoints): `POST /inventory/reserve` que responde `409` cuando el producto `$.sku` es `AGOTADO-1`, o `GET /shipments/{id}/tracking` que devuelve una plantilla con el `{{request.path.id}}`.
+
+### Apunta tu servicio al mock
+
+Cambia las URLs de los servicios vecinos en la configuración de tu servicio:
+
+```bash
+INVENTORY_URL=http://localhost:8080/m/k3x9q2m7/inventory
+SHIPPING_URL=http://localhost:8080/m/k3x9q2m7/shipments
+```
+
+Si los servicios reales piden credenciales, configura la misma [autenticación](/docs/funciones/autenticacion) en el proyecto para probar también ese camino.
+
+### Publica los eventos en la cola
+
+Si tu servicio escucha eventos de los demás, crea un [stream](/docs/funciones/streams) con origen en el recurso `shipments` y modo **cambios**: cada registro que se crea, edita o borra sale como evento. Con un [destino](/docs/funciones/conectores) a Kafka o RabbitMQ, esos eventos llegan a tu cola real.
+
+### Tumba un servicio a mitad del flujo
+
+Crea un [escenario](/docs/funciones/escenarios) con una **respuesta forzada**: `POST /inventory/reserve` responde siempre su `503`. Luego, una **secuencia**: 60 segundos normal, 30 con el escenario, otros 60 normal. Lanza tu prueba de carga mientras corre y comprueba que tu servicio reintenta, compensa y se recupera.
+
+### Mira qué pasó
+
+En el [Inspector](/docs/funciones/inspector) ves cada llamada de tu servicio, con qué escenario se respondió, y si reintentó o no.
+
+</Steps>

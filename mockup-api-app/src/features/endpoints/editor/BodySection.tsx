@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import { IconSuccess, IconWarning } from "@/components/icons";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { Switch } from "@/components/ui/Switch";
-import { InDevelopment } from "@/features/landing/InDevelopment";
 import { cn } from "@/lib/cn";
 
 import { CodeEditor, type Variable } from "./CodeEditor";
@@ -92,7 +91,6 @@ export function BodySection({ index, error }: { index: number; error: string | u
           <HelpHint label={t("editor.body.variablesHelpLabel")}>
             {t("editor.body.variablesHint", { open: "{{" })}
           </HelpHint>
-          <InDevelopment />
         </span>
         {variables
           .map(({ name }) => `{{${name}}}`)

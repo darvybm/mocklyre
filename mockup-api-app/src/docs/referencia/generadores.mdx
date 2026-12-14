@@ -1,0 +1,155 @@
+export const description =
+  "Todos los generadores de datos falsos: qué producen, de qué tipo y qué argumentos aceptan.";
+
+# Generadores
+
+Un generador decide cómo se ve el valor de un campo: un nombre, un precio, una fecha reciente. Los usan los campos de los [recursos](/docs/funciones/recursos) y de los [streams](/docs/funciones/streams), y las [plantillas](/docs/funciones/plantillas) con `{{faker.<generador>}}`.
+
+Los valores salen en el idioma de datos del proyecto. Los argumentos se ajustan en la consola, en el orden de la tabla; en las plantillas se usan sus valores por defecto.
+
+Además del catálogo, cualquier campo puede tomar **uno de una lista** de valores (texto, entero o número) o un **valor fijo**, y los campos de tipo entero, UUID o texto pueden ser una **referencia** a los ids de otro recurso.
+
+## Personas
+
+| Generador          | Nombre en la consola | Tipo  | Ejemplo                | Argumentos                   |
+| ------------------ | -------------------- | ----- | ---------------------- | ---------------------------- |
+| `person.fullName`  | Nombre completo      | Texto | Ana Torres             |                              |
+| `person.firstName` | Nombre               | Texto | Lucía                  |                              |
+| `person.lastName`  | Apellido             | Texto | Ramírez                |                              |
+| `person.jobTitle`  | Puesto               | Texto | Diseñadora de producto |                              |
+| `person.bio`       | Biografía            | Texto | Fotógrafa y viajera    |                              |
+| `date.birthdate`   | Fecha de nacimiento  | Fecha | 1994-08-17             | `minAge = 18`, `maxAge = 80` |
+
+## Internet y contacto
+
+| Generador             | Nombre en la consola | Tipo  | Ejemplo                   | Argumentos    |
+| --------------------- | -------------------- | ----- | ------------------------- | ------------- |
+| `internet.email`      | Email                | Texto | lucia.ramirez@example.com |               |
+| `internet.username`   | Usuario              | Texto | lucia_r                   |               |
+| `internet.password`   | Contraseña           | Texto | x7Kp2mQa9LzR              | `length = 12` |
+| `internet.url`        | URL                  | Texto | https://ejemplo.mx        |               |
+| `internet.domainName` | Dominio              | Texto | ejemplo.mx                |               |
+| `internet.ip`         | IP v4                | Texto | 192.168.10.24             |               |
+| `internet.ipv6`       | IP v6                | Texto | 2001:db8::8a2e:370:7334   |               |
+| `phone.number`        | Teléfono             | Texto | 33 1234 5678              |               |
+
+## Ubicación
+
+| Generador                | Nombre en la consola | Tipo   | Ejemplo         | Argumentos                                |
+| ------------------------ | -------------------- | ------ | --------------- | ----------------------------------------- |
+| `location.streetAddress` | Dirección            | Texto  | Av. Reforma 123 |                                           |
+| `location.city`          | Ciudad               | Texto  | Guadalajara     |                                           |
+| `location.state`         | Estado               | Texto  | Jalisco         |                                           |
+| `location.country`       | País                 | Texto  | México          |                                           |
+| `location.countryCode`   | Código de país       | Texto  | MX              |                                           |
+| `location.zipCode`       | Código postal        | Texto  | 44100           |                                           |
+| `location.latitude`      | Latitud              | Número | 20.6736         | `min = -90`, `max = 90`, `decimals = 4`   |
+| `location.longitude`     | Longitud             | Número | -103.3440       | `min = -180`, `max = 180`, `decimals = 4` |
+
+## Empresas
+
+| Generador             | Nombre en la consola | Tipo  | Ejemplo                       | Argumentos |
+| --------------------- | -------------------- | ----- | ----------------------------- | ---------- |
+| `company.name`        | Empresa              | Texto | Grupo Andino                  |            |
+| `company.catchPhrase` | Eslogan              | Texto | Soluciones que crecen contigo |            |
+
+## Comercio
+
+| Generador              | Nombre en la consola | Tipo   | Ejemplo           | Argumentos                              |
+| ---------------------- | -------------------- | ------ | ----------------- | --------------------------------------- |
+| `commerce.productName` | Producto             | Texto  | Silla ergonómica  |                                         |
+| `commerce.department`  | Departamento         | Texto  | Hogar             |                                         |
+| `commerce.price`       | Precio               | Número | 18.50             | `min = 1`, `max = 1000`, `decimals = 2` |
+| `commerce.isbn`        | ISBN                 | Texto  | 978-3-16-148410-0 |                                         |
+
+## Finanzas
+
+| Generador               | Nombre en la consola | Tipo   | Ejemplo  | Argumentos                              |
+| ----------------------- | -------------------- | ------ | -------- | --------------------------------------- |
+| `finance.amount`        | Monto                | Número | 245.90   | `min = 1`, `max = 1000`, `decimals = 2` |
+| `finance.currencyCode`  | Moneda               | Texto  | MXN      |                                         |
+| `finance.accountNumber` | Número de cuenta     | Texto  | 48291537 |                                         |
+
+## Libros y música
+
+| Generador        | Nombre en la consola | Tipo  | Ejemplo         | Argumentos |
+| ---------------- | -------------------- | ----- | --------------- | ---------- |
+| `book.title`     | Título de libro      | Texto | El último faro  |            |
+| `book.author`    | Autor                | Texto | Carmen Ortiz    |            |
+| `book.genre`     | Género literario     | Texto | Ciencia ficción |            |
+| `book.publisher` | Editorial            | Texto | Editorial Norte |            |
+| `music.genre`    | Género musical       | Texto | Jazz            |            |
+| `music.songName` | Canción              | Texto | Luna de agosto  |            |
+
+## Texto
+
+| Generador         | Nombre en la consola | Tipo  | Ejemplo                         | Argumentos      |
+| ----------------- | -------------------- | ----- | ------------------------------- | --------------- |
+| `lorem.word`      | Palabra              | Texto | lumen                           |                 |
+| `lorem.words`     | Palabras             | Texto | dolor sit amet                  | `count = 3`     |
+| `lorem.sentence`  | Frase                | Texto | Vitae porta lectus nec.         | `words = 6`     |
+| `lorem.paragraph` | Párrafo              | Texto | Vitae porta lectus nec. Sed ut… | `sentences = 3` |
+| `lorem.slug`      | Slug                 | Texto | dolor-sit-amet                  | `count = 3`     |
+| `word.noun`       | Sustantivo           | Texto | ventana                         |                 |
+| `word.adjective`  | Adjetivo             | Texto | brillante                       |                 |
+| `word.verb`       | Verbo                | Texto | explorar                        |                 |
+
+## Números
+
+| Generador          | Nombre en la consola | Tipo     | Ejemplo | Argumentos                              |
+| ------------------ | -------------------- | -------- | ------- | --------------------------------------- |
+| `number.int`       | Entero en un rango   | Entero   | 42      | `min = 1`, `max = 1000`                 |
+| `number.float`     | Decimal en un rango  | Número   | 318.27  | `min = 0`, `max = 1000`, `decimals = 2` |
+| `datatype.boolean` | Sí o no              | Booleano | true    | `probability = 0.5`                     |
+
+## Fechas
+
+| Generador      | Nombre en la consola | Tipo  | Ejemplo              | Argumentos  |
+| -------------- | -------------------- | ----- | -------------------- | ----------- |
+| `date.recent`  | Fecha reciente       | Fecha | 2026-11-30T14:05:00Z | `days = 30` |
+| `date.soon`    | Fecha próxima        | Fecha | 2026-12-20T09:30:00Z | `days = 30` |
+| `date.past`    | Fecha pasada         | Fecha | 2026-03-12T18:40:00Z | `years = 1` |
+| `date.future`  | Fecha futura         | Fecha | 2027-05-02T11:15:00Z | `years = 1` |
+| `date.anytime` | Cualquier fecha      | Fecha | 2019-10-08T07:20:00Z |             |
+
+## Identificadores
+
+| Generador             | Nombre en la consola | Tipo  | Ejemplo                              | Argumentos                    |
+| --------------------- | -------------------- | ----- | ------------------------------------ | ----------------------------- |
+| `string.uuid`         | UUID                 | UUID  | 3f6c2a1e-8b4d-4c7a-9e2f-1a5b6c7d8e9f |                               |
+| `string.alphanumeric` | Alfanumérico         | Texto | a8Fk2Lq9                             | `length = 8`                  |
+| `string.numeric`      | Dígitos              | Texto | 482915                               | `length = 6`                  |
+| `helpers.fromRegExp`  | Desde un patrón      | Texto | ABC-1234                             | `pattern = [A-Z]{3}-[0-9]{4}` |
+
+## Imágenes y colores
+
+| Generador      | Nombre en la consola | Tipo  | Ejemplo                            | Argumentos                    |
+| -------------- | -------------------- | ----- | ---------------------------------- | ----------------------------- |
+| `image.avatar` | Avatar               | Texto | https://avatars.example.com/42.jpg |                               |
+| `image.url`    | Imagen               | Texto | https://picsum.photos/640/480      | `width = 640`, `height = 480` |
+| `color.human`  | Color                | Texto | verde azulado                      |                               |
+| `color.rgb`    | Color hex            | Texto | #3a7bd5                            |                               |
+
+## Otros
+
+| Generador         | Nombre en la consola | Tipo  | Ejemplo      | Argumentos |
+| ----------------- | -------------------- | ----- | ------------ | ---------- |
+| `animal.type`     | Animal               | Texto | zorro        |            |
+| `food.dish`       | Platillo             | Texto | Chilaquiles  |            |
+| `vehicle.vehicle` | Vehículo             | Texto | Nissan Versa |            |
+
+## Solo streams
+
+| Generador     | Nombre en la consola | Tipo   | Ejemplo | Argumentos                                                            |
+| ------------- | -------------------- | ------ | ------- | --------------------------------------------------------------------- |
+| `stream.wave` | Señal en onda        | Número | 62,4    | `base = 50`, `swing = 10`, `noise = 2`, `spikeEvery = 0`, `spike = 0` |
+| `stream.walk` | Señal en caminata    | Número | 184,22  | `base = 100`, `step = 2`, `noise = 1`                                 |
+
+## Fuentes de un stream
+
+| Generador       | Nombre en la consola        | Tipo   | Ejemplo  | Argumentos |
+| --------------- | --------------------------- | ------ | -------- | ---------- |
+| `source.id`     | Id de la fuente             | Texto  | hum-07   |            |
+| `source.trait`  | Característica de la fuente | Texto  | Bodega   | `name = …` |
+| `source.state`  | Valor en vivo de la fuente  | Número | 63,4     | `name = …` |
+| `source.status` | Estado de la fuente         | Texto  | charging |            |

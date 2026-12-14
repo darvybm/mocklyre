@@ -1,0 +1,22 @@
+export const description =
+  "La documentación de tu API simulada, generada sola, con ejemplos y un enlace para compartirla.";
+
+# Documentación de tu API
+
+Cada proyecto tiene una documentación de su API tal como la ve quien la consume: rutas, parámetros, cuerpos, respuestas, streams y webhooks, con ejemplos. Se genera sola y cambia con cada cambio, así que nunca se queda atrás.
+
+## Qué incluye
+
+- **Introducción**: la URL base y cómo autenticarse.
+- **Recursos**: sus campos, con tipo y si son obligatorios, y cada ruta que generan.
+- **p-endpoints**: los activos, con sus parámetros, el cuerpo que esperan y cada respuesta posible, con su código y la condición que la elige.
+- **Streams**: cómo conectarse por SSE o WebSocket y la forma de sus eventos.
+- **Webhooks**: cuándo se envían, sus cabeceras, su firma y un ejemplo de cuerpo.
+
+Los ejemplos están en **cURL**, **JavaScript**, **Python** y **Java**; el lenguaje se elige una vez y se recuerda. Con **Probar**, cualquier ejemplo se envía al mock desde la propia página y muestra la respuesta real.
+
+Los secretos nunca aparecen: la documentación dice qué cabecera usar, no su valor.
+
+## Compartir
+
+**Compartir** genera un enlace público de solo lectura, `/docs/<id-público>`, para tu equipo de frontend o para quien vaya a integrarse, sin que necesite cuenta. Deja de funcionar en cuanto dejas de compartir. Si regeneras la URL del proyecto, el enlace cambia con ella.

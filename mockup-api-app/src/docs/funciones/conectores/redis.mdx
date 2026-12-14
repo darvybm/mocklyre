@@ -1,0 +1,65 @@
+export const description =
+  "Añade cada evento a un stream de Redis con XADD, con su JSON y su tipo.";
+
+# Redis Streams
+
+Redis Streams es la estructura de registro de Redis: una lista de entradas que solo crece, que varios consumidores pueden leer y repartirse con grupos de consumo. Con este conector, Mocklyre añade cada evento como una entrada nueva del stream.
+
+## Qué puedes probar
+
+- Probar workers que leen con `XREADGROUP` y confirman con `XACK`.
+- Tener una cola ligera de eventos en local sin montar un broker.
+- Ensayar la recuperación de un consumidor que se cae y retoma donde lo dejó.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Redis Streams**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo      | Qué poner                                                                 |
+| ---------- | ------------------------------------------------------------------------- |
+| Host       | El servidor, como `localhost`.                                            |
+| Puerto     | Por defecto, `6379`.                                                      |
+| Contraseña | La contraseña de Redis, si tiene.                                         |
+| Usar TLS   | Cifra la conexión, para servicios gestionados como Upstash o Redis Cloud. |
+
+**Probar conexión** se conecta y responde con _Connected to Redis at_ y el host.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Redis Streams:
+
+| Opción  | Valor                                                                                     |
+| ------- | ----------------------------------------------------------------------------------------- |
+| Stream  | La clave del stream, como `lecturas`. Si no existe, Redis la crea con la primera entrada. |
+| Formato | JSON                                                                                      |
+| Envío   | De uno en uno, sin comprimir, en cuanto ocurre cada evento.                               |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada evento es una entrada con estos campos:
+
+| Campo  | Valor                                                        |
+| ------ | ------------------------------------------------------------ |
+| `data` | El evento entero, en JSON                                    |
+| `type` | El tipo del evento, cuando lo tiene (por ejemplo, `created`) |
+
+## Pruébalo en local
+
+```bash
+docker run -d --name mk-redis -p 6379:6379 redis:8
+```
+
+En la conexión: host `localhost`, puerto `6379`, TLS desactivado. Para leer las entradas:
+
+```bash
+docker exec mk-redis redis-cli XRANGE lecturas - +
+```
+
+Para probar la contraseña, arranca Redis con `redis-server --requirepass s3cret`.
+
+<Callout type="nota">
+  Este conector se prueba automáticamente contra Redis Streams en Docker. Aún falta su verificación
+  completa a mano, con todos los casos de error.
+</Callout>

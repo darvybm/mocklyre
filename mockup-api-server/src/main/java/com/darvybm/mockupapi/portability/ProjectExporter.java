@@ -38,16 +38,19 @@ import com.darvybm.mockupapi.service.StreamService;
 import com.darvybm.mockupapi.service.WebhookService;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -86,6 +89,20 @@ public class ProjectExporter {
     private @Nullable Map<UUID, String> webhookNames;
     private @Nullable Map<UUID, String> scenarioSlugs;
     private final Map<UUID, EndpointDetailResponse> endpoints = new HashMap<>();
+
+    /**
+     * When the document goes to a stream: what to write at the end of some items, by item (by
+     * identity), instead of putting it in the tree. Resources' records go here, so an export never
+     * holds them (see PortableText#write).
+     */
+    final Map<JsonNode, Consumer<JsonGenerator>> tails = new IdentityHashMap<>();
+
+    private boolean streaming;
+
+    /** Records will be written as the document streams, not put in the tree. */
+    void streamRecords() {
+      streaming = true;
+    }
 
     Session(Project project, User owner, boolean records) {
       this.project = project;
@@ -273,7 +290,20 @@ public class ProjectExporter {
     spec.put("failureStatusCode", resource.getFailureStatusCode());
     destinations(session, Owner.RESOURCE, id, spec, false);
     ObjectNode item = item(PortableKind.RESOURCE, spec);
-    if (session.records) {
+    if (session.records && session.streaming) {
+      // Written when the document reaches this item: a chunk of records read, written, dropped.
+      session.tails.put(
+          item,
+          generator -> {
+            generator.writeName("records");
+            generator.writeStartArray();
+            resourceData.forEachText(
+                resource,
+                MockRecord.REAL,
+                texts -> texts.forEach(text -> generator.writeTree(mapper.readTree(text))));
+            generator.writeEndArray();
+          });
+    } else if (session.records) {
       ArrayNode list = item.putArray("records");
       resourceData.forEachText(
           resource,

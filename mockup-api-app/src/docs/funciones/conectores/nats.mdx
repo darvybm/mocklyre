@@ -1,0 +1,64 @@
+export const description = "Publica los eventos en un subject de NATS, en JSON o Avro.";
+
+# NATS
+
+NATS es un sistema de mensajería muy ligero: los mensajes se publican en un _subject_ y les llegan a quienes estén suscritos a él en ese momento. Con este conector, Mocklyre publica cada evento en el subject que elijas.
+
+## Qué puedes probar
+
+- Probar servicios que se comunican por NATS con un flujo constante de eventos.
+- Ver cómo se reparten los mensajes entre suscriptores de un grupo de cola.
+- Simular la telemetría de muchos dispositivos en subjects jerárquicos, como `sensores.lecturas`.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **NATS**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo | Qué poner                                                |
+| ----- | -------------------------------------------------------- |
+| URL   | La dirección del servidor, como `nats://localhost:4222`. |
+| Token | El token de autenticación, si el servidor lo pide.       |
+
+**Probar conexión** se conecta al servidor y responde con su versión, por ejemplo _Connected to NATS 2.11.0_.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de NATS:
+
+| Opción  | Valor                                                       |
+| ------- | ----------------------------------------------------------- |
+| Subject | El subject donde se publica, como `sensores.lecturas`.      |
+| Formato | JSON o Avro                                                 |
+| Envío   | De uno en uno, sin comprimir, en cuanto ocurre cada evento. |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada evento es un mensaje, en JSON o en Avro. Tras cada lote, Mocklyre espera a que el servidor confirme que los recibió.
+
+NATS solo entrega a quien está suscrito en ese momento: si nadie escucha, los mensajes se pierden. Para guardarlos, crea un stream de JetStream que capture el subject.
+
+```json title="Mensaje"
+{
+  "sensorId": "hum-01",
+  "zone": "norte",
+  "humidity": 51.2,
+  "temperature": 22.4,
+  "battery": 87
+}
+```
+
+## Pruébalo en local
+
+```bash
+docker run -d --name mk-nats -p 4222:4222 nats:2
+docker run --rm -it natsio/nats-box nats sub -s nats://host.docker.internal:4222 ">"
+```
+
+En la conexión: URL `nats://localhost:4222`, sin token. El segundo comando muestra cada mensaje que llega. Para probar el token, arranca el servidor con `--auth s3cret`.
+
+<Callout type="nota">
+  Este conector se prueba automáticamente contra NATS en Docker. Aún falta su verificación completa
+  a mano, con todos los casos de error.
+</Callout>

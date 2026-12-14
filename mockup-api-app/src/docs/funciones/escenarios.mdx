@@ -1,0 +1,91 @@
+export const description =
+  "Cambia todo el proyecto de golpe: datos, red, acceso, respuestas, streams y webhooks.";
+
+# Escenarios
+
+Un escenario es una situación completa que aplicas a todo el proyecto: _sin datos_, _red lenta_, _sesión caducada_, _día de rebajas_. En lugar de tocar cada p-endpoint, activas el escenario y la API entera se comporta así. Al desactivarlo, todo vuelve a como estaba.
+
+## Qué puede cambiar
+
+Cada parte es opcional; la que dejas vacía no cambia nada.
+
+### Datos
+
+El escenario sirve sus propios registros, guardados aparte de los reales. Los de tus recursos no se tocan.
+
+| Origen    | Registros                                                                                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plantilla | **Listas vacías**, **Un solo registro**, **Muchos datos** (5 000 por recurso, o el máximo si es menor) o **Datos incompletos** (los campos opcionales en `null`) |
+| Snapshot  | Los de un snapshot que elijas                                                                                                                                    |
+| Actuales  | Una copia de los registros de ahora                                                                                                                              |
+
+Lo que escribes por la API mientras el escenario está activo cambia sus registros, no los reales.
+
+### Red
+
+| Opción            | Efecto                                                    |
+| ----------------- | --------------------------------------------------------- |
+| Latencia          | Espera fija en cada petición                              |
+| Variación         | Hasta esta espera extra, al azar en cada petición         |
+| Tasa de errores   | Porcentaje de peticiones que fallan con el código elegido |
+| Tasa de timeouts  | Porcentaje que no recibe respuesta a tiempo (`504`)       |
+| Sin conexión      | Cada petición se corta, como si no hubiera red            |
+| Límite por minuto | Pasado el límite, responde `429` con `Retry-After: 60`    |
+
+### Acceso
+
+Responde a todo con un error de acceso, sin mirar las credenciales:
+
+- **Sin sesión**: `401` con `WWW-Authenticate: Bearer`.
+- **Token caducado**: `401` con `WWW-Authenticate: Bearer error="invalid_token"`.
+- **Sin permisos**: `403`.
+
+### Respuestas forzadas
+
+Elige, para cualquier p-endpoint, una de sus respuestas: se envía siempre, digan lo que digan sus reglas. Útil para forzar el `500` de un pago o la lista vacía de un buscador.
+
+### Streams y webhooks
+
+Para cada [stream](/docs/funciones/streams): pausarlo, cambiar su ritmo (`0.5` es la mitad de eventos, `5` cinco veces más) y perder, duplicar o desordenar un porcentaje de eventos. Para cada [webhook](/docs/funciones/webhooks): pausarlo, retrasar sus entregas y duplicar o desordenar un porcentaje.
+
+### Solo el caos del escenario
+
+Por defecto, la latencia y los fallos del escenario se suman a los que ya tienen tus p-endpoints, recursos, streams y webhooks. Con **ignorar el caos propio**, solo se aplican los del escenario.
+
+## Escenarios listos
+
+Para empezar rápido, crea uno a partir de un modelo:
+
+| Modelo               | Qué configura                                                               |
+| -------------------- | --------------------------------------------------------------------------- |
+| Sin datos            | Todos los recursos vacíos                                                   |
+| Carga masiva         | 5 000 registros por recurso                                                 |
+| Datos incompletos    | Los campos opcionales en `null`                                             |
+| Red lenta            | Entre 1,5 y 2,5 s por petición                                              |
+| Servidor inestable   | Entre 0,2 y 1 s por petición, 25 % de `502` y 5 % de timeouts               |
+| Servidor caído       | Todo responde `503`                                                         |
+| Sin conexión         | Las peticiones se cortan                                                    |
+| Límite de peticiones | `429` pasadas 10 por minuto                                                 |
+| Sin sesión           | Todo responde `401`                                                         |
+| Sesión caducada      | `401` de token caducado                                                     |
+| Día de rebajas       | Muchos datos, latencia alta, 3 % de `503` y streams cinco veces más rápidos |
+
+## Activar un escenario
+
+Solo uno puede estar activo a la vez, y se aplica a todas las peticiones del proyecto. Activar o desactivar uno a mano detiene la secuencia que esté corriendo. Para probar un escenario en una sola petición, sin activarlo, nómbralo en la cabecera `X-Mockup-Scenario`:
+
+```bash
+curl "http://localhost:8080/m/k3x9q2m7/books" -H "X-Mockup-Scenario: servidor-caido"
+```
+
+El valor es el identificador del escenario (su _slug_). Una cabecera que no nombra ningún escenario sirve el proyecto tal como está, aunque haya uno activo.
+
+<Callout type="consejo">
+  En el [Inspector](/docs/funciones/inspector) cada petición muestra con qué escenario se respondió.
+</Callout>
+
+## Secuencias
+
+Una secuencia encadena escenarios, cada uno durante unos segundos, una vez o en bucle. Sirve para ensayar lo que pasa con el tiempo: _todo bien un minuto, luego red lenta, luego caída, luego recuperación_. Un paso sin escenario sirve el proyecto tal como está.
+
+Mientras una secuencia corre, ella decide qué escenario está activo.

@@ -1,0 +1,38 @@
+export const description =
+  "Guarda el estado de tus datos y vuelve a él cuando quieras; compara, descarga e importa.";
+
+# Snapshots
+
+Un snapshot guarda los registros de todos los recursos del proyecto tal como están en ese momento. Experimenta tranquilo: borra, importa o regenera, y si algo sale mal, restaura.
+
+## Guardar
+
+**Guardar snapshot** en la sección **Snapshots**, con el nombre que quieras. Guardarlo es inmediato y no ocupa espacio de más aunque tengas cien mil registros: el snapshot se queda con la lista tal cual, sin copiarla, y solo la conserva aparte cuando la cambias.
+
+### Automáticos
+
+Antes de cada cambio que reemplaza muchos registros a la vez, Mocklyre guarda uno automático y lo nombra según lo que iba a pasar:
+
+- Antes de **regenerar** un recurso.
+- Antes de **importar** registros.
+- Antes de **borrar** registros.
+- Antes de **restaurar** otro snapshot.
+
+Tras el cambio, la consola ofrece **Deshacer** durante unos segundos. Los automáticos se apagan o se limitan (de 1 a 10) en la [configuración](/docs/funciones/configuracion); los manuales no cuentan para ese límite.
+
+## Restaurar
+
+**Restaurar** reemplaza los registros actuales por los del snapshot. Antes, se guarda uno automático del estado actual, así que restaurar también se puede deshacer. Solo se tocan los recursos que siguen existiendo; los que creaste después conservan sus registros. El automático de un borrado masivo, al restaurarse, devuelve solo lo que se borró.
+
+## Comparar
+
+**Comparar con ahora** cuenta, recurso por recurso, cuántos registros se añadieron, cambiaron o borraron desde que lo guardaste, y señala los recursos que solo existen en el snapshot o solo ahora.
+
+## Descargar e importar
+
+**Descargar** lo guarda como archivo JSON, para compartirlo con tu equipo o guardarlo en tu repositorio junto a las pruebas. **Importar** carga un archivo de snapshot de Mocklyre en otro proyecto o en otra instalación. Un archivo que no es un snapshot se rechaza sin tocar nada.
+
+<Callout type="consejo">
+  Un snapshot también puede ser la fuente de datos de un [escenario](/docs/funciones/escenarios): el
+  escenario sirve esos registros sin cambiar los reales.
+</Callout>

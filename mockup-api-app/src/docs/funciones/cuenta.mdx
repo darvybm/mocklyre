@@ -1,0 +1,23 @@
+export const description =
+  "Tu perfil, tu contraseña, tus preferencias y los tokens para usar Mocklyre desde scripts y CI.";
+
+# Tu cuenta
+
+En **Mi cuenta** cambias tu nombre, tu correo y tu contraseña, y eliges el tema (claro, oscuro o el del sistema) y el lenguaje de los ejemplos de código. El usuario y el rol los asigna un administrador.
+
+La contraseña debe tener entre 8 y 72 caracteres, con al menos una letra y un número, y para cambiarla necesitas la actual.
+
+## Tokens de acceso
+
+Un token de acceso es una clave personal para usar la API de Mocklyre desde scripts, CI o la línea de comandos, con tus mismos permisos. Sirve, por ejemplo, para que tu pipeline restaure un snapshot antes de las pruebas o active un escenario.
+
+- Cada token tiene un nombre y, si quieres, una caducidad de 1 a 365 días.
+- Empieza por `mk_` y **solo se muestra al crearlo**: guárdalo en un lugar seguro.
+- Puedes tener hasta 20. La lista muestra cuándo se usó cada uno por última vez.
+- **Revocar** lo deja sin efecto al instante.
+
+```bash
+curl "http://localhost:8080/api/projects" -H "Authorization: Bearer mk_..."
+```
+
+Las rutas disponibles están en la [API de administración](/docs/referencia/api).

@@ -1,0 +1,97 @@
+export const description =
+  "Rutas a mano con varias respuestas, reglas que eligen cuál enviar, latencia y fallos simulados.";
+
+# p-endpoints
+
+Un p-endpoint es una ruta que defines tú: método, ruta y lo que responde. Sirve para lo que un recurso no cubre, como un login, un `POST /payments` que a veces falla o un `GET /health` que responde siempre lo mismo.
+
+Cada proyecto admite hasta 200 p-endpoints, y cada uno, hasta 20 respuestas.
+
+## Método y ruta
+
+El método es `GET`, `POST`, `PUT`, `PATCH` o `DELETE`. La ruta puede tener parámetros entre llaves, que luego lees en las reglas y en las plantillas:
+
+```text
+GET /users/{id}/orders/{orderId}
+```
+
+Dos p-endpoints no pueden atender las mismas peticiones: `GET /users/{id}` y `GET /users/{userId}` chocan, porque solo cambia el nombre del parámetro. Si una ruta existe con otro método, la respuesta es `405` con la cabecera `Allow`; si no existe, `404`. Si un p-endpoint y un [recurso](/docs/funciones/recursos) comparten ruta y método, responde el p-endpoint.
+
+### Activar, desactivar y caducar
+
+Un p-endpoint desactivado deja de responder (`404`) sin borrarse. Con una **fecha de caducidad**, responde hasta ese momento y después contesta `410 Gone`: útil para probar cómo reacciona tu cliente a una API que se retira.
+
+## Respuestas
+
+Cada respuesta tiene:
+
+| Opción            | Qué hace                                                                        |
+| ----------------- | ------------------------------------------------------------------------------- |
+| Código de estado  | `200` por defecto                                                               |
+| Tipo de contenido | `application/json` por defecto; cualquier otro, como `text/plain` o XML         |
+| Cabeceras         | Hasta 50, con nombre y valor                                                    |
+| Cuerpo            | Hasta 60 000 caracteres; puede ser una [plantilla](/docs/funciones/plantillas)  |
+| Latencia          | Un rango, por ejemplo de 200 a 800 ms; cada llamada espera un valor al azar     |
+| Tasa de fallos    | Porcentaje de llamadas que fallan, con el código que elijas (`503` por defecto) |
+
+Una de las respuestas es la **predeterminada**: la que se envía cuando ninguna otra encaja. Las demás son **condicionales** y llevan reglas.
+
+<Callout>
+  Si una respuesta no define latencia, se aplica la latencia por defecto del proyecto, que se ajusta
+  en **Configuración**. Todas las latencias van de 0 a 10 000 ms.
+</Callout>
+
+## Reglas
+
+Las reglas deciden qué respuesta condicional se envía. Se evalúan por **prioridad**, de menor a mayor, y gana la primera respuesta cuyas reglas se cumplen. Cada respuesta puede pedir que se cumplan **todas** sus reglas o **cualquiera**, y tener hasta 20.
+
+Una regla lee un valor de la petición:
+
+| Fuente    | Clave de ejemplo | Lee                       |
+| --------- | ---------------- | ------------------------- |
+| Cabecera  | `X-Role`         | El valor de esa cabecera  |
+| Query     | `status`         | `?status=...`             |
+| Parámetro | `id`             | El `{id}` de la ruta      |
+| Cuerpo    | `$.user.email`   | Un valor del JSON enviado |
+
+Y lo compara con un operador:
+
+| Operador    | Se cumple cuando                                                               |
+| ----------- | ------------------------------------------------------------------------------ |
+| Igual a     | El valor es exactamente el indicado                                            |
+| Distinto de | El valor es otro, o no viene                                                   |
+| Contiene    | El valor incluye el texto                                                      |
+| Regex       | La expresión aparece en el valor; ánclala con `^` y `$` si la quieres completa |
+| Existe      | El valor viene, sea cual sea                                                   |
+| No existe   | El valor no viene                                                              |
+
+Las rutas del cuerpo usan la forma `$.campo.subcampo` y aceptan índices: `$.items[0].id`. Un objeto o una lista se compara como JSON compacto.
+
+### Ejemplo: un login con tres salidas
+
+`POST /login` con tres respuestas:
+
+1. **Prioridad 1**, `401`, regla _Cuerpo `$.password` igual a `incorrecta`_.
+2. **Prioridad 2**, `423`, regla _Cuerpo `$.email` contiene `bloqueado`_.
+3. **Predeterminada**, `200` con un token.
+
+```bash
+curl -X POST "http://localhost:8080/m/k3x9q2m7/login" \
+  -H "Content-Type: application/json" \
+  -d '{ "email": "ana@ejemplo.mx", "password": "incorrecta" }'
+# 401
+```
+
+## Autenticación
+
+Cada p-endpoint elige qué credenciales pide:
+
+- **Heredar**: las del proyecto (ver [autenticación](/docs/funciones/autenticacion)).
+- **Ninguna**: responde sin pedir nada, aunque el proyecto pida credenciales.
+- **Propia**: un tipo y unos secretos solo para él.
+
+Si las credenciales faltan o no valen, el p-endpoint responde `401` con la cabecera `WWW-Authenticate`, en el formato de errores del proyecto.
+
+## Errores que genera el mock
+
+Cuando el propio mock responde con un error (ruta inexistente, p-endpoint caducado, credenciales que faltan o un fallo simulado), lo hace en el **formato de errores** del proyecto: Problem Details (RFC 9457) o uno simple con `status`, `error` y `message`. Tus respuestas configuradas se envían tal cual las escribiste.

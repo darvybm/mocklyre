@@ -1,3 +1,4 @@
+import { Bird } from "@/components/brand/Bird";
 import { cn } from "@/lib/cn";
 
 /**
@@ -51,13 +52,13 @@ export function DrawnArrow({ className }: { className?: string }) {
 }
 
 /**
- * Large, faint version of the brand stroke. It starts at the bottom left, sweeps under the text,
- * climbs between the text and the console preview and ends with an arrow above the preview,
- * pointing at the product.
+ * Large, faint version of the brand stroke, the hero's background. It starts at the bottom left
+ * with the three dots, then a dotted trail rises under the buttons and lands on the origami bird.
+ * Trail and bird share the faint color, the eye included, so the whole reads as background.
  *
- * Its coordinates are the hero content box in pixels (1200 wide, text column 520, preview window
- * from x = 632, y = 72), so the arrow stays above the preview at any screen width. It only shows
- * in the two-column layout.
+ * Its coordinates are the hero content box in pixels. The bird sits under the buttons, partly in
+ * the gap before the preview: on narrower screens the preview's edge may cover a little of it,
+ * which is accepted to keep it large and above the fold. It only shows in the two-column layout.
  */
 export function BackgroundStroke() {
   return (
@@ -69,32 +70,33 @@ export function BackgroundStroke() {
       aria-hidden
       className="pointer-events-none absolute top-0 left-0 hidden overflow-visible text-stroke-faint lg:block"
     >
-      <g fill="currentColor">
-        <circle cx="38" cy="690" r="8" />
-        <circle cx="70" cy="676" r="8" />
-        <circle cx="102" cy="662" r="8" />
+      {/* Raised as a whole so it starts close under the buttons, without an empty band. */}
+      <g transform="translate(0 -56)">
+        <g fill="currentColor">
+          <circle cx="38" cy="690" r="8" />
+          <circle cx="70" cy="676" r="8" />
+          <circle cx="102" cy="662" r="8" />
+        </g>
+        {/*
+        A dash of almost no length with round caps draws a round dot; the gap sets their spacing.
+        The trail fades in rather than drawing itself: dashes cannot also carry the draw animation.
+      */}
+        <path
+          d="M134 648C230 612 300 690 380 672C420 662 448 652 470 640"
+          stroke="currentColor"
+          strokeWidth={16}
+          strokeLinecap="round"
+          strokeDasharray="0.1 34"
+          className="animate-fade-in"
+          style={{ animationDuration: "900ms", animationDelay: "300ms", animationFillMode: "both" }}
+        />
+        <g
+          className="animate-fade-in"
+          style={{ animationDuration: "900ms", animationDelay: "900ms", animationFillMode: "both" }}
+        >
+          <Bird x={440} y={436} width={205} rotate={-10} eye="currentColor" />
+        </g>
       </g>
-      <path
-        d="M134 648C300 580 330 760 500 700C580 672 598 600 600 500C604 340 588 190 614 110C634 54 700 34 800 34C830 34 856 34 878 34"
-        pathLength={1}
-        strokeDasharray="1"
-        stroke="currentColor"
-        strokeWidth={16}
-        strokeLinecap="round"
-        className="animate-draw"
-        style={{ animationDuration: "3s", animationDelay: "300ms" }}
-      />
-      <path
-        d="M854 12l24 22-24 22"
-        pathLength={1}
-        strokeDasharray="1"
-        stroke="currentColor"
-        strokeWidth={16}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="animate-draw"
-        style={{ animationDuration: "450ms", animationDelay: "3.2s" }}
-      />
     </svg>
   );
 }

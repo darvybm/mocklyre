@@ -107,6 +107,9 @@ function PieceRow({
  * Imports a MockupAPI document, from a file or pasted: first what it holds and what would happen
  * to each piece, chosen one by one, then the outcome. Without a project id it creates a project.
  */
+/** Largest file shown in the editor; a larger one is sent as it is, without reading it here. */
+const SHOWN_MAX = 1_000_000;
+
 export function ImportDialog({
   projectId,
   open,
@@ -123,6 +126,8 @@ export function ImportDialog({
   const importer = useImport(projectId);
   const [content, setContent] = useState("");
   const [fileName, setFileName] = useState<string>();
+  // A file too large to show goes to the server as it is, without being read here.
+  const [largeFile, setLargeFile] = useState<File>();
   const [dragging, setDragging] = useState(false);
   const [issues, setIssues] = useState<string[]>([]);
   const [plan, setPlan] = useState<ImportResponse>();
@@ -132,6 +137,7 @@ export function ImportDialog({
   const reset = () => {
     setContent("");
     setFileName(undefined);
+    setLargeFile(undefined);
     setIssues([]);
     setPlan(undefined);
     setActions({});
@@ -143,6 +149,14 @@ export function ImportDialog({
   };
 
   const read = (file: File) => {
+    if (file.size > SHOWN_MAX) {
+      setContent("");
+      setLargeFile(file);
+      setFileName(file.name);
+      setIssues([]);
+      return;
+    }
+    setLargeFile(undefined);
     void file.text().then((text) => {
       setContent(text);
       setFileName(file.name);
@@ -152,7 +166,7 @@ export function ImportDialog({
 
   const review = () =>
     importer.mutate(
-      { content, preview: true, actions: {} },
+      { content, preview: true, actions: {}, file: largeFile },
       {
         onSuccess: (response) => {
           setPlan(response);
@@ -169,7 +183,7 @@ export function ImportDialog({
 
   const run = () =>
     importer.mutate(
-      { content, preview: false, actions },
+      { content, preview: false, actions, file: largeFile },
       {
         onSuccess: (response) => {
           onImported?.(response);
@@ -227,7 +241,10 @@ export function ImportDialog({
               <Button variant="ghost" onClick={() => close(false)}>
                 {t("common.cancel")}
               </Button>
-              <Button disabled={!content.trim() || importer.isPending} onClick={review}>
+              <Button
+                disabled={(!content.trim() && !largeFile) || importer.isPending}
+                onClick={review}
+              >
                 {t("portability.import.review")}
               </Button>
             </>
@@ -320,6 +337,7 @@ export function ImportDialog({
                 value={content}
                 onChange={(event) => {
                   setContent(event.target.value);
+                  setLargeFile(undefined);
                   setFileName(undefined);
                   setIssues([]);
                 }}

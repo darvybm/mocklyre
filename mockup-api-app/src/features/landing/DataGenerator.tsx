@@ -174,7 +174,6 @@ export function DataGenerator() {
         highlight={t("landing.generator.titleHighlight")}
         description={t("landing.generator.description")}
         points={points}
-        inDevelopment
       />
 
       <GeneratorVisual />

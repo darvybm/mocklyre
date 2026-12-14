@@ -1,0 +1,78 @@
+export const description =
+  "Inserta los eventos como filas en una tabla de PostgreSQL, y la crea si no existe.";
+
+# PostgreSQL
+
+PostgreSQL es la base de datos relacional de código abierto más completa. Con este conector, Mocklyre inserta los eventos como filas en una tabla, en lotes y dentro de una transacción.
+
+## Qué puedes probar
+
+- Llenar una tabla con datos realistas para probar consultas, índices y vistas.
+- Alimentar un dashboard de Metabase, Grafana o Superset con filas que no paran de llegar.
+- Probar un proceso que lee la tabla (un ETL, un trigger, un CDC con Debezium).
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **PostgreSQL**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo         | Qué poner                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| Host          | El servidor de la base de datos, como `localhost` o `db.example.com`.                                         |
+| Puerto        | Por defecto, `5432`.                                                                                          |
+| Base de datos | La base de datos donde están, o se crearán, las tablas.                                                       |
+| Usuario       | Un usuario que pueda insertar en la tabla, y crearla si no existe.                                            |
+| Contraseña    | La del usuario.                                                                                               |
+| Usar TLS      | Cifra la conexión y exige un certificado de una autoridad conocida. Desactívalo para una base de datos local. |
+
+**Probar conexión** ejecuta `SELECT 1` y responde con el nombre y la versión de la base de datos.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de PostgreSQL:
+
+| Opción     | Valor                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| Tabla      | La tabla donde se insertan los eventos, como `lecturas`.                                                            |
+| Formato    | JSON                                                                                                                |
+| Envío      | En lotes: por defecto 500 eventos o cada 5 segundos, lo que llegue antes. Los dos valores se cambian en el destino. |
+| Compresión | No aplica: son filas de la base de datos.                                                                           |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Los eventos se insertan como filas, en una transacción por lote. Lo que se escribe depende de la tabla:
+
+- **Si no existe**, Mocklyre la crea con dos columnas: `received_at`, la hora de llegada, y `event`, el evento entero como JSON.
+- **Si existe**, cada campo del evento va a la columna del mismo nombre (sin distinguir mayúsculas). Los campos sin columna se descartan, y una columna `event`, si la tiene, recibe el evento entero. Un evento sin ninguna columna donde caer hace fallar el envío.
+
+El nombre de la tabla admite letras, números y guiones bajos, con un esquema opcional delante: `lecturas` o `iot.lecturas`.
+
+Para tener cada campo en su columna, crea la tabla antes con las columnas que te interesen:
+
+```sql
+CREATE TABLE lecturas (
+  received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  sensorid    TEXT,
+  humidity    DOUBLE PRECISION,
+  temperature DOUBLE PRECISION,
+  battery     INTEGER
+);
+```
+
+## Pruébalo en local
+
+```bash
+docker run -d --name mk-pg -p 5433:5432 -e POSTGRES_PASSWORD=s3cret postgres:18
+```
+
+En la conexión: host `localhost`, puerto `5433`, base `postgres`, usuario `postgres`, TLS desactivado. Para leer:
+
+```bash
+docker exec -it mk-pg psql -U postgres -c "SELECT * FROM lecturas ORDER BY received_at DESC LIMIT 5"
+```
+
+<Callout type="nota">
+  Este conector se prueba automáticamente contra PostgreSQL en Docker. Aún falta su verificación
+  completa a mano, con todos los casos de error.
+</Callout>

@@ -1,0 +1,73 @@
+export const description =
+  "Publica cada evento en un exchange de RabbitMQ, con confirmación del broker.";
+
+# RabbitMQ
+
+RabbitMQ es un broker de mensajes con AMQP: los productores publican en un _exchange_ y este reparte cada mensaje a las colas enlazadas. Con este conector, Mocklyre publica cada evento en el exchange que elijas y espera la confirmación del broker antes de darlo por enviado.
+
+## Qué puedes probar
+
+- Llenar las colas de tus workers con trabajo simulado y ver cómo escalan.
+- Comprobar que un consumidor rechaza bien los mensajes rotos o repetidos, con el caos del stream.
+- Probar el mismo flujo en JSON, Avro o CSV: el tipo de contenido del mensaje cambia con el formato.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **RabbitMQ**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo        | Qué poner                                                                       |
+| ------------ | ------------------------------------------------------------------------------- |
+| Host         | El servidor, como `localhost`.                                                  |
+| Puerto       | Por defecto, `5672`, o `5671` con TLS.                                          |
+| Virtual host | El virtual host, `/` por defecto.                                               |
+| Usuario      | Un usuario con permiso para publicar en el exchange.                            |
+| Contraseña   | La del usuario.                                                                 |
+| Usar TLS     | Cifra la conexión. El broker necesita un certificado de una autoridad conocida. |
+
+**Probar conexión** abre una conexión con el broker y responde con su versión, por ejemplo _Connected to RabbitMQ 4.1.0_.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de RabbitMQ:
+
+| Opción   | Valor                                                       |
+| -------- | ----------------------------------------------------------- |
+| Exchange | El exchange donde se publica, como `eventos`. Debe existir. |
+| Formato  | JSON, Avro o CSV                                            |
+| Envío    | De uno en uno, sin comprimir, en cuanto ocurre cada evento. |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Cada evento es un mensaje. Su tipo de contenido es `application/json`, `avro/binary` o `text/csv` según el formato.
+
+Los mensajes salen **sin routing key**, así que el exchange debe repartirlos sin mirarla: usa uno de tipo `fanout`, o uno `topic` con las colas enlazadas por `#`.
+
+```json title="Cuerpo del mensaje"
+{
+  "sensorId": "hum-01",
+  "zone": "norte",
+  "humidity": 51.2,
+  "temperature": 22.4,
+  "battery": 87
+}
+```
+
+## Pruébalo en local
+
+```bash
+docker run -d --name mk-rabbit -p 5672:5672 -p 15672:15672 rabbitmq:4-management
+```
+
+1. Abre http://localhost:15672 (usuario y contraseña `guest`).
+2. En **Exchanges**, crea `eventos` de tipo `fanout`.
+3. En **Queues**, crea la cola `prueba` y enlázala a `eventos`.
+4. En la conexión: host `localhost`, puerto `5672`, vhost `/`, usuario y contraseña `guest`, TLS desactivado.
+
+Los mensajes aparecen en la cola `prueba`; **Get messages** muestra su contenido.
+
+<Callout type="nota">
+  Este conector se prueba automáticamente contra RabbitMQ en Docker. Aún falta su verificación
+  completa a mano, con todos los casos de error.
+</Callout>

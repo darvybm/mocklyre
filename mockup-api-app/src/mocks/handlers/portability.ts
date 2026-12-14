@@ -871,7 +871,60 @@ function settingsItem(document: PortableDocument, action: ImportAction | undefin
   ];
 }
 
+/**
+ * Sends a request to another mock route and gives its answer back as it is. The file routes below
+ * do what their JSON twins do; on the server they stream, here the documents are small.
+ */
+function forward(method: string, path: string, body: unknown): Promise<Response> {
+  const origin = globalThis.location?.origin ?? "http://localhost";
+  return fetch(new URL(path, origin), {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** The document file and the options of a file import, as the JSON import takes them. */
+async function importForm(request: Request): Promise<Record<string, unknown> | Response> {
+  const form = await request.formData().catch(() => null);
+  const file = form?.get("file");
+  if (!(file instanceof File)) return problem(400, "Bad Request", "The file is missing");
+  const options = form?.get("options");
+  const parsed: unknown = options instanceof Blob ? JSON.parse(await options.text()) : {};
+  const chosen = typeof parsed === "object" && parsed !== null ? parsed : {};
+  return { ...chosen, content: await file.text() };
+}
+
 export const portabilityHandlers = [
+  http.post("/api/projects/:projectId/export/file", async ({ params, request }) => {
+    const answer = await forward(
+      "POST",
+      `/api/projects/${String(params.projectId)}/export`,
+      await request.json(),
+    );
+    if (!answer.ok) return answer;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the mock's own export body
+    const exported = (await answer.json()) as Schemas["ExportResponse"];
+    return new HttpResponse(exported.content, {
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": `attachment; filename="${exported.filename}"`,
+      },
+    });
+  }),
+
+  http.post("/api/projects/:projectId/import/file", async ({ params, request }) => {
+    const body = await importForm(request);
+    if (body instanceof Response) return body;
+    return forward("POST", `/api/projects/${String(params.projectId)}/import`, body);
+  }),
+
+  http.post("/api/projects/import/file", async ({ request }) => {
+    const body = await importForm(request);
+    if (body instanceof Response) return body;
+    return forward("POST", "/api/projects/import", body);
+  }),
+
   http.post("/api/projects/:projectId/export", async ({ params, request }) => {
     const project = projectOf(params.projectId);
     if (project instanceof Response) return project;

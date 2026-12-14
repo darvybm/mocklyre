@@ -8,6 +8,7 @@ import { db } from "../db";
 import {
   businessRule,
   conflict,
+  problem as badRequest,
   noContent,
   notFound,
   nowIso,
@@ -90,6 +91,33 @@ function validList(resource: StoredResource, list: unknown) {
 }
 
 export const resourceRecordHandlers = [
+  // A file of records sent as it is; on the server it streams, here it goes through the list routes.
+  http.post(
+    "/api/projects/:projectId/resources/:id/records/import",
+    async ({ params, request }) => {
+      const base = `/api/projects/${String(params.projectId)}/resources/${String(params.id)}/records`;
+      const origin = globalThis.location?.origin ?? "http://localhost";
+      const parsed: unknown = await request.json().catch(() => undefined);
+      const list = Array.isArray(parsed) ? parsed : parsed === undefined ? null : [parsed];
+      if (!list)
+        return badRequest(
+          400,
+          "Bad Request",
+          "The file must be a JSON object or a list of objects",
+        );
+      const append = new URL(request.url).searchParams.get("mode") === "APPEND";
+      const exported: unknown = append
+        ? await (await fetch(new URL(`${base}/export`, origin))).json()
+        : [];
+      const current = Array.isArray(exported) ? exported : [];
+      return fetch(new URL(base, origin), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify([...current, ...list]),
+      });
+    },
+  ),
+
   http.get(PATH, ({ params, request }) => {
     const resource = resourceOf(params);
     if (resource instanceof Response) return resource;

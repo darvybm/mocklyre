@@ -1,0 +1,66 @@
+export const description =
+  "Envía los eventos a Mixpanel como eventos de producto, con su token de proyecto.";
+
+# Mixpanel
+
+Mixpanel es una herramienta de analítica de producto: embudos, retención y comportamiento de usuarios a partir de eventos. Con este conector, Mocklyre envía cada evento como un evento de Mixpanel, con sus campos como propiedades.
+
+## Qué puedes probar
+
+- Ver tus embudos, informes y cohortes llenos antes de lanzar.
+- Probar dashboards de producto con el volumen que esperas.
+- Demostrar a un cliente cómo se verán sus métricas.
+
+## Conexión
+
+En **Configuración > Conexiones**, pulsa **Añadir conexión** y elige **Mixpanel**. Los secretos se guardan cifrados y no se vuelven a mostrar.
+
+| Campo | Qué poner                                     |
+| ----- | --------------------------------------------- |
+| Token | El token del proyecto, en _Project settings_. |
+
+**Probar conexión** hace una llamada vacía a la API de seguimiento.
+
+## Destino
+
+Desde un stream, un recurso o un webhook, añade un destino con esta conexión. Lo propio de Mixpanel:
+
+| Opción     | Valor                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| Evento     | El nombre del evento en Mixpanel, como `Lectura recibida`.                                                          |
+| Formato    | JSON                                                                                                                |
+| Envío      | En lotes: por defecto 500 eventos o cada 5 segundos, lo que llegue antes. Los dos valores se cambian en el destino. |
+| Compresión | Ninguna o gzip.                                                                                                     |
+
+Como en todos los conectores, eliges si el [caos](/docs/funciones/streams#caos) del stream llega también aquí, y, desde un recurso, qué cambios se envían. Más en [Conectores](/docs/funciones/conectores#destinos).
+
+## Qué llega
+
+Los eventos se envían a `https://api.mixpanel.com/track` en grupos de hasta 50. Los campos del evento son sus propiedades, junto al token y la hora. Mixpanel agrupa los eventos por `distinct_id`, que Mocklyre toma del primer campo que exista entre `distinct_id`, `userId`, `user_id`, `sourceId`, `source` e `id`; si no hay ninguno, usa `mockeus`.
+
+```json title="Un evento"
+{
+  "event": "Lectura recibida",
+  "properties": {
+    "sensorId": "hum-01",
+    "humidity": 51.2,
+    "token": "…",
+    "time": 1765584000000,
+    "distinct_id": "mockeus"
+  }
+}
+```
+
+## Pruébalo en local
+
+Mixpanel solo existe en la nube. Crea un proyecto gratuito, copia su token y usa la vista **Events** para ver lo que llega.
+
+## Limitaciones
+
+El token de proyecto no es secreto ni se puede validar sin enviar un evento: la prueba de conexión no distingue un token bueno de uno malo.
+
+<Callout type="aviso">
+  Este conector sigue la documentación oficial de Mixpanel, pero todavía no se ha probado contra el
+  servicio real. Si algo no llega como se describe aquí, [abre un
+  issue](https://github.com/darvybm/mockup-api/issues).
+</Callout>

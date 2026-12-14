@@ -11,8 +11,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Records of resources, always of one dataset: {@link MockRecord#REAL} for the real ones, a
- * scenario's id for the records it keeps apart.
+ * Records of resources, always of one stored dataset: the resource's live dataset for the real
+ * ones, a scenario's id for the records it keeps apart. It is used only by ResourceData, which
+ * turns {@link MockRecord#REAL} into the live dataset; passing REAL here finds nothing.
  */
 public interface MockRecordRepository extends JpaRepository<MockRecord, UUID> {
 
@@ -56,7 +57,4 @@ public interface MockRecordRepository extends JpaRepository<MockRecord, UUID> {
       @Param("keys") Collection<String> keys);
 
   /** Deletes a scenario's records, of every resource. */
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
-  @Query("delete from MockRecord r where r.dataset = :dataset")
-  int deleteDataset(@Param("dataset") UUID dataset);
 }

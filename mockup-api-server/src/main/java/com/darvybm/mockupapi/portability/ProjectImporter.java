@@ -29,6 +29,7 @@ import com.darvybm.mockupapi.model.entity.MockWebhook;
 import com.darvybm.mockupapi.model.entity.ScenarioSequence;
 import com.darvybm.mockupapi.model.entity.User;
 import com.darvybm.mockupapi.model.enums.ImportAction;
+import com.darvybm.mockupapi.model.enums.ImportMode;
 import com.darvybm.mockupapi.model.enums.PortableKind;
 import com.darvybm.mockupapi.model.enums.PortableWarningCode;
 import com.darvybm.mockupapi.model.enums.StreamSource;
@@ -62,7 +63,6 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -254,7 +254,12 @@ public class ProjectImporter {
   }
 
   /** One import into a project: who imports, what was renamed and what went wrong. */
-  private record Run(UUID projectId, User owner, Renames renames, List<PortableWarning> warnings) {
+  private record Run(
+      UUID projectId,
+      User owner,
+      Renames renames,
+      List<PortableWarning> warnings,
+      RecordSpools spools) {
 
     void missing(String item, String detail) {
       warnings.add(new PortableWarning(PortableWarningCode.MISSING_REFERENCE, item, detail));
@@ -263,9 +268,13 @@ public class ProjectImporter {
 
   /** Creates, copies or replaces each piece in order; a piece that fails does not stop the rest. */
   public void apply(
-      UUID projectId, User owner, List<Planned> planned, List<PortableWarning> warnings) {
+      UUID projectId,
+      User owner,
+      List<Planned> planned,
+      List<PortableWarning> warnings,
+      RecordSpools spools) {
     Set<String> taken = new HashSet<>(existing(projectId).keySet());
-    Run run = new Run(projectId, owner, new Renames(), warnings);
+    Run run = new Run(projectId, owner, new Renames(), warnings, spools);
     for (Planned piece : planned) {
       if (piece.action == ImportAction.SKIP) {
         continue;
@@ -273,7 +282,7 @@ public class ProjectImporter {
       PortableKind kind = piece.piece.kind();
       String ref = piece.action == ImportAction.COPY ? freeRef(kind, piece.ref, taken) : piece.ref;
       List<PortableWarning> own = new ArrayList<>();
-      Run inPiece = new Run(projectId, owner, run.renames(), own);
+      Run inPiece = new Run(projectId, owner, run.renames(), own, spools);
       try {
         transaction.executeWithoutResult(status -> applyPiece(inPiece, piece, ref));
         warnings.addAll(own);
@@ -370,17 +379,16 @@ public class ProjectImporter {
     UUID id = planned.existingId;
     if (planned.replaces()) {
       resourceService.update(run.projectId(), id, read(spec, ResourceRequest.class), run.owner());
-      if (records != null) {
-        recordService.replaceAll(run.projectId(), id, recordList(records), run.owner());
-      }
     } else {
-      if (records != null) {
-        spec.set("records", records);
-      }
       id =
           resourceService
               .create(run.projectId(), read(spec, ResourceRequest.class), run.owner())
               .id();
+    }
+    // Records stream from the document (or its spooled file) to the database, never as a list.
+    if (records != null) {
+      recordService.importRecords(
+          run.projectId(), id, ImportMode.REPLACE, run.spools().records(records), run.owner());
     }
     applyDestinations(run, planned, Owner.RESOURCE, id, "resource:" + basePath, destinations);
   }
@@ -407,14 +415,6 @@ public class ProjectImporter {
   private static ArrayNode singleton(ObjectNode node) {
     ArrayNode list = node.arrayNode();
     list.add(node);
-    return list;
-  }
-
-  private List<Map<String, Object>> recordList(ArrayNode records) {
-    List<Map<String, Object>> list = new ArrayList<>(records.size());
-    for (JsonNode record : records) {
-      list.add(mapper.convertValue(record, LinkedHashMap.class));
-    }
     return list;
   }
 

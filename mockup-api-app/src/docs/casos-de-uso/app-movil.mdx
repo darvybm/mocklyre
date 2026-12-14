@@ -1,0 +1,56 @@
+export const description =
+  "Construye las pantallas contra la API acordada mientras el backend llega, y cambia a la real sin tocar código.";
+
+# Tu app móvil va por delante del backend
+
+El backend llegará en dos sprints, pero el diseño está listo y el contrato acordado. En esta guía montas esa API en Mocklyre para construir todas las pantallas, sus estados vacíos y sus errores, y cambias a la API real cambiando solo la URL.
+
+<Steps>
+
+### Monta el contrato
+
+Si el contrato está en un JSON de ejemplo, pégalo al crear cada [recurso](/docs/funciones/recursos) con **Desde un JSON** y Mocklyre deduce sus campos. Si no, escribe la [plantilla](/docs/funciones/recursos#plantilla-del-objeto); por ejemplo, el feed de una app de recetas:
+
+```json title="/recipes"
+{
+  "id": "$uuid",
+  "title": "$food.dish",
+  "author": { "name": "$person.fullName", "avatar": "$image.avatar" },
+  "photo": "$image.url(800, 600)",
+  "minutes": "$number.int(10, 120)",
+  "rating": "$number.float(1, 5, 1)",
+  "tags": ["$word.adjective", 1, 4],
+  "publishedAt": "$date.recent(60)",
+  "videoUrl?": "$internet.url"
+}
+```
+
+En **Configuración**, ajusta las **respuestas** para que coincidan con lo acordado: `snake_case` o `camelCase`, la paginación y si las listas van dentro de `data` y `meta`.
+
+### Datos que parecen de verdad
+
+Elige el **idioma de los datos** de tu público (por ejemplo, portugués de Brasil) y los [generadores](/docs/referencia/generadores) de cada campo: nombres, avatares, precios, fechas recientes. Las pantallas se ven como en producción desde el primer día.
+
+### Configura la URL base
+
+```kotlin
+val baseUrl = if (BuildConfig.USE_MOCK) "http://10.0.2.2:8080/m/k3x9q2m7" else BuildConfig.API_URL
+```
+
+Desde el emulador de Android, `10.0.2.2` es tu máquina; desde el simulador de iOS, `localhost`. En un dispositivo físico, usa la IP de tu equipo en la red.
+
+### Diseña cada estado
+
+Con los [escenarios](/docs/funciones/escenarios) listos, sin tocar los datos reales:
+
+- **Sin datos**, para las pantallas vacías.
+- **Carga masiva**, para el scroll infinito y la paginación.
+- **Datos incompletos**, para los campos opcionales en `null`.
+- **Red lenta** y **Sin conexión**, para los estados de carga y el modo offline.
+- **Sesión caducada**, para el flujo de volver a entrar.
+
+### Comparte el contrato
+
+[Comparte la documentación](/docs/funciones/documentacion) del proyecto con el equipo de backend: ven exactamente qué espera la app, con ejemplos.
+
+</Steps>

@@ -1,3 +1,6 @@
+import foldsDarkUrl from "@/assets/illustrations/pattern-folds-dark.svg";
+
+import { AnyShape } from "./AnyShape";
 import { BandEdge, BAND_COLOR } from "./BandEdge";
 import { BuildModes } from "./BuildModes";
 import { DataGenerator } from "./DataGenerator";
@@ -8,7 +11,8 @@ import { Hero } from "./Hero";
 import { LandingFooter } from "./LandingFooter";
 import { LandingHeader } from "./LandingHeader";
 import { RealtimeStream } from "./RealtimeStream";
-import { TryIt } from "./TryIt";
+import { Takeoff } from "./Takeoff";
+import { UseCases } from "./UseCases";
 
 /** Public home page. */
 export function LandingPage() {
@@ -17,6 +21,7 @@ export function LandingPage() {
       <LandingHeader />
       <main>
         <Hero />
+        <AnyShape />
 
         {/*
           Dark band in both themes, as in the design, entered and left through curved edges.
@@ -30,13 +35,19 @@ export function LandingPage() {
           className="relative scroll-mt-24 overflow-hidden text-fg"
           style={{ backgroundColor: BAND_COLOR }}
         >
-          {/* Glow and grid fade in from the curved edge, so there is no seam where they meet. */}
+          {/*
+            Glow and folds fade in from the curved edge, so there is no seam where they meet. The
+            folds are the brand's paper pattern, the bird's own creases, in place of a plain grid.
+          */}
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 mask-[linear-gradient(transparent,#000_180px)]"
           >
             <div className="absolute top-[-120px] left-1/2 h-[640px] w-[1100px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(240_129_79/0.11),transparent)]" />
-            <div className="absolute inset-x-0 top-0 h-[620px] bg-[linear-gradient(#2C323B_1px,transparent_1px),linear-gradient(90deg,#2C323B_1px,transparent_1px)] mask-[radial-gradient(ellipse_60%_70%_at_50%_10%,#000_10%,transparent_75%)] bg-size-[64px_64px] bg-top" />
+            <div
+              className="absolute inset-x-0 top-0 h-[620px] mask-[radial-gradient(ellipse_60%_70%_at_50%_10%,#000_10%,transparent_75%)] bg-size-[160px_160px] bg-top"
+              style={{ backgroundImage: `url(${foldsDarkUrl})` }}
+            />
           </div>
 
           <FrameLines />
@@ -51,6 +62,7 @@ export function LandingPage() {
               <div id="funciones" className="scroll-mt-24">
                 <FeatureGrid />
               </div>
+              <Takeoff />
             </div>
           </div>
         </section>
@@ -60,7 +72,7 @@ export function LandingPage() {
           <FrameLines />
           <div className="mx-auto flex max-w-frame flex-col gap-20 px-4 pt-16 sm:px-6 lg:pt-24">
             <div className="sm:px-8">
-              <TryIt />
+              <UseCases />
             </div>
             <div className="sm:px-8">
               <LandingFooter />
