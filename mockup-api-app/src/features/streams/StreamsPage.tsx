@@ -16,6 +16,7 @@ import { ScenarioNotice } from "@/features/scenarios/ScenarioNotice";
 
 import { useStreams, type StreamSummary } from "./api";
 import { NewStreamDialog } from "./NewStreamDialog";
+import { useStatusFollowsLive, useStreamsLive } from "./stream-monitor";
 import { StreamTile } from "./StreamTile";
 
 type StatusFilter = "all" | "running" | "paused";
@@ -45,6 +46,8 @@ export function StreamsPage() {
       { replace: true },
     );
   const streams = useStreams(projectId);
+  const live = useStreamsLive(projectId);
+  useStatusFollowsLive(projectId, streams.data, live);
   const resources = useResources(projectId);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -119,7 +122,12 @@ export function StreamsPage() {
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {visible.map((stream) => (
           <li key={stream.id}>
-            <StreamTile stream={stream} projectId={projectId} resource={resourceOf(stream)} />
+            <StreamTile
+              stream={stream}
+              projectId={projectId}
+              resource={resourceOf(stream)}
+              live={live[stream.id]}
+            />
           </li>
         ))}
       </ul>

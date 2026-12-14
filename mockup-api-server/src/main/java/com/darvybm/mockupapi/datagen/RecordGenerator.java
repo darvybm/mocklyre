@@ -72,6 +72,19 @@ public class RecordGenerator {
     return records;
   }
 
+  /** A faker for the data language that draws from this random, such as a seeded one. */
+  public static Faker faker(DataLocale locale, java.util.Random random) {
+    return new Faker(locale.locale(), random);
+  }
+
+  /**
+   * One record made with this faker: with a seeded one, the same values each time. Unique fields
+   * are not checked, as one record has nothing to repeat.
+   */
+  public Map<String, Object> one(List<ResourceFieldDto> fields, Faker faker, IdsOf idsOf) {
+    return new Run(faker, idsOf, fields.size(), null).record(fields, 0, false);
+  }
+
   /** One batch of records: the faker and the values unique fields already used. */
   private static final class Run {
 

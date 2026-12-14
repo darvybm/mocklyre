@@ -17,6 +17,9 @@ public interface MockEndpointRepository extends JpaRepository<MockEndpoint, UUID
 
   List<MockEndpoint> findAllByProjectIdAndEnabledTrue(UUID projectId);
 
+  /** Endpoints whose path starts with the text given, wildcards in it taken literally. */
+  List<MockEndpoint> findAllByProjectIdAndPathTemplateStartingWith(UUID projectId, String prefix);
+
   long countByProjectId(UUID projectId);
 
   boolean existsByProjectIdAndMethodAndRouteKey(UUID projectId, HttpMethod method, String routeKey);

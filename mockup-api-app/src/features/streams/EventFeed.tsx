@@ -12,6 +12,7 @@ import type { StreamSummary } from "./api";
 import { onSent } from "./stream-bus";
 import { brief, clock, NUMBER } from "./stream-format";
 import { prefersLessMotion } from "./stream-live";
+import { bodyOf, LIVE_MONITOR, type MonitorFrame, useStreamEvents } from "./stream-monitor";
 
 /** Lines kept in the list, and events kept waiting to be shown. */
 const LIST_LENGTH = 60;
@@ -110,7 +111,15 @@ function eventOf(
  * is over the list or when frozen, can follow one entity, and shows the event picked in full at
  * the bottom.
  */
-export function EventFeed({ stream, className }: { stream: StreamSummary; className?: string }) {
+export function EventFeed({
+  projectId,
+  stream,
+  className,
+}: {
+  projectId: string;
+  stream: StreamSummary;
+  className?: string;
+}) {
   const { t } = useTranslation();
   const running = stream.status === "RUNNING";
   const entityField = entityFieldOf(stream);
@@ -147,7 +156,7 @@ export function EventFeed({ stream, className }: { stream: StreamSummary; classN
   const followingKey = following.join(",");
   const { totalPerMinute: eventsPerMinute } = stream;
   useEffect(() => {
-    if (!running || prefersLessMotion()) return undefined;
+    if (!running || LIVE_MONITOR || prefersLessMotion()) return undefined;
     const followed = followingKey ? followingKey.split(",") : [];
     const timer = setInterval(() => {
       const {
@@ -181,24 +190,60 @@ export function EventFeed({ stream, className }: { stream: StreamSummary; classN
     return () => clearInterval(timer);
   }, [running, followingKey, eventsPerMinute]);
 
-  // An event sent by hand shows on top at once, whatever is waiting.
+  // What the server sent, in batches: kept waiting like the simulated ones; those sent by hand
+  // go on top at once.
+  useStreamEvents(projectId, stream.id, (frames: MonitorFrame[], skipped: number) => {
+    const { typeFilter: only, query: text } = latest.current;
+    const followed = new Set(following);
+    const all = entity === ALL;
+    const made: FeedEvent[] = [];
+    const sent: FeedEvent[] = [];
+    for (const frame of frames) {
+      if (frame.seq <= lastSeq.current && !frame.manual) continue;
+      lastSeq.current = Math.max(lastSeq.current, frame.seq);
+      const event: FeedEvent = {
+        seq: frame.seq,
+        at: new Date(frame.at),
+        entity: frame.source,
+        type: frame.type,
+        body: bodyOf(frame),
+        manual: frame.manual,
+      };
+      if (!all && (frame.source === null || !followed.has(frame.source))) continue;
+      if ((only !== ALL && event.type !== only) || !matches(event, text)) continue;
+      (frame.manual ? sent : made).push(event);
+    }
+    if (sent.length > 0) {
+      setList((current) => [...sent.toReversed(), ...current].slice(0, LIST_LENGTH));
+    }
+    if (made.length === 0 && skipped === 0) return;
+    queue.current = [...made.toReversed(), ...queue.current].slice(0, WAITING_LENGTH);
+    setWaiting(
+      (current) => current + made.length + (all && only === ALL && text === "" ? skipped : 0),
+    );
+  });
+
+  // An event sent by hand shows on top at once, whatever is waiting; from the server, it comes
+  // with the others.
   const { id: streamId, typeField } = stream;
   useEffect(
     () =>
-      onSent(streamId, (body) => {
-        lastSeq.current += 1;
-        const sentEntity = entityField ? body[entityField] : undefined;
-        const type = body[typeField];
-        const sent: FeedEvent = {
-          seq: lastSeq.current,
-          at: new Date(),
-          entity: typeof sentEntity === "string" ? sentEntity : null,
-          type: typeof type === "string" ? type : null,
-          body,
-          manual: true,
-        };
-        setList((current) => [sent, ...current].slice(0, LIST_LENGTH));
-      }),
+      LIVE_MONITOR
+        ? undefined
+        : onSent(streamId, (body) => {
+            lastSeq.current += 1;
+            const sentEntity = entityField ? body[entityField] : undefined;
+            const type = body[typeField];
+            const sent: FeedEvent = {
+              seq: lastSeq.current,
+              at: new Date(),
+              entity: typeof sentEntity === "string" ? sentEntity : null,
+              type: typeof type === "string" ? type : null,
+              body,
+              manual: true,
+            };
+            setList((current) => [sent, ...current].slice(0, LIST_LENGTH));
+          }),
     [streamId, typeField, entityField],
   );
 

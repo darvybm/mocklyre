@@ -501,7 +501,7 @@ public class ResourceEngine {
   }
 
   private EngineResponse delete(Call call, String key) {
-    records.delete(row(call, key));
+    data.delete(call.resource(), row(call, key));
     return new EngineResponse(204, new HttpHeaders(), new byte[0]);
   }
 

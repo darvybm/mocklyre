@@ -54,8 +54,8 @@ export function SettingsTab({
   schema: StreamSchema;
   onChange: (schema: StreamSchema) => void;
   showErrors: boolean;
-  /** The server answered that another stream already uses this path. */
-  pathTaken: boolean;
+  /** What the server answered when this path was already in use. */
+  pathTaken: string | undefined;
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
@@ -105,13 +105,13 @@ export function SettingsTab({
               autoComplete="off"
               maxLength={255}
               onChange={(event) => set({ path: event.target.value })}
-              aria-invalid={shown("path") || pathTaken}
+              aria-invalid={shown("path") || pathTaken !== undefined}
               className="font-mono"
             />
             {shown("path") ? (
               <Problem>{t("streams.create.invalidPath")}</Problem>
             ) : pathTaken ? (
-              <Problem>{t("streams.create.pathTaken")}</Problem>
+              <Problem>{pathTaken}</Problem>
             ) : (
               schema.path !== stream.path && (
                 <Warning>{t("streams.settings.pathChanged", { path: stream.path })}</Warning>

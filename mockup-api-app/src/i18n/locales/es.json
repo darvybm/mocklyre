@@ -20,7 +20,12 @@
     "unexpected": "Algo salió mal. Inténtalo de nuevo en unos segundos.",
     "sessionCheck": "No pudimos comprobar tu sesión.",
     "required": "Este campo es obligatorio.",
-    "maxLength": "Máximo {{max}} caracteres."
+    "maxLength": "Máximo {{max}} caracteres.",
+    "pathInUse": {
+      "stream": "Choca con el stream {{route}}.",
+      "endpoint": "Choca con el p-endpoint {{route}}.",
+      "resource": "Choca con el recurso {{route}}."
+    }
   },
   "loadErrors": {
     "offline": {
@@ -1176,6 +1181,7 @@
       "deleteTitle": "¿Eliminar {{name}}?",
       "deleteDescription": "Se borran sus campos y registros, y sus rutas dejan de responder.",
       "deleted": "Recurso eliminado",
+      "readByStreams": "No se puede eliminar: lo leen los streams {{streams}}. Cámbialos o elimínalos antes.",
       "leaveTitle": "Tienes cambios sin guardar",
       "leaveDescription": "Si sales ahora, se pierden.",
       "leave": "Salir sin guardar",

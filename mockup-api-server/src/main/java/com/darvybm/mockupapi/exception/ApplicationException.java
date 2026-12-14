@@ -1,5 +1,6 @@
 package com.darvybm.mockupapi.exception;
 
+import java.util.Map;
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
@@ -19,5 +20,10 @@ public abstract class ApplicationException extends RuntimeException {
     this.status = status;
     this.type = type;
     this.title = title;
+  }
+
+  /** Extra members of the problem body, for clients to tell cases apart. */
+  public Map<String, Object> properties() {
+    return Map.of();
   }
 }

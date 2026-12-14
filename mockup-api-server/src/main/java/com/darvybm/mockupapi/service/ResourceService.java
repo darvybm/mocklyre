@@ -9,6 +9,7 @@ import com.darvybm.mockupapi.exception.BusinessRuleException;
 import com.darvybm.mockupapi.exception.ConflictException;
 import com.darvybm.mockupapi.exception.InvalidField;
 import com.darvybm.mockupapi.exception.InvalidFieldsException;
+import com.darvybm.mockupapi.exception.ResourceInUseException;
 import com.darvybm.mockupapi.exception.ResourceNotFoundException;
 import com.darvybm.mockupapi.model.entity.MockResource;
 import com.darvybm.mockupapi.model.entity.Project;
@@ -16,6 +17,7 @@ import com.darvybm.mockupapi.model.entity.User;
 import com.darvybm.mockupapi.model.enums.FieldType;
 import com.darvybm.mockupapi.model.enums.ResourceOperation;
 import com.darvybm.mockupapi.repository.MockResourceRepository;
+import com.darvybm.mockupapi.stream.StreamsChangedEvent;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -30,6 +32,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,6 +52,8 @@ public class ResourceService {
   private final RecordGenerator generator;
   private final ProjectService projectService;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
+  private final StreamLinks streamLinks;
 
   public List<ResourceSummaryResponse> list(UUID projectId, User owner) {
     projectService.getOwnedProject(projectId, owner);
@@ -85,6 +90,7 @@ public class ResourceService {
     if (resources.existsByProjectIdAndBasePath(projectId, request.basePath())) {
       throw new ConflictException("A resource already uses " + request.basePath());
     }
+    streamLinks.requireFreeOfStreams(projectId, request.basePath());
     MockResource resource = new MockResource(projectId);
     apply(request, resource, null);
     resources.saveAndFlush(resource);
@@ -114,6 +120,11 @@ public class ResourceService {
     Project project = projectService.getOwnedProject(projectId, owner);
     if (resources.existsByProjectIdAndBasePathAndIdNot(projectId, request.basePath(), id)) {
       throw new ConflictException("A resource already uses " + request.basePath());
+    }
+    String previousPath = resource.getBasePath();
+    boolean moved = !previousPath.equals(request.basePath());
+    if (moved) {
+      streamLinks.requireFreeOfStreams(projectId, request.basePath());
     }
     List<ResourceFieldDto> before = data.fields(resource);
     List<Map<String, Object>> records = data.records(resource);
@@ -146,12 +157,22 @@ public class ResourceService {
     resource.touch(clock.instant());
     resources.saveAndFlush(resource);
     data.replaceAll(resource, checkedList(resource, updated));
+    // Streams that send this resource follow it to its new path.
+    if (moved && streamLinks.moveReaders(projectId, previousPath, request.basePath())) {
+      events.publishEvent(new StreamsChangedEvent(projectId));
+    }
     return detail(resource);
   }
 
   @Transactional
   public void delete(UUID projectId, UUID id, User owner) {
-    resources.delete(owned(projectId, id, owner));
+    MockResource resource = owned(projectId, id, owner);
+    List<String> readers = streamLinks.readersOf(projectId, resource.getBasePath());
+    if (!readers.isEmpty()) {
+      throw new ResourceInUseException(readers);
+    }
+    resources.delete(resource);
+    events.publishEvent(new StreamsChangedEvent(projectId));
   }
 
   /** A resource of a project the user owns. */

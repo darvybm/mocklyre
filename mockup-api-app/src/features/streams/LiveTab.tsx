@@ -8,8 +8,9 @@ import { Select } from "@/components/ui/Select";
 import type { StreamDetail } from "./api";
 import { EventFeed } from "./EventFeed";
 import { sourceId } from "./stream-emitter";
-import { agoLabels, NUMBER } from "./stream-format";
-import { ratesAround, tickOf, useLiveSeries, useNow, useWidth } from "./stream-live";
+import { agoLabels, chartTickMs, NUMBER } from "./stream-format";
+import { ratesAround, useLiveSeries, useNow, useWidth } from "./stream-live";
+import { chartFrom, LIVE_MONITOR, type StreamLive, useStreamLive } from "./stream-monitor";
 import { MiniBars } from "./StreamParts";
 
 const ALL = "__all__";
@@ -67,15 +68,19 @@ function Metric({
 }
 
 /** Events a second right now, moving around the stream's base rate, with its recent bars. */
-function RateMetric({ stream }: { stream: StreamDetail }) {
+function RateMetric({ stream, live }: { stream: StreamDetail; live: StreamLive | null }) {
   const { t } = useTranslation();
   const running = stream.status === "RUNNING";
-  const perMinute = useLiveSeries(
+  const simulated = useLiveSeries(
     ratesAround(stream.totalPerMinute, RATE_BARS),
-    running,
+    running && !LIVE_MONITOR,
     // A new bar a second, whatever the rate.
     60,
   );
+  // The server counts each second; the bars read per minute.
+  const perMinute = LIVE_MONITOR
+    ? (live?.rates ?? []).slice(-RATE_BARS).map((count) => count * 60)
+    : simulated;
   const current = running ? (perMinute.at(-1) ?? 0) : 0;
   const perSecond = stream.totalPerMinute >= 60;
   return (
@@ -91,14 +96,16 @@ function RateMetric({ stream }: { stream: StreamDetail }) {
 }
 
 /** Events sent since midnight, counted up while the stream runs. */
-function TodayMetric({ stream }: { stream: StreamDetail }) {
+function TodayMetric({ stream, live }: { stream: StreamDetail; live: StreamLive | null }) {
   const { t } = useTranslation();
   const running = stream.status === "RUNNING";
   const [since] = useState(() => Date.now());
-  const now = useNow(1000, running);
-  const today = Math.round(
-    stream.eventsToday + (stream.totalPerMinute / 60) * Math.max(0, (now - since) / 1000),
-  );
+  const now = useNow(1000, running && !LIVE_MONITOR);
+  const today = LIVE_MONITOR
+    ? (live?.metrics?.eventsToday ?? stream.eventsToday)
+    : Math.round(
+        stream.eventsToday + (stream.totalPerMinute / 60) * Math.max(0, (now - since) / 1000),
+      );
   return (
     <Metric label={t("streams.liveTab.today")} value={NUMBER.format(today)}>
       {t("streams.liveTab.perHour", {
@@ -114,9 +121,11 @@ function TodayMetric({ stream }: { stream: StreamDetail }) {
  * as they leave on the side.
  */
 export function LiveTab({
+  projectId,
   stream,
   onShowClients,
 }: {
+  projectId: string;
   stream: StreamDetail;
   onShowClients: () => void;
 }) {
@@ -126,19 +135,28 @@ export function LiveTab({
   const running = stream.status === "RUNNING";
   const count = stream.chartField === null;
   const index = entities.indexOf(entity);
-  const values = useLiveSeries(
-    index < 0 ? stream.recent : seriesOf(stream.recent, index, entities.length, count),
-    running,
+  const live = useStreamLive(projectId, stream.id);
+  // The server charts the whole stream; one entity's line is drawn from it.
+  const recent = LIVE_MONITOR ? chartFrom(stream.recent, live?.recent ?? []) : stream.recent;
+  const simulated = useLiveSeries(
+    index < 0 ? recent : seriesOf(recent, index, entities.length, count),
+    running && !LIVE_MONITOR,
     stream.totalPerMinute,
     `${entity}-${stream.chartField}-${stream.updatedAt}`,
   );
+  const values = LIVE_MONITOR
+    ? index < 0
+      ? recent
+      : seriesOf(recent, index, entities.length, count)
+    : simulated;
+  const clients = live?.metrics?.clients ?? stream.clients;
   const [chartRef, chartWidth] = useWidth();
   const field = stream.chartField ?? t("streams.events");
   const current = values.at(-1) ?? 0;
   const average = values.reduce((sum, value) => sum + value, 0) / Math.max(values.length, 1);
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const span = Math.round(((values.length - 1) * tickOf(stream.totalPerMinute)) / 1000);
+  const span = Math.round(((values.length - 1) * chartTickMs(stream)) / 1000);
   const ago = (seconds: number) =>
     seconds < 60
       ? t("streams.ago.seconds", { count: seconds })
@@ -159,9 +177,9 @@ export function LiveTab({
         >
           {t("streams.liveTab.average", { value: NUMBER.format(Math.round(average * 100) / 100) })}
         </Metric>
-        <RateMetric stream={stream} />
-        <TodayMetric stream={stream} />
-        <Metric label={t("streams.liveTab.clients")} value={NUMBER.format(stream.clients)}>
+        <RateMetric stream={stream} live={live} />
+        <TodayMetric stream={stream} live={live} />
+        <Metric label={t("streams.liveTab.clients")} value={NUMBER.format(clients)}>
           <button
             type="button"
             onClick={onShowClients}
@@ -231,7 +249,7 @@ export function LiveTab({
         </section>
         {/* The feed takes the chart's height, however many events it holds. */}
         <div className="relative h-[28rem] lg:h-auto">
-          <EventFeed stream={stream} className="absolute inset-0 min-h-0" />
+          <EventFeed projectId={projectId} stream={stream} className="absolute inset-0 min-h-0" />
         </div>
       </div>
     </div>

@@ -18,6 +18,7 @@ import { IconChoice } from "@/features/projects/AppearancePickers";
 import { useRecords, useResources } from "@/features/resources/api";
 import { BASE_PATH, suggestPath } from "@/features/resources/resource-fields";
 import { ApiError, NETWORK_ERROR } from "@/lib/api/api-error";
+import { pathInUseText } from "@/lib/api/path-in-use";
 import type { Schemas } from "@/lib/api/client";
 
 import { useCreateStream, type StreamSummary } from "./api";
@@ -118,7 +119,7 @@ export function NewStreamDialog({
   );
   const [path, setPath] = useState("");
   const [pathEdited, setPathEdited] = useState(false);
-  const [pathTaken, setPathTaken] = useState(false);
+  const [pathTaken, setPathTaken] = useState<string>();
   const [icon, setIcon] = useState<IconKey>(from?.icon ?? "chart");
   const [iconEdited, setIconEdited] = useState(from?.icon != null);
   const [source, setSource] = useState<Source>(from ? "RESOURCE" : "FIELDS");
@@ -176,7 +177,7 @@ export function NewStreamDialog({
 
   const nameError = submitted && !name.trim() ? t("errors.required") : undefined;
   const pathError = pathTaken
-    ? t("streams.create.pathTaken")
+    ? pathTaken
     : !submitted
       ? undefined
       : !basePath
@@ -216,7 +217,9 @@ export function NewStreamDialog({
           onCreated(stream);
         },
         onError: (error) => {
-          if (error instanceof ApiError && error.status === 409) setPathTaken(true);
+          if (error instanceof ApiError && error.status === 409) {
+            setPathTaken(pathInUseText(error, t) ?? t("streams.create.pathTaken"));
+          }
         },
       },
     );
@@ -284,7 +287,7 @@ export function NewStreamDialog({
                       value={basePath}
                       onChange={(event) => {
                         setPathEdited(true);
-                        setPathTaken(false);
+                        setPathTaken(undefined);
                         setPath(event.target.value);
                       }}
                       spellCheck={false}

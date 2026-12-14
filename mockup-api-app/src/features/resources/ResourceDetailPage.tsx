@@ -37,6 +37,7 @@ import { mockBaseUrl, useProject } from "@/features/projects/api";
 import { ExportDialog } from "@/features/portability/ExportDialog";
 import { NewStreamDialog } from "@/features/streams/NewStreamDialog";
 import { ApiError, NETWORK_ERROR } from "@/lib/api/api-error";
+import { pathInUseText } from "@/lib/api/path-in-use";
 import { cn } from "@/lib/cn";
 import { ScenarioNotice } from "@/features/scenarios/ScenarioNotice";
 
@@ -148,7 +149,9 @@ function ResourceEditor({ resource, projectId }: { resource: ResourceDetail; pro
     error instanceof ApiError
       ? error.is(NETWORK_ERROR)
         ? t("errors.network")
-        : (error.detail ?? t("errors.unexpected"))
+        : error.status === 409
+          ? (pathInUseText(error, t) ?? t("resources.create.pathTaken"))
+          : (error.detail ?? t("errors.unexpected"))
       : undefined;
 
   const tryInConsole = () =>
@@ -390,6 +393,16 @@ function ResourceEditor({ resource, projectId }: { resource: ResourceDetail; pro
                     onSuccess: () => {
                       toast.success(t("resources.detail.deleted"), resource.basePath);
                       void navigate(base);
+                    },
+                    onError: (failure) => {
+                      setConfirming(false);
+                      toast.error(
+                        failure instanceof ApiError && failure.readers.length > 0
+                          ? t("resources.detail.readByStreams", {
+                              streams: failure.readers.join(", "),
+                            })
+                          : t("errors.unexpected"),
+                      );
                     },
                   })
                 }

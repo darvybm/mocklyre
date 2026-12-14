@@ -11,14 +11,18 @@ import com.darvybm.mockupapi.exception.BusinessRuleException;
 import com.darvybm.mockupapi.exception.ConflictException;
 import com.darvybm.mockupapi.exception.ResourceNotFoundException;
 import com.darvybm.mockupapi.mapper.UserMapper;
+import com.darvybm.mockupapi.model.entity.Project;
 import com.darvybm.mockupapi.model.entity.User;
 import com.darvybm.mockupapi.model.enums.UserRole;
 import com.darvybm.mockupapi.repository.ProjectRepository;
 import com.darvybm.mockupapi.repository.UserRepository;
+import com.darvybm.mockupapi.stream.StreamsChangedEvent;
 import com.darvybm.mockupapi.validation.EntityValidator;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -42,6 +46,7 @@ public class UserService {
   private final PasswordEncoder passwordEncoder;
   private final UserMapper userMapper;
   private final EntityValidator entityValidator;
+  private final ApplicationEventPublisher events;
 
   @PreAuthorize(ADMIN_ONLY)
   public PageResponse<UserResponse> list(String query, Pageable pageable) {
@@ -150,7 +155,9 @@ public class UserService {
     if (user.isAdmin() && user.isEnabled()) {
       requireAnotherActiveAdmin();
     }
-    projectRepository.deleteAll(projectRepository.findAllByOwnerId(id));
+    List<Project> owned = projectRepository.findAllByOwnerId(id);
+    projectRepository.deleteAll(owned);
+    owned.forEach(project -> events.publishEvent(new StreamsChangedEvent(project.getId())));
     userRepository.delete(user);
   }
 
