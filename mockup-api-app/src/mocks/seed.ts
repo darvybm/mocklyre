@@ -68,6 +68,7 @@ const DEFAULT_SETTINGS: StoredProject["settings"] = {
   allowedOrigins: [],
   defaultDelayMs: 0,
   autoSnapshots: true,
+  dataLocale: "ES_MX",
   autoSnapshotsKeep: 10,
 };
 
@@ -306,7 +307,10 @@ export function createSeed(): MockState {
       operations,
       defaultPageSize: 20,
       maxPageSize: 100,
-      delayMs: null,
+      delayMinMs: null,
+      delayMaxMs: null,
+      failureRate: 0,
+      failureStatusCode: 503,
       icon: null,
       recordCount: records.length,
       records,

@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 public class MockEngine {
 
   private final MockResolver resolver;
+  private final ResourceEngine resourceEngine;
   private final EngineErrors errors;
   private final CorsSupport cors;
   private final Sleeper sleeper;
@@ -56,6 +57,23 @@ public class MockEngine {
                   new byte[0]);
           case Resolution.Respond respond ->
               withCors(respond.project(), request, answer(respond, request, instance));
+          case Resolution.ResourceCall call -> {
+            pause(call.delay());
+            EngineResponse answered =
+                call.fail()
+                    ? errors.error(
+                        call.failureStatus(),
+                        "Simulated failure",
+                        call.project().errorFormat(),
+                        instance)
+                    : resourceEngine.handle(call, request, instance);
+            yield withCors(
+                call.project(),
+                request,
+                "HEAD".equals(request.method())
+                    ? new EngineResponse(answered.status(), answered.headers(), new byte[0])
+                    : answered);
+          }
         };
 
     publish(resolution, request, response, start);
@@ -108,11 +126,16 @@ public class MockEngine {
     UUID projectId = null;
     UUID endpointId = null;
     UUID responseId = null;
+    String answeredBy = null;
     switch (resolution) {
       case Resolution.Respond respond -> {
         projectId = respond.project().projectId();
         endpointId = respond.endpointId();
         responseId = respond.responseId();
+      }
+      case Resolution.ResourceCall call -> {
+        projectId = call.project().projectId();
+        answeredBy = call.resourceName();
       }
       case Resolution.Rejected rejected -> projectId = rejected.project().projectId();
       case Resolution.Preflight preflight -> projectId = preflight.project().projectId();
@@ -126,6 +149,7 @@ public class MockEngine {
             projectId,
             endpointId,
             responseId,
+            answeredBy,
             request.method(),
             request.path(),
             response.status(),

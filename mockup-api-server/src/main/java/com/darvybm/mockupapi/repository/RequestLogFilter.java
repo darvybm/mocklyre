@@ -39,7 +39,9 @@ public record RequestLogFilter(
         predicates.add(builder.lessThan(root.get("handledAt"), to));
       }
       if (unmatched) {
+        // Resource routes leave the endpoint empty but name what answered.
         predicates.add(builder.isNull(root.get("endpointId")));
+        predicates.add(builder.isNull(root.get("endpointName")));
       } else if (endpointId != null) {
         predicates.add(builder.equal(root.get("endpointId"), endpointId));
       }

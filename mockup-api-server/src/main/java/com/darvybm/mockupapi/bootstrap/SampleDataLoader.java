@@ -1,22 +1,28 @@
 package com.darvybm.mockupapi.bootstrap;
 
 import com.darvybm.mockupapi.config.AdminProperties;
+import com.darvybm.mockupapi.datagen.RecordGenerator;
 import com.darvybm.mockupapi.dto.request.AuthSettingsRequest;
 import com.darvybm.mockupapi.dto.request.EndpointRequest;
 import com.darvybm.mockupapi.dto.request.ProjectRequest;
+import com.darvybm.mockupapi.dto.request.ResourceFieldDto;
+import com.darvybm.mockupapi.dto.request.ResourceRequest;
 import com.darvybm.mockupapi.dto.request.ResponseRequest;
 import com.darvybm.mockupapi.dto.request.RuleRequest;
 import com.darvybm.mockupapi.dto.response.ProjectResponse;
 import com.darvybm.mockupapi.model.entity.User;
 import com.darvybm.mockupapi.model.enums.AuthMode;
 import com.darvybm.mockupapi.model.enums.AuthType;
+import com.darvybm.mockupapi.model.enums.FieldType;
 import com.darvybm.mockupapi.model.enums.HttpMethod;
+import com.darvybm.mockupapi.model.enums.ResourceOperation;
 import com.darvybm.mockupapi.model.enums.RuleOperator;
 import com.darvybm.mockupapi.model.enums.RuleSource;
 import com.darvybm.mockupapi.repository.ProjectRepository;
 import com.darvybm.mockupapi.repository.UserRepository;
 import com.darvybm.mockupapi.service.MockEndpointService;
 import com.darvybm.mockupapi.service.ProjectService;
+import com.darvybm.mockupapi.service.ResourceService;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -29,8 +35,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Creates fictional sample projects for the initial administrator, showing each engine feature:
- * path parameters, conditional responses, latency, simulated failures and API key authentication.
- * Idempotent: projects that already exist are left untouched.
+ * path parameters, conditional responses, latency, simulated failures and API key authentication,
+ * and resources with related records served with CRUD routes. Idempotent: projects that already
+ * exist are left untouched.
  */
 @Slf4j
 @Component
@@ -48,6 +55,7 @@ public class SampleDataLoader implements ApplicationRunner {
   private final ProjectService projectService;
   private final MockEndpointService endpointService;
   private final AdminProperties adminProperties;
+  private final ResourceService resourceService;
 
   @Override
   public void run(ApplicationArguments args) {
@@ -185,6 +193,7 @@ public class SampleDataLoader implements ApplicationRunner {
             0,
             25,
             null));
+    bookstoreResources(project, owner);
     return project;
   }
 
@@ -234,7 +243,142 @@ public class SampleDataLoader implements ApplicationRunner {
             AuthMode.NONE,
             List.of(ok(200, "{\"status\": \"UP\"}"))),
         owner);
+    fitnessResources(project, owner);
     return project;
+  }
+
+  /** Authors, customers and their orders: records with relations, served with CRUD routes. */
+  private void bookstoreResources(ProjectResponse project, User owner) {
+    resourceService.create(
+        project.id(),
+        resource(
+            "Autores",
+            "people",
+            "/authors",
+            List.of(
+                id(),
+                field("name", FieldType.STRING, "book.author"),
+                field("country", FieldType.STRING, "location.country"),
+                field("born", FieldType.DATE, "date.birthdate", 30, 90))),
+        owner);
+    resourceService.create(
+        project.id(),
+        resource(
+            "Clientes",
+            "people",
+            "/customers",
+            List.of(
+                id(),
+                field("fullName", FieldType.STRING, "person.fullName"),
+                unique(field("email", FieldType.STRING, "internet.email")),
+                field("city", FieldType.STRING, "location.city"))),
+        owner);
+    resourceService.create(
+        project.id(),
+        resource(
+            "Pedidos",
+            "cart",
+            "/orders",
+            List.of(
+                id(),
+                reference("customerId", "/customers"),
+                field("total", FieldType.NUMBER, "commerce.price", 10, 250, 2),
+                oneOf("status", "pending", "paid", "shipped", "delivered"),
+                field("placedAt", FieldType.DATE, "date.recent", 60))),
+        owner);
+  }
+
+  /** Members and their workouts. */
+  private void fitnessResources(ProjectResponse project, User owner) {
+    resourceService.create(
+        project.id(),
+        resource(
+            "Miembros",
+            "people",
+            "/members",
+            List.of(
+                id(),
+                field("fullName", FieldType.STRING, "person.fullName"),
+                oneOf("plan", "basic", "plus", "premium"),
+                field("joinedAt", FieldType.DATE, "date.past", 2))),
+        owner);
+    resourceService.create(
+        project.id(),
+        resource(
+            "Entrenamientos",
+            "activity",
+            "/workouts",
+            List.of(
+                id(),
+                reference("memberId", "/members"),
+                oneOf("kind", "run", "ride", "swim", "strength"),
+                field("minutes", FieldType.INTEGER, "number.int", 15, 120),
+                field("calories", FieldType.INTEGER, "number.int", 80, 900),
+                field("doneAt", FieldType.DATE, "date.recent", 30))),
+        owner);
+  }
+
+  private static ResourceRequest resource(
+      String name, String icon, String basePath, List<ResourceFieldDto> fields) {
+    return new ResourceRequest(
+        name,
+        icon,
+        basePath,
+        fields,
+        List.of(ResourceOperation.values()),
+        "id",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null);
+  }
+
+  private static ResourceFieldDto id() {
+    return unique(ResourceFieldDto.of("id", FieldType.INTEGER, null));
+  }
+
+  private static ResourceFieldDto field(
+      String name, FieldType type, String generator, Object... args) {
+    return new ResourceFieldDto(
+        name, type, generator, List.of(args), true, false, null, null, null, null, null);
+  }
+
+  private static ResourceFieldDto unique(ResourceFieldDto field) {
+    return new ResourceFieldDto(
+        field.name(),
+        field.type(),
+        field.generator(),
+        field.args(),
+        true,
+        true,
+        null,
+        null,
+        null,
+        null,
+        null);
+  }
+
+  private static ResourceFieldDto reference(String name, String basePath) {
+    return new ResourceFieldDto(
+        name, FieldType.INTEGER, null, List.of(), true, false, basePath, null, null, null, null);
+  }
+
+  private static ResourceFieldDto oneOf(String name, Object... values) {
+    return new ResourceFieldDto(
+        name,
+        FieldType.STRING,
+        RecordGenerator.ONE_OF,
+        List.of(values),
+        true,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null);
   }
 
   private void endpoint(

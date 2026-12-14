@@ -148,6 +148,7 @@ export const projectHandlers = [
         defaultDelayMs: 0,
         autoSnapshots: true,
         autoSnapshotsKeep: 10,
+        dataLocale: "ES_MX",
       },
       auth: {
         type: "NONE",
@@ -265,6 +266,7 @@ export const projectHandlers = [
       defaultDelayMs: delay,
       autoSnapshots: body.autoSnapshots ?? project.settings.autoSnapshots,
       autoSnapshotsKeep: keep,
+      dataLocale: body.dataLocale ?? project.settings.dataLocale,
     };
     project.updatedAt = nowIso();
     db.commit();

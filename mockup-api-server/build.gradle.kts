@@ -33,6 +33,9 @@ dependencies {
 
     implementation(libs.springdoc.openapi)
 
+    // Fake data for the records of mock resources
+    implementation(libs.datafaker)
+
     implementation(libs.jjwt.api)
     runtimeOnly(libs.jjwt.impl)
     runtimeOnly(libs.jjwt.jackson)

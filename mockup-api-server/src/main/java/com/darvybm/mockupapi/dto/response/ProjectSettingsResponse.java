@@ -1,5 +1,6 @@
 package com.darvybm.mockupapi.dto.response;
 
+import com.darvybm.mockupapi.model.enums.DataLocale;
 import com.darvybm.mockupapi.model.enums.ErrorFormat;
 import com.darvybm.mockupapi.model.enums.NamingConvention;
 import com.darvybm.mockupapi.model.enums.PaginationStyle;
@@ -23,4 +24,9 @@ public record ProjectSettingsResponse(
     @Schema(
             description =
                 "How many automatic snapshots are kept, from 1 to 10; older ones are dropped.")
-        int autoSnapshotsKeep) {}
+        int autoSnapshotsKeep,
+    @Schema(
+            description =
+                "Language and region of the generated data; it applies to records generated from"
+                    + " then on.")
+        DataLocale dataLocale) {}

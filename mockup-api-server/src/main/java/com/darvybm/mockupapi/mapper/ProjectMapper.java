@@ -61,6 +61,9 @@ public class ProjectMapper {
     if (request.autoSnapshotsKeep() != null) {
       settings.setAutoSnapshotsKeep(request.autoSnapshotsKeep());
     }
+    if (request.dataLocale() != null) {
+      settings.setDataLocale(request.dataLocale());
+    }
   }
 
   /** Copies the request onto the settings; secret fields left {@code null} keep their value. */
@@ -78,7 +81,8 @@ public class ProjectMapper {
         List.copyOf(settings.getAllowedOrigins()),
         settings.getDefaultDelayMs(),
         settings.isAutoSnapshots(),
-        settings.getAutoSnapshotsKeep());
+        settings.getAutoSnapshotsKeep(),
+        settings.getDataLocale());
   }
 
   private static String blankToNull(String value) {
