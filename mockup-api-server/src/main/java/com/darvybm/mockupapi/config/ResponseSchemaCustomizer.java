@@ -1,5 +1,6 @@
 package com.darvybm.mockupapi.config;
 
+import com.darvybm.mockupapi.dto.request.ProfileUpdateRequest;
 import com.darvybm.mockupapi.dto.response.UserResponse;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.media.Schema;
@@ -25,7 +26,8 @@ import org.springframework.util.ClassUtils;
  * with the {@code null} type. Without this, every response field would look optional to clients
  * that generate code from the document.
  *
- * <p>Request DTOs are left alone: their required fields come from the validation annotations.
+ * <p>Request DTOs keep the required fields their validation annotations give them; only their
+ * {@link Nullable} fields get the {@code null} type, so clients may send {@code null} explicitly.
  */
 @Component
 public class ResponseSchemaCustomizer implements OpenApiCustomizer {
@@ -33,7 +35,12 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
   private static final String NULL_TYPE = "null";
 
   /** Response records by simple name, which is also the name of their OpenAPI schema. */
-  private final Map<String, Class<?>> responseTypes = findResponseRecords();
+  private final Map<String, Class<?>> responseTypes =
+      findRecords(UserResponse.class.getPackageName());
+
+  /** Request records by simple name. */
+  private final Map<String, Class<?>> requestTypes =
+      findRecords(ProfileUpdateRequest.class.getPackageName());
 
   @Override
   public void customise(OpenAPI openApi) {
@@ -43,7 +50,26 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
     openApi
         .getComponents()
         .getSchemas()
-        .forEach((name, schema) -> responseType(name).ifPresent(type -> describe(schema, type)));
+        .forEach((name, schema) -> {
+          responseType(name).ifPresent(type -> describe(schema, type));
+          Class<?> request = requestTypes.get(name);
+          if (request != null) {
+            allowNullWhereNullable(schema, request);
+          }
+        });
+  }
+
+  private static void allowNullWhereNullable(Schema<?> schema, Class<?> type) {
+    Map<String, Schema> properties = schema.getProperties();
+    if (properties == null) {
+      return;
+    }
+    for (RecordComponent component : type.getRecordComponents()) {
+      Schema<?> property = properties.get(component.getName());
+      if (property != null && component.getAnnotatedType().isAnnotationPresent(Nullable.class)) {
+        properties.put(component.getName(), allowNull(property));
+      }
+    }
   }
 
   private Optional<Class<?>> responseType(String schemaName) {
@@ -73,14 +99,23 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
       }
       required.add(component.getName());
       if (component.getAnnotatedType().isAnnotationPresent(Nullable.class)) {
-        allowNull(property);
+        properties.put(component.getName(), allowNull(property));
       }
     }
     schema.setRequired(required);
   }
 
-  /** OpenAPI 3.1 expresses nullability as an extra {@code null} type. */
-  private static void allowNull(Schema<?> property) {
+  /**
+   * OpenAPI 3.1 expresses nullability as an extra {@code null} type. A reference to another schema
+   * cannot take a type of its own, so it becomes "that schema or null".
+   */
+  private static Schema<?> allowNull(Schema<?> property) {
+    if (property.get$ref() != null) {
+      Schema<Object> nullable = new Schema<>();
+      nullable.setDescription(property.getDescription());
+      nullable.setOneOf(List.of(new Schema<>().$ref(property.get$ref()), nullSchema()));
+      return nullable;
+    }
     Set<String> types = new LinkedHashSet<>();
     if (property.getTypes() != null) {
       types.addAll(property.getTypes());
@@ -89,17 +124,23 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
     }
     types.add(NULL_TYPE);
     property.setTypes(types);
+    return property;
   }
 
-  private static Map<String, Class<?>> findResponseRecords() {
+  private static Schema<?> nullSchema() {
+    Schema<Object> schema = new Schema<>();
+    schema.setTypes(Set.of(NULL_TYPE));
+    return schema;
+  }
+
+  private static Map<String, Class<?>> findRecords(String packageName) {
     ClassPathScanningCandidateComponentProvider scanner =
         new ClassPathScanningCandidateComponentProvider(false);
     scanner.addIncludeFilter(new AssignableTypeFilter(Record.class));
 
     Map<String, Class<?>> types = new TreeMap<>();
     ClassLoader classLoader = ResponseSchemaCustomizer.class.getClassLoader();
-    for (BeanDefinition candidate :
-        scanner.findCandidateComponents(UserResponse.class.getPackageName())) {
+    for (BeanDefinition candidate : scanner.findCandidateComponents(packageName)) {
       String className = candidate.getBeanClassName();
       if (className != null) {
         Class<?> type = ClassUtils.resolveClassName(className, classLoader);

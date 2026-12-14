@@ -1,9 +1,16 @@
 package com.darvybm.mockupapi.controller.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -14,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MvcResult;
 
 class AuthApiControllerTest extends ApiTestSupport {
 
@@ -53,6 +61,36 @@ class AuthApiControllerTest extends ApiTestSupport {
         .perform(get("/api/me").session(session))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.username").value("ana"));
+  }
+
+  @Test
+  void keepMeSignedInKeepsTheSessionForSevenDays() throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(
+                json(
+                        post("/api/auth/login"),
+                        "{\"username\": \"ana\", \"password\": \"Secret123\","
+                            + " \"rememberMe\": true}")
+                    .with(csrf()))
+            .andExpect(status().isOk())
+            .andExpect(
+                header()
+                    .stringValues(
+                        "Set-Cookie",
+                        hasItem(
+                            allOf(startsWith("JSESSIONID="), containsString("Max-Age=604800")))))
+            .andReturn();
+
+    assertThat(result.getRequest().getSession(false).getMaxInactiveInterval()).isEqualTo(604800);
+  }
+
+  @Test
+  void withoutKeepMeSignedInTheCookieEndsWithTheBrowser() throws Exception {
+    mockMvc
+        .perform(json(post("/api/auth/login"), credentials("ana", "Secret123")).with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(header().stringValues("Set-Cookie", not(hasItem(startsWith("JSESSIONID=")))));
   }
 
   @Test

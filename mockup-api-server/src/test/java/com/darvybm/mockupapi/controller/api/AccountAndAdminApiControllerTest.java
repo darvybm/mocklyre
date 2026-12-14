@@ -33,6 +33,31 @@ class AccountAndAdminApiControllerTest extends ApiTestSupport {
   }
 
   @Test
+  void updatesOwnNameAndEmail() throws Exception {
+    mockMvc
+        .perform(
+            json(put("/api/me"), "{\"name\": \" Ana Torres \", \"email\": \"Ana.T@Example.com\"}")
+                .with(as(ana)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("Ana Torres"))
+        .andExpect(jsonPath("$.email").value("ana.t@example.com"))
+        .andExpect(jsonPath("$.username").value("ana"))
+        .andExpect(jsonPath("$.role").value("USER"));
+  }
+
+  @Test
+  void ownEmailMustBeFreeAndValid() throws Exception {
+    mockMvc
+        .perform(
+            json(put("/api/me"), "{\"name\": \"Ana\", \"email\": \"admin@example.com\"}")
+                .with(as(ana)))
+        .andExpect(status().isConflict());
+    mockMvc
+        .perform(json(put("/api/me"), "{\"name\": \"\", \"email\": \"nope\"}").with(as(ana)))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
   void changesOwnPasswordOnlyWithCurrentOne() throws Exception {
     mockMvc
         .perform(

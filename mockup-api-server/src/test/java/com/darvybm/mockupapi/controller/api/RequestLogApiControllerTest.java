@@ -113,6 +113,29 @@ class RequestLogApiControllerTest extends ApiTestSupport {
   }
 
   @Test
+  void reportsUsagePerEndpointAndDay() throws Exception {
+    mockMvc.perform(get(mock + "/books"));
+    mockMvc.perform(get(mock + "/books"));
+    mockMvc.perform(get(mock + "/authors"));
+    String usage = "/api/projects/" + projectId + "/usage";
+
+    mockMvc
+        .perform(get(usage).with(as(ana)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.days.length()").value(7))
+        .andExpect(jsonPath("$.endpoints.length()").value(1))
+        .andExpect(jsonPath("$.endpoints[0].requests").value(2))
+        .andExpect(jsonPath("$.endpoints[0].errors").value(0))
+        .andExpect(jsonPath("$.endpoints[0].daily.length()").value(7))
+        .andExpect(jsonPath("$.endpoints[0].daily[6]").value(2))
+        .andExpect(jsonPath("$.endpoints[0].responses[0].count").value(2));
+    mockMvc.perform(get(usage + "?days=0").with(as(ana))).andExpect(status().isBadRequest());
+    mockMvc
+        .perform(get(usage).with(as(createUser("bob", UserRole.USER))))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
   void recordsRejectedRequestsToo() throws Exception {
     mockMvc.perform(get(mock + "/authors"));
 

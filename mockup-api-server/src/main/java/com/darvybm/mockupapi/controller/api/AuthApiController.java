@@ -9,9 +9,13 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import java.time.Duration;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -41,6 +45,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthApiController {
 
   private static final String SESSION_COOKIE = "JSESSIONID";
+
+  /** How long "keep me signed in" keeps the session, idle or not, through browser restarts. */
+  static final Duration REMEMBER_FOR = Duration.ofDays(7);
 
   private final AuthenticationManager authenticationManager;
   private final SecurityContextRepository securityContextRepository;
@@ -75,11 +82,34 @@ public class AuthApiController {
     context.setAuthentication(authentication);
     contextHolder.setContext(context);
     securityContextRepository.saveContext(context, httpRequest, httpResponse);
+    if (request.remembered()) {
+      remember(httpRequest, httpResponse);
+    }
 
     return userRepository
         .findByUsername(authentication.getName())
         .map(userMapper::toResponse)
         .orElseThrow(InvalidCredentialsException::new);
+  }
+
+  /**
+   * Keeps the session for {@link #REMEMBER_FOR}: the server keeps it that long even when idle, and
+   * the cookie gets an expiry so the browser keeps it after closing. Without this the cookie lasts
+   * until the browser closes and the session ends after the usual idle time.
+   */
+  private static void remember(HttpServletRequest request, HttpServletResponse response) {
+    HttpSession session = request.getSession();
+    session.setMaxInactiveInterval((int) REMEMBER_FOR.toSeconds());
+    String path = request.getContextPath().isEmpty() ? "/" : request.getContextPath();
+    ResponseCookie cookie =
+        ResponseCookie.from(SESSION_COOKIE, session.getId())
+            .path(path)
+            .httpOnly(true)
+            .secure(request.isSecure())
+            .sameSite("Lax")
+            .maxAge(REMEMBER_FOR)
+            .build();
+    response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
   }
 
   @Operation(summary = "Sign out", description = "Ends the session. Safe to call when signed out.")

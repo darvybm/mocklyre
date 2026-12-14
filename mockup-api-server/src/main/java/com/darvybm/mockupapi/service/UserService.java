@@ -2,6 +2,7 @@ package com.darvybm.mockupapi.service;
 
 import com.darvybm.mockupapi.dto.request.PasswordChangeRequest;
 import com.darvybm.mockupapi.dto.request.PasswordResetRequest;
+import com.darvybm.mockupapi.dto.request.ProfileUpdateRequest;
 import com.darvybm.mockupapi.dto.request.UserCreateRequest;
 import com.darvybm.mockupapi.dto.request.UserUpdateRequest;
 import com.darvybm.mockupapi.dto.response.PageResponse;
@@ -114,6 +115,19 @@ public class UserService {
   public void resetPassword(UUID id, PasswordResetRequest request) {
     User user = find(id);
     user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+  }
+
+  @Transactional
+  public UserResponse updateOwnProfile(User currentUser, ProfileUpdateRequest request) {
+    User user = find(currentUser.getId());
+    String email = normalize(request.email());
+    if (userRepository.existsByEmailAndIdNot(email, user.getId())) {
+      throw new ConflictException("Email '" + email + "' is already registered");
+    }
+    user.setName(request.name().strip());
+    user.setEmail(email);
+    entityValidator.validate(user);
+    return userMapper.toResponse(userRepository.saveAndFlush(user));
   }
 
   @Transactional

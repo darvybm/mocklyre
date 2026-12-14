@@ -599,6 +599,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/requests": {
         parameters: {
             query?: never;
@@ -2057,6 +2073,35 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @description Requests each endpoint of a project received per day over the last days. */
+        UsageReportResponse: {
+            /** @description The days of the report, as ISO dates in UTC, oldest first. */
+            days: string[];
+            endpoints: components["schemas"]["EndpointUsage"][];
+        };
+        EndpointUsage: {
+            /** Format: uuid */
+            endpointId: string;
+            /** @description Requests per day, oldest first, one entry per day of the report. */
+            daily: number[];
+            /** Format: int32 */
+            requests: number;
+            /**
+             * Format: int32
+             * @description Requests answered with a 4xx or 5xx status.
+             */
+            errors: number;
+            /** Format: int32 */
+            avgLatencyMs: number;
+            /** @description How many times each of its responses answered. */
+            responses: components["schemas"]["ResponseCount"][];
+        };
+        ResponseCount: {
+            /** Format: uuid */
+            responseId: string;
+            /** Format: int32 */
+            count: number;
         };
         RequestLogSummaryResponse: {
             /** Format: uuid */
@@ -4058,6 +4103,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResourceRecord"][];
+                };
+            };
+        };
+    };
+    getUsage: {
+        parameters: {
+            query?: {
+                /** @description Days of the report, from 1 to 30; 7 when left out. */
+                days?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReportResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

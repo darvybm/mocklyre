@@ -55,6 +55,12 @@ public class ProjectMapper {
           .forEach(settings.getAllowedOrigins()::add);
     }
     settings.setDefaultDelayMs(request.defaultDelayMs());
+    if (request.autoSnapshots() != null) {
+      settings.setAutoSnapshots(request.autoSnapshots());
+    }
+    if (request.autoSnapshotsKeep() != null) {
+      settings.setAutoSnapshotsKeep(request.autoSnapshotsKeep());
+    }
   }
 
   /** Copies the request onto the settings; secret fields left {@code null} keep their value. */
@@ -70,7 +76,9 @@ public class ProjectMapper {
         settings.getErrorFormat(),
         settings.isCorsEnabled(),
         List.copyOf(settings.getAllowedOrigins()),
-        settings.getDefaultDelayMs());
+        settings.getDefaultDelayMs(),
+        settings.isAutoSnapshots(),
+        settings.getAutoSnapshotsKeep());
   }
 
   private static String blankToNull(String value) {

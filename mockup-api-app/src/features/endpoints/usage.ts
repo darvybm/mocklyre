@@ -1,40 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 
-/** Requests an endpoint received per day, and how they went, over the last days. */
-export interface EndpointUsage {
-  endpointId: string;
-  /** Requests per day, oldest first, one entry per day of the report. */
-  daily: number[];
-  requests: number;
-  /** Requests answered with a 4xx or 5xx status. */
-  errors: number;
-  avgLatencyMs: number;
-  /** How many times each response answered. */
-  responses: { responseId: string; count: number }[];
-}
+import { api, type Schemas } from "@/lib/api/client";
 
-export interface UsageReport {
-  /** The days of the report, as ISO dates, oldest first. */
-  days: string[];
-  endpoints: EndpointUsage[];
-}
+/** Requests an endpoint received per day, and how they went, over the last days. */
+export type EndpointUsage = Schemas["EndpointUsage"];
+
+export type UsageReport = Schemas["UsageReportResponse"];
 
 export const USAGE_DAYS = 7;
 
-function isUsageReport(value: unknown): value is UsageReport {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "days" in value &&
-    "endpoints" in value &&
-    Array.isArray(value.days) &&
-    Array.isArray(value.endpoints)
-  );
-}
-
 /**
- * Usage of a project's endpoints over the last days. The server does not record usage yet, so
- * outside mock mode the report is missing and the app shows that there is no data.
+ * Usage of a project's endpoints over the last days. When the report cannot be read, the app shows
+ * that there is no data instead of an error: usage is extra information, never the main content.
  */
 export function useProjectUsage(projectId: string) {
   return useQuery({
@@ -43,13 +20,10 @@ export function useProjectUsage(projectId: string) {
     staleTime: 60_000,
     retry: false,
     queryFn: async (): Promise<UsageReport | null> => {
-      const response = await fetch(`/api/projects/${projectId}/usage?days=${USAGE_DAYS}`, {
-        credentials: "same-origin",
-        headers: { Accept: "application/json" },
+      const { data } = await api.GET("/api/projects/{projectId}/usage", {
+        params: { path: { projectId }, query: { days: USAGE_DAYS } },
       });
-      if (!response.ok) return null;
-      const body: unknown = await response.json();
-      return isUsageReport(body) ? body : null;
+      return data ?? null;
     },
     select: (report) =>
       report
