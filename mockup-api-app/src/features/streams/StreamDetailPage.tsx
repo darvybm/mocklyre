@@ -23,6 +23,7 @@ import {
 import { ICONS, isIconKey } from "@/components/icons/catalog";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
 import {
@@ -624,14 +625,12 @@ export function StreamDetailPage() {
   }
   if (stream.isError && !(stream.error instanceof ApiError && stream.error.status === 404)) {
     return (
-      <Alert tone="danger">
-        <span className="flex flex-wrap items-center justify-between gap-3">
-          {t("streams.loadError")}
-          <Button variant="secondary" size="sm" onClick={() => void stream.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </span>
-      </Alert>
+      <LoadError
+        error={stream.error}
+        what={t("streams.detail.loadError")}
+        onRetry={() => void stream.refetch()}
+        retrying={stream.isFetching}
+      />
     );
   }
   if (!stream.data) {

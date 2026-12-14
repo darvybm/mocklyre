@@ -12,8 +12,8 @@ import {
   IllustrationSearch,
   NavScenarios,
 } from "@/components/icons";
-import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
 import {
@@ -395,14 +395,12 @@ export function ScenarioDetailPage() {
   }
   if (scenario.isError && !(scenario.error instanceof ApiError && scenario.error.status === 404)) {
     return (
-      <Alert tone="danger">
-        <span className="flex flex-wrap items-center justify-between gap-3">
-          {t("scenarios.detail.loadError")}
-          <Button variant="secondary" size="sm" onClick={() => void scenario.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </span>
-      </Alert>
+      <LoadError
+        error={scenario.error}
+        what={t("scenarios.detail.loadError")}
+        onRetry={() => void scenario.refetch()}
+        retrying={scenario.isFetching}
+      />
     );
   }
   if (!scenario.data) {

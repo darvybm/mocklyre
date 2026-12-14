@@ -3,8 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router";
 
 import { IconPlus, IllustrationSearch, NavStreams } from "@/components/icons";
-import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar } from "@/components/ui/FilterBar";
@@ -155,14 +154,12 @@ export function StreamsPage() {
           <Skeleton className="h-24 w-full rounded-2xl" />
         </div>
       ) : streams.isError ? (
-        <Alert tone="danger">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            {t("streams.loadError")}
-            <Button variant="secondary" size="sm" onClick={() => void streams.refetch()}>
-              {t("common.retry")}
-            </Button>
-          </span>
-        </Alert>
+        <LoadError
+          error={streams.error}
+          what={t("streams.loadError")}
+          onRetry={() => void streams.refetch()}
+          retrying={streams.isFetching}
+        />
       ) : all.length === 0 ? (
         <EmptyState
           icon={NavStreams}

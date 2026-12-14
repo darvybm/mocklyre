@@ -6,12 +6,13 @@ import { RouterProvider } from "react-router/dom";
 
 import { createQueryClient } from "@/app/query-client";
 import { routes } from "@/app/routes";
+import { withRouteErrors } from "@/components/layout/route-errors";
 
 /** Renders the whole app at `path`, with a fresh cache and the real routes. */
 export function renderApp(path: string) {
   const queryClient = createQueryClient();
   queryClient.setDefaultOptions({ queries: { retry: false } });
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const router = createMemoryRouter(withRouteErrors(routes), { initialEntries: [path] });
 
   const user = userEvent.setup();
   const result = render(

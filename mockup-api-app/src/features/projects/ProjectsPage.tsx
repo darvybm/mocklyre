@@ -12,8 +12,7 @@ import {
   IllustrationFolder,
   IllustrationSearch,
 } from "@/components/icons";
-import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { Dialog, DialogTrigger } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Kbd } from "@/components/ui/Kbd";
@@ -23,7 +22,6 @@ import { SearchInput } from "@/components/ui/SearchInput";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ImportButton } from "@/features/portability/ImportButton";
-import { ApiError, NETWORK_ERROR } from "@/lib/api/api-error";
 import { cn } from "@/lib/cn";
 
 import { useProjects, type ProjectSummary } from "./api";
@@ -190,16 +188,12 @@ export function ProjectsPage() {
           </div>
         </div>
       ) : projects.isError ? (
-        <Alert tone="danger">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            {projects.error instanceof ApiError && projects.error.is(NETWORK_ERROR)
-              ? t("errors.network")
-              : t("projects.loadError")}
-            <Button variant="secondary" size="sm" onClick={() => void projects.refetch()}>
-              {t("common.retry")}
-            </Button>
-          </span>
-        </Alert>
+        <LoadError
+          error={projects.error}
+          what={t("projects.loadError")}
+          onRetry={() => void projects.refetch()}
+          retrying={projects.isFetching}
+        />
       ) : all.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line-strong">
           <EmptyState

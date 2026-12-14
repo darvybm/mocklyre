@@ -11,8 +11,7 @@ import {
   IllustrationRoute,
   IllustrationSearch,
 } from "@/components/icons";
-import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { CopyButton } from "@/components/ui/CopyButton";
 import {
   DropdownMenu,
@@ -231,14 +230,12 @@ export function EndpointsPage() {
           <Skeleton className="h-72 w-full rounded-2xl" />
         </div>
       ) : endpoints.isError ? (
-        <Alert tone="danger">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            {t("endpoints.loadError")}
-            <Button variant="secondary" size="sm" onClick={() => void endpoints.refetch()}>
-              {t("common.retry")}
-            </Button>
-          </span>
-        </Alert>
+        <LoadError
+          error={endpoints.error}
+          what={t("endpoints.loadError")}
+          onRetry={() => void endpoints.refetch()}
+          retrying={endpoints.isFetching}
+        />
       ) : all.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line-strong">
           <EmptyState

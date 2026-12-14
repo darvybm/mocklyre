@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
 import { IconPlus, IllustrationSearch, NavScenarios } from "@/components/icons";
-import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HelpHint } from "@/components/ui/HelpHint";
@@ -140,14 +140,12 @@ export function ScenariosPage() {
           <Skeleton className="h-20 w-full rounded-2xl" />
         </div>
       ) : scenarios.isError ? (
-        <Alert tone="danger">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            {t("scenarios.loadError")}
-            <Button variant="secondary" size="sm" onClick={() => void scenarios.refetch()}>
-              {t("common.retry")}
-            </Button>
-          </span>
-        </Alert>
+        <LoadError
+          error={scenarios.error}
+          what={t("scenarios.loadError")}
+          onRetry={() => void scenarios.refetch()}
+          retrying={scenarios.isFetching}
+        />
       ) : all.length === 0 ? (
         <EmptyState
           icon={NavScenarios}

@@ -22,6 +22,32 @@
     "required": "Este campo es obligatorio.",
     "maxLength": "Máximo {{max}} caracteres."
   },
+  "loadErrors": {
+    "offline": {
+      "title": "No hay conexión con el servidor",
+      "hint": "Comprueba que MockupAPI esté en marcha; lo volveremos a intentar solos en unos segundos."
+    },
+    "forbidden": {
+      "title": "No tienes acceso a esto",
+      "hint": "Pide acceso a quien administra MockupAPI."
+    },
+    "gone": {
+      "title": "Esto ya no existe",
+      "hint": "Puede que lo hayan borrado o que el enlace esté mal."
+    },
+    "server": {
+      "title": "Algo falló en el servidor",
+      "hint": "Vuelve a intentarlo; si sigue pasando, copia el detalle para reportarlo."
+    },
+    "unexpected": {
+      "title": "Algo salió mal",
+      "hint": "Vuelve a intentarlo; si sigue pasando, copia el detalle para reportarlo."
+    },
+    "page": "No pudimos mostrar esta página.",
+    "retrying": "Reintentando…",
+    "copyDetails": "Copiar detalle",
+    "toProjects": "Ir a tus proyectos"
+  },
   "landing": {
     "nav": {
       "label": "Secciones",
@@ -545,6 +571,7 @@
   "editor": {
     "newTitle": "Nuevo p-endpoint",
     "loadError": "No pudimos cargar el p-endpoint.",
+    "backToList": "Volver a p-endpoints",
     "switchEndpoint": "Ir a otro p-endpoint",
     "previous": "p-endpoint anterior",
     "next": "p-endpoint siguiente",
@@ -973,7 +1000,7 @@
       "UPDATE": "Actualizar",
       "DELETE": "Eliminar"
     },
-    "loadError": "No se pudieron cargar los recursos.",
+    "loadError": "No pudimos cargar los recursos.",
     "noResults": "Ningún recurso coincide con la búsqueda.",
     "empty": {
       "title": "Aún no hay recursos",
@@ -1152,7 +1179,7 @@
       "leaveTitle": "Tienes cambios sin guardar",
       "leaveDescription": "Si sales ahora, se pierden.",
       "leave": "Salir sin guardar",
-      "loadError": "No se pudo cargar el recurso.",
+      "loadError": "No pudimos cargar el recurso.",
       "notFoundTitle": "Este recurso no existe",
       "notFoundDescription": "Pudo haberse eliminado o el enlace es de otro proyecto.",
       "backToList": "Ver los recursos",
@@ -1271,7 +1298,7 @@
       "more": "Más acciones de datos",
       "import": "Importar JSON",
       "export": "Exportar JSON",
-      "loadError": "No se pudieron cargar los registros.",
+      "loadError": "No pudimos cargar los registros.",
       "noResults": "Ningún registro coincide",
       "empty": {
         "title": "Este recurso no tiene registros",
@@ -1445,7 +1472,7 @@
   "streams": {
     "new": "Nuevo stream",
     "search": "Buscar streams",
-    "loadError": "No se pudieron cargar los streams.",
+    "loadError": "No pudimos cargar los streams.",
     "noResults": "Ningún stream coincide con la búsqueda.",
     "empty": {
       "title": "Aún no hay streams",
@@ -1582,7 +1609,8 @@
         "destinations": "Además de los clientes conectados, el stream puede enviar sus eventos a otros servicios: una cola, una base de datos, una herramienta de analítica. Cada destino usa una conexión del proyecto."
       },
       "goTo": "Ir a {{tab}}",
-      "tabProblem": "Tiene algo por revisar"
+      "tabProblem": "Tiene algo por revisar",
+      "loadError": "No pudimos cargar el stream."
     },
     "schema": {
       "chart": "La gráfica sigue",
@@ -2672,7 +2700,7 @@
       "paused": "Pausados"
     },
     "noResults": "Ningún webhook coincide con la búsqueda",
-    "loadError": "No se pudieron cargar los webhooks.",
+    "loadError": "No pudimos cargar los webhooks.",
     "empty": {
       "title": "Todavía no hay webhooks",
       "description": "Un webhook avisa a tu aplicación cuando pasa algo: un registro nuevo en un recurso, un evento de un stream o cada cierto tiempo."
@@ -2780,7 +2808,7 @@
       "saved": "Webhook guardado",
       "copyUrl": "Copiar la URL",
       "rate": "{{value}} % bien en 24 h",
-      "loadError": "No se pudo cargar el webhook.",
+      "loadError": "No pudimos cargar el webhook.",
       "notFoundTitle": "Este webhook no existe",
       "notFoundDescription": "Puede que lo hayan borrado o que la dirección no sea correcta.",
       "backToList": "Volver a los webhooks"
@@ -3095,7 +3123,7 @@
     "rename": "Renombrar",
     "delete": "Eliminar",
     "renameTitle": "Renombrar snapshot",
-    "loadError": "No se pudieron cargar los snapshots.",
+    "loadError": "No pudimos cargar los snapshots.",
     "noResults": "Ningún snapshot coincide con la búsqueda.",
     "empty": {
       "title": "Aún no hay snapshots",
@@ -3149,7 +3177,7 @@
       "changed_one": "{{count}} modificado",
       "changed_other": "{{count}} modificados",
       "allSame": "Los datos actuales son iguales a los del snapshot.",
-      "error": "No se pudo comparar el snapshot."
+      "error": "No pudimos comparar el snapshot."
     },
     "undo": {
       "action": "Deshacer",
@@ -3173,7 +3201,7 @@
     "actions": "Acciones de {{name}}",
     "copyHeader": "Copiar la cabecera",
     "delete": "Eliminar",
-    "loadError": "No se pudieron cargar los escenarios.",
+    "loadError": "No pudimos cargar los escenarios.",
     "noResults": "Ningún escenario coincide con la búsqueda.",
     "confirmDelete": {
       "title": "¿Eliminar el escenario?",
@@ -3409,7 +3437,7 @@
       "saveAndActivate": "Guardar y activar",
       "howLabel": "Cómo se usa",
       "how": "Actívalo para que todas las peticiones del proyecto lo usen, o envía esta cabecera en una petición para aplicarlo solo a ella. Así varios tests pueden usar escenarios distintos a la vez.",
-      "loadError": "No se pudo cargar el escenario.",
+      "loadError": "No pudimos cargar el escenario.",
       "notFound": "Este escenario ya no existe.",
       "back": "Volver a escenarios"
     },
@@ -3664,7 +3692,7 @@
       "copy": "Copiar el contenido",
       "download": "Descargar",
       "downloaded": "Archivo descargado",
-      "failed": "No se pudo preparar el archivo. Inténtalo de nuevo.",
+      "failed": "No pudimos preparar el archivo.",
       "standard": "Tipo de documento",
       "standards": {
         "MOCKUPAPI": "MockupAPI",

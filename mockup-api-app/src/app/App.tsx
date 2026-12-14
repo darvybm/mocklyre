@@ -3,6 +3,7 @@ import { lazy, Suspense, useState } from "react";
 import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
+import { withRouteErrors } from "@/components/layout/route-errors";
 import { Toaster } from "@/components/ui/Toaster";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 
@@ -17,7 +18,7 @@ const MockToolbar =
 
 export function App() {
   const [queryClient] = useState(createQueryClient);
-  const [router] = useState(() => createBrowserRouter(routes));
+  const [router] = useState(() => createBrowserRouter(withRouteErrors(routes)));
 
   return (
     <QueryClientProvider client={queryClient}>

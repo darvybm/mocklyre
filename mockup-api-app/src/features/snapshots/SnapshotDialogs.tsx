@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { DialogClose, DialogContent } from "@/components/ui/Dialog";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
@@ -164,7 +164,13 @@ export function SnapshotCompareDialog({
           <Skeleton className="h-10 w-full rounded-lg" />
         </div>
       ) : compare.isError ? (
-        <Alert tone="danger">{t("snapshots.compareDialog.error")}</Alert>
+        <LoadError
+          compact
+          error={compare.error}
+          what={t("snapshots.compareDialog.error")}
+          onRetry={() => void compare.refetch()}
+          retrying={compare.isFetching}
+        />
       ) : (
         <div className="flex flex-col gap-3">
           {unchanged && (

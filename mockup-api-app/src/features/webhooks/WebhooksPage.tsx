@@ -3,8 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
 import { IconPlus, IllustrationSearch, NavWebhooks } from "@/components/icons";
-import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar } from "@/components/ui/FilterBar";
@@ -168,14 +167,12 @@ export function WebhooksPage() {
           <Skeleton className="h-24 w-full rounded-2xl" />
         </div>
       ) : webhooks.isError ? (
-        <Alert tone="danger">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            {t("webhooks.loadError")}
-            <Button variant="secondary" size="sm" onClick={() => void webhooks.refetch()}>
-              {t("common.retry")}
-            </Button>
-          </span>
-        </Alert>
+        <LoadError
+          error={webhooks.error}
+          what={t("webhooks.loadError")}
+          onRetry={() => void webhooks.refetch()}
+          retrying={webhooks.isFetching}
+        />
       ) : all.length === 0 ? (
         <EmptyState
           icon={NavWebhooks}

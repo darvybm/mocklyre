@@ -12,8 +12,7 @@ import {
   NavSnapshots,
   TabBehavior,
 } from "@/components/icons";
-import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
+import { LoadError } from "@/components/ui/LoadError";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useProject } from "@/features/projects/api";
 
@@ -73,14 +72,12 @@ export function ProjectSettingsPage() {
           </div>
         </div>
       ) : project.isError ? (
-        <Alert tone="danger">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            {t("settings.loadError")}
-            <Button variant="secondary" size="sm" onClick={() => void project.refetch()}>
-              {t("common.retry")}
-            </Button>
-          </span>
-        </Alert>
+        <LoadError
+          error={project.error}
+          what={t("settings.loadError")}
+          onRetry={() => void project.refetch()}
+          retrying={project.isFetching}
+        />
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[208px_minmax(0,1fr)]">
           <SettingsIndex
