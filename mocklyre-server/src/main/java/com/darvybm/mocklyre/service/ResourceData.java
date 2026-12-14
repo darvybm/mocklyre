@@ -275,6 +275,26 @@ public class ResourceData {
         .map(this::read);
   }
 
+  /**
+   * The first real record of each of these resources, by resource; those with none are left out.
+   */
+  public Map<UUID, Map<String, Object>> firsts(List<MockResource> list) {
+    Map<UUID, Map<String, Object>> firsts = new HashMap<>();
+    if (list.isEmpty()) {
+      return firsts;
+    }
+    jdbc.query(
+        "SELECT s.id, first.data FROM resources s CROSS JOIN LATERAL"
+            + " (SELECT r.data FROM resource_records r"
+            + " WHERE r.resource_id = s.id AND r.dataset = s.live_dataset"
+            + " ORDER BY r.position LIMIT 1) AS first WHERE s.id IN (:ids)",
+        new MapSqlParameterSource("ids", list.stream().map(MockResource::getId).toList()),
+        row -> {
+          firsts.put(row.getObject(1, UUID.class), read(row.getString(2)));
+        });
+    return firsts;
+  }
+
   /** A record of a dataset picked at random, if it has any. */
   public Optional<Map<String, Object>> any(MockResource resource, UUID dataset, Random random) {
     int count = count(resource, dataset);

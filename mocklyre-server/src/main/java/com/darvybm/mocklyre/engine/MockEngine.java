@@ -21,8 +21,8 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 
 /**
- * Answers calls to mock APIs. Resolution happens in a short transaction; simulated latency is
- * applied afterwards, so slow mocks never hold a database connection.
+ * Answers calls to mock APIs. Simulated latency is applied once the request is resolved and before
+ * any record is read, so slow mocks never hold a database connection.
  */
 @Service
 @RequiredArgsConstructor

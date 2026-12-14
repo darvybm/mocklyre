@@ -13,16 +13,12 @@ import com.darvybm.mocklyre.model.entity.MockRecord;
 import com.darvybm.mocklyre.model.entity.MockResource;
 import com.darvybm.mocklyre.model.entity.Project;
 import com.darvybm.mocklyre.model.enums.DataLocale;
-import com.darvybm.mocklyre.repository.MockEndpointRepository;
-import com.darvybm.mocklyre.repository.MockResourceRepository;
-import com.darvybm.mocklyre.repository.ProjectRepository;
 import com.darvybm.mocklyre.scenario.AppliedScenario;
 import com.darvybm.mocklyre.scenario.ScenarioLookup;
 import com.darvybm.mocklyre.service.ResourceSources;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -33,19 +29,16 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Resolves a request within a short read-only transaction: project, endpoint, authentication and
- * response selection. It never waits; latency is applied by the caller once the transaction ended.
+ * Resolves a request against the project's routes, kept in memory: endpoint, authentication and
+ * response selection. It never waits; latency is applied by the caller.
  */
 @Component
 @RequiredArgsConstructor
 public class MockResolver {
 
-  private final ProjectRepository projectRepository;
-  private final MockEndpointRepository endpointRepository;
-  private final MockResourceRepository resourceRepository;
+  private final ProjectRoutesCache projectRoutes;
   private final RouteMatcher routeMatcher;
   private final AuthVerifier authVerifier;
   private final ResponseSelector responseSelector;
@@ -57,21 +50,19 @@ public class MockResolver {
   private final ResourceSources sources;
   private final EndpointChecker checker;
 
-  @Transactional(readOnly = true)
   public Resolution resolve(String publicId, IncomingRequest request) {
-    Project project = projectRepository.findByPublicId(publicId).orElse(null);
-    if (project == null) {
+    ProjectRoutes routes = projectRoutes.of(publicId).orElse(null);
+    if (routes == null) {
       return new Resolution.ProjectNotFound();
     }
+    Project project = routes.project();
     ProjectContext context = context(project);
-    List<MockEndpoint> endpoints =
-        endpointRepository.findAllByProjectIdAndEnabledTrue(project.getId());
 
     if (isPreflight(context, request)) {
-      return preflight(context, endpoints, request);
+      return preflight(context, routes, request);
     }
 
-    AppliedScenario scenario = scenarioLookup.forRequest(project.getId(), request.headers());
+    AppliedScenario scenario = scenarioLookup.forRequest(routes.scenarios(), request.headers());
     if (scenario != null) {
       Optional<Resolution> early = scenarioAnswer(context, scenario);
       if (early.isPresent()) {
@@ -80,17 +71,15 @@ public class MockResolver {
       context = context.withScenario(effect(scenario));
     }
 
-    RouteMatch route = routeMatcher.match(endpoints, request.method(), request.path());
+    RouteMatch route = routeMatcher.match(routes.endpoints(), request.method(), request.path());
     if (route instanceof RouteMatch.Matched matched) {
       // A hand-defined endpoint wins over a resource route on the same path.
       return respond(project, context, matched, request, scenario);
     }
-    List<MockResource> resources =
-        resourceRepository.findAllByProjectIdOrderByBasePathAsc(project.getId());
     UUID dataset = scenario == null ? MockRecord.REAL : scenario.dataset();
     ProjectContext answering = context;
     boolean ownChaos = scenario == null || !scenario.ignoreOwnChaos();
-    return switch (ResourceRoutes.match(resources, request.method(), request.path())) {
+    return switch (ResourceRoutes.match(routes.resources(), request.method(), request.path())) {
       case ResourceRoutes.Found found ->
           resourceCall(project, answering, found, request, dataset, ownChaos);
       case ResourceRoutes.WrongMethod wrong ->
@@ -298,15 +287,13 @@ public class MockResolver {
   }
 
   private Resolution preflight(
-      ProjectContext context, List<MockEndpoint> endpoints, IncomingRequest request) {
+      ProjectContext context, ProjectRoutes routes, IncomingRequest request) {
     String requestedMethod = request.headers().getFirst(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD);
-    RouteMatch route = routeMatcher.match(endpoints, requestedMethod, request.path());
+    RouteMatch route = routeMatcher.match(routes.endpoints(), requestedMethod, request.path());
     if (route instanceof RouteMatch.Matched) {
       return new Resolution.Preflight(context, Set.of(requestedMethod));
     }
-    List<MockResource> resources =
-        resourceRepository.findAllByProjectIdOrderByBasePathAsc(context.projectId());
-    return switch (ResourceRoutes.match(resources, requestedMethod, request.path())) {
+    return switch (ResourceRoutes.match(routes.resources(), requestedMethod, request.path())) {
       case ResourceRoutes.Found found -> new Resolution.Preflight(context, Set.of(requestedMethod));
       case ResourceRoutes.WrongMethod wrong ->
           new Resolution.Preflight(context, union(wrong.allowedMethods(), route));

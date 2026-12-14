@@ -14,8 +14,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 
 /**
- * Immutable outcome of resolving a request against the database. It carries everything needed to
- * answer, so the response (including simulated latency) is produced after the transaction ends.
+ * Immutable outcome of resolving a request against a project's routes. It carries everything needed
+ * to answer, so the response (including simulated latency) is produced apart.
  */
 public sealed interface Resolution {
 

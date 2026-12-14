@@ -5,6 +5,7 @@ import com.darvybm.mocklyre.model.entity.MockRecord;
 import com.darvybm.mocklyre.model.entity.MockScenario;
 import com.darvybm.mocklyre.repository.MockScenarioRepository;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -29,15 +30,15 @@ public class ScenarioLookup {
   private final ScenarioJson json;
   private final ScenarioRateLimiter rateLimiter;
 
-  /** The scenario of a mock request, counted for its rate limit; null for none. */
-  @Transactional(readOnly = true)
-  public @Nullable AppliedScenario forRequest(UUID projectId, HttpHeaders headers) {
+  /**
+   * The scenario of a mock request among its project's, counted for its rate limit; null for none.
+   */
+  public @Nullable AppliedScenario forRequest(List<MockScenario> ofProject, HttpHeaders headers) {
     String asked = headers.getFirst(HEADER);
-    Optional<MockScenario> found =
-        asked != null && !asked.isBlank()
-            ? scenarios.findByProjectIdAndSlug(projectId, asked.strip().toLowerCase(Locale.ROOT))
-            : scenarios.findByProjectIdAndActiveTrue(projectId);
-    return found
+    String slug = asked == null || asked.isBlank() ? null : asked.strip().toLowerCase(Locale.ROOT);
+    return ofProject.stream()
+        .filter(scenario -> slug == null ? scenario.isActive() : scenario.getSlug().equals(slug))
+        .findFirst()
         .map(scenario -> applied(scenario, rateLimiter.count(scenario.getId())))
         .orElse(null);
   }

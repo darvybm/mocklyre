@@ -10,23 +10,25 @@ import com.darvybm.mocklyre.dto.response.DocsResponse.DocsSignature;
 import com.darvybm.mocklyre.dto.response.DocsResponse.DocsStream;
 import com.darvybm.mocklyre.dto.response.DocsResponse.DocsWebhook;
 import com.darvybm.mocklyre.dto.response.EndpointDetailResponse;
-import com.darvybm.mocklyre.dto.response.EndpointSummaryResponse;
-import com.darvybm.mocklyre.dto.response.ResourceSummaryResponse;
-import com.darvybm.mocklyre.dto.response.StreamDetailResponse;
-import com.darvybm.mocklyre.dto.response.StreamSummaryResponse;
-import com.darvybm.mocklyre.dto.response.WebhookDeliveryResponse;
-import com.darvybm.mocklyre.dto.response.WebhookDetailResponse;
-import com.darvybm.mocklyre.dto.response.WebhookSummaryResponse;
 import com.darvybm.mocklyre.dto.webhook.WebhookSignature;
 import com.darvybm.mocklyre.exception.ResourceNotFoundException;
+import com.darvybm.mocklyre.mapper.MockEndpointMapper;
 import com.darvybm.mocklyre.model.entity.AuthSettings;
-import com.darvybm.mocklyre.model.entity.MockRecord;
+import com.darvybm.mocklyre.model.entity.MockEndpoint;
 import com.darvybm.mocklyre.model.entity.MockResource;
+import com.darvybm.mocklyre.model.entity.MockWebhook;
 import com.darvybm.mocklyre.model.entity.Project;
 import com.darvybm.mocklyre.model.entity.User;
 import com.darvybm.mocklyre.model.enums.AuthMode;
 import com.darvybm.mocklyre.model.enums.AuthType;
+import com.darvybm.mocklyre.repository.MockEndpointRepository;
+import com.darvybm.mocklyre.repository.MockResourceRepository;
+import com.darvybm.mocklyre.repository.MockStreamRepository;
+import com.darvybm.mocklyre.repository.MockWebhookRepository;
 import com.darvybm.mocklyre.repository.ProjectRepository;
+import com.darvybm.mocklyre.stream.StreamDefinition;
+import com.darvybm.mocklyre.stream.StreamJson;
+import com.darvybm.mocklyre.webhook.WebhookAttempt;
 import com.darvybm.mocklyre.webhook.WebhookEvent;
 import com.darvybm.mocklyre.webhook.WebhookJson;
 import com.darvybm.mocklyre.webhook.WebhookRenderer;
@@ -38,7 +40,6 @@ import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -55,11 +56,13 @@ public class DocsService {
   private final ResourceSources resourceSources;
   private final ProjectService projectService;
   private final ProjectRepository projects;
-  private final ResourceService resourceService;
+  private final MockResourceRepository resources;
   private final ResourceData resourceData;
-  private final MockEndpointService endpointService;
-  private final StreamService streamService;
-  private final WebhookService webhookService;
+  private final MockEndpointRepository endpoints;
+  private final MockEndpointMapper endpointMapper;
+  private final MockStreamRepository streams;
+  private final StreamJson streamJson;
+  private final MockWebhookRepository webhooks;
   private final WebhookStore webhookStore;
   private final WebhookRenderer webhookRenderer;
   private final WebhookJson webhookJson;
@@ -89,7 +92,6 @@ public class DocsService {
   }
 
   private DocsResponse docsOf(Project project) {
-    User owner = project.getOwner();
     UUID projectId = project.getId();
     DocsAuth projectAuth = authOf(project.getAuth());
     var settings = project.getSettings();
@@ -103,51 +105,48 @@ public class DocsService {
             settings.getResponseEnvelope(),
             settings.getErrorFormat()),
         project.isDocsShared(),
-        resources(projectId, owner),
-        endpoints(projectId, owner, projectAuth),
-        streams(projectId, owner),
-        webhooks(projectId, owner));
+        resources(projectId),
+        endpoints(projectId, projectAuth),
+        streams(projectId),
+        webhooks(projectId));
   }
 
-  private List<DocsResource> resources(UUID projectId, User owner) {
-    return resourceService.list(projectId, owner).stream()
-        .sorted(Comparator.comparing(ResourceSummaryResponse::basePath))
-        .map(summary -> {
-          MockResource resource = resourceService.owned(projectId, summary.id(), owner);
-          Map<String, Object> sample = resourceData.first(resource, MockRecord.REAL).orElse(null);
-          return new DocsResource(
-              resource.getName(),
-              resource.getIcon(),
-              resource.getBasePath(),
-              resource.getIdField(),
-              resourceData.fields(resource),
-              List.copyOf(resource.getOperations()),
-              resource.getDefaultPageSize(),
-              resource.getMaxPageSize(),
-              sample,
-              resourceSources.listFormat(resource));
-        })
+  private List<DocsResource> resources(UUID projectId) {
+    List<MockResource> all = resources.findAllByProjectIdOrderByBasePathAsc(projectId);
+    Map<UUID, Map<String, Object>> samples = resourceData.firsts(all);
+    return all.stream()
+        .sorted(Comparator.comparing(MockResource::getBasePath))
+        .map(resource ->
+            new DocsResource(
+                resource.getName(),
+                resource.getIcon(),
+                resource.getBasePath(),
+                resource.getIdField(),
+                resourceData.fields(resource),
+                List.copyOf(resource.getOperations()),
+                resource.getDefaultPageSize(),
+                resource.getMaxPageSize(),
+                samples.get(resource.getId()),
+                resourceSources.listFormat(resource)))
         .toList();
   }
 
-  private List<DocsEndpoint> endpoints(UUID projectId, User owner, DocsAuth projectAuth) {
-    return endpointService.list(projectId, owner, Pageable.unpaged()).content().stream()
-        .filter(EndpointSummaryResponse::enabled)
+  private List<DocsEndpoint> endpoints(UUID projectId, DocsAuth projectAuth) {
+    return endpoints.findAllByProjectIdAndEnabledTrue(projectId).stream()
         .sorted(
-            Comparator.comparing(EndpointSummaryResponse::pathTemplate)
-                .thenComparing(endpoint -> endpoint.method().name()))
-        .map(summary -> {
-          EndpointDetailResponse endpoint = endpointService.get(projectId, summary.id(), owner);
-          return new DocsEndpoint(
-              endpoint.id(),
-              endpoint.name(),
-              endpoint.description(),
-              endpoint.method(),
-              endpoint.pathTemplate(),
-              endpointAuth(endpoint, projectAuth),
-              endpoint.responses(),
-              endpoint.collection());
-        })
+            Comparator.comparing(MockEndpoint::getPathTemplate)
+                .thenComparing(endpoint -> endpoint.getMethod().name()))
+        .map(endpointMapper::toDetail)
+        .map(endpoint ->
+            new DocsEndpoint(
+                endpoint.id(),
+                endpoint.name(),
+                endpoint.description(),
+                endpoint.method(),
+                endpoint.pathTemplate(),
+                endpointAuth(endpoint, projectAuth),
+                endpoint.responses(),
+                endpoint.collection()))
         .toList();
   }
 
@@ -164,54 +163,50 @@ public class DocsService {
     return project.type() == AuthType.NONE ? null : project;
   }
 
-  private List<DocsStream> streams(UUID projectId, User owner) {
-    return streamService.list(projectId, owner).stream()
-        .map(StreamSummaryResponse::id)
-        .map(id -> {
-          StreamDetailResponse stream = streamService.get(projectId, id, owner);
+  private List<DocsStream> streams(UUID projectId) {
+    return streams.findAllByProjectIdOrderByCreatedAtAsc(projectId).stream()
+        .map(stream -> {
+          StreamDefinition definition = streamJson.definition(stream);
           return new DocsStream(
-              stream.id(),
-              stream.name(),
-              stream.icon(),
-              stream.path(),
-              stream.channel(),
-              stream.fields(),
-              stream.sample(),
-              stream.eventsPerMinute());
+              stream.getId(),
+              stream.getName(),
+              stream.getIcon(),
+              stream.getPath(),
+              stream.getChannel(),
+              definition.fields(),
+              streamJson.sample(stream),
+              definition.eventsPerMinute());
         })
         .toList();
   }
 
-  private List<DocsWebhook> webhooks(UUID projectId, User owner) {
-    return webhookService.list(projectId, owner).stream()
-        .map(WebhookSummaryResponse::id)
-        .map(id -> {
-          WebhookDetailResponse webhook = webhookService.get(projectId, id, owner);
-          WebhookSignature signature = webhook.signature();
+  private List<DocsWebhook> webhooks(UUID projectId) {
+    List<MockWebhook> all = webhooks.findAllByProjectIdOrderByCreatedAtAsc(projectId);
+    Map<UUID, WebhookAttempt> sent =
+        webhookStore.last(all.stream().map(MockWebhook::getId).toList());
+    return all.stream()
+        .map(webhook -> {
+          WebhookSignature signature = webhookJson.signature(webhook);
           return new DocsWebhook(
-              webhook.name(),
-              webhook.icon(),
-              webhook.trigger(),
-              webhook.content().eventType(),
-              webhook.delivery().method().name(),
+              webhook.getName(),
+              webhook.getIcon(),
+              webhookJson.trigger(webhook),
+              webhookJson.content(webhook).eventType(),
+              webhookJson.delivery(webhook).method().name(),
               signature.enabled() ? new DocsSignature(signature.header(), signature.style()) : null,
-              webhookSample(webhook));
+              webhookSample(webhook, sent.get(webhook.getId())));
         })
         .toList();
   }
 
   /** The last body the webhook sent, or one rendered from its content when it has sent none. */
-  private Object webhookSample(WebhookDetailResponse webhook) {
+  private Object webhookSample(MockWebhook webhook, @Nullable WebhookAttempt last) {
     String body =
-        webhookStore.page(webhook.id(), null, "", 0, 1).content().stream()
-            .findFirst()
-            .map(WebhookDeliveryResponse::id)
-            .flatMap(id -> webhookStore.attempt(webhook.id(), id))
-            .map(attempt -> attempt.request().body())
-            .orElseGet(() ->
-                webhookRenderer
-                    .render(webhook.content(), WebhookEvent.of(clock.instant(), Map.of()))
-                    .body());
+        last != null
+            ? last.request().body()
+            : webhookRenderer
+                .render(webhookJson.content(webhook), WebhookEvent.of(clock.instant(), Map.of()))
+                .body();
     JsonNode parsed = webhookJson.parse(body);
     return parsed == null ? body : parsed;
   }

@@ -22,6 +22,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -119,6 +121,23 @@ public class WebhookStore {
             this::attempt)
         .stream()
         .findFirst();
+  }
+
+  /** The last attempt of each of these webhooks, by webhook; those with none are left out. */
+  public Map<UUID, WebhookAttempt> last(Collection<UUID> webhookIds) {
+    if (webhookIds.isEmpty()) {
+      return Map.of();
+    }
+    return jdbc
+        .query(
+            "SELECT DISTINCT ON (webhook_id) "
+                + COLUMNS
+                + " FROM webhook_deliveries WHERE webhook_id IN (:ids)"
+                + " ORDER BY webhook_id, at DESC, attempt DESC",
+            Map.of("ids", webhookIds),
+            this::attempt)
+        .stream()
+        .collect(Collectors.toMap(WebhookAttempt::webhookId, Function.identity()));
   }
 
   /** Every attempt of an event, oldest first. */
