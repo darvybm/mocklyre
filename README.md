@@ -257,7 +257,8 @@ CI runs the same check after the server build.
 
 Contributions are welcome. Please open an issue to discuss larger changes first. Before sending a
 pull request, run the full check for the part you changed (see [Development](#development)); CI
-runs the same commands.
+runs the same commands. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, commit messages and the
+pull request format.
 
 ### Contributors
 

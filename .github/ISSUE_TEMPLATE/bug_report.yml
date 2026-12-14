@@ -1,0 +1,62 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not include passwords, tokens or other secrets.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The steps, or the request (method, path, headers, body) that triggers it.
+      placeholder: |
+        1. Create a resource called ...
+        2. Send GET /m/.../...
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      options:
+        - Web app
+        - Server API
+        - Mock endpoints (/m/...)
+        - Streams
+        - Webhooks
+        - Scenarios
+        - Connectors
+        - Import or export
+        - Templates
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v0.1.0, or a commit hash
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: How you run it (Docker, from source) and the browser, if it is about the web app.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant server log lines or browser console errors. Remove any secrets first.
+      render: text
