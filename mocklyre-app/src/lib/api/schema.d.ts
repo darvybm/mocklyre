@@ -2109,7 +2109,7 @@ export interface components {
             icon: string | null;
             basePath: string;
             fields: components["schemas"]["ResourceFieldDto"][];
-            /** The routes it answers: list, get one, create, replace (PUT), update (PATCH), delete. */
+            /** The routes it answers: list, get one, create, replace (PUT), update (PATCH), delete. Empty for a resource that only holds data, which endpoints read. */
             operations: components["schemas"]["ResourceOperation"][];
             /** Field that identifies each record: a top-level INTEGER, UUID or STRING one. Defaults to "id". */
             idField?: string;
@@ -2147,6 +2147,40 @@ export interface components {
             records?: {
                 [key: string]: unknown;
             }[];
+            /** How its lists look; null to follow the project's settings. */
+            listFormat?: components["schemas"]["ListFormat"] | null;
+        };
+        /** How a resource's lists look when they do not follow the project. */
+        ListFormat: {
+            /** @enum {string} */
+            paginationStyle: "PAGE" | "OFFSET" | "CURSOR";
+            /** Query parameter that says where the page starts: page, offset or cursor by default. */
+            startParam?: string | null;
+            /** Query parameter that says how many records: size or limit by default. */
+            sizeParam?: string | null;
+            /** JSON around the records, with {{items}}, {{total}} and the paging values; null for the records alone. */
+            envelope?: string | null;
+        };
+        /** @enum {string} */
+        SourceAction: "LIST" | "GET" | "CREATE" | "UPDATE" | "DELETE";
+        /** Where a response takes its data: the records of a resource of the project. */
+        ResponseSource: {
+            /** Base path of the resource, such as /users. */
+            resourcePath: string;
+            action: components["schemas"]["SourceAction"];
+            /** Id of the record for GET, UPDATE and DELETE, usually a variable such as {{request.path.id}}. */
+            key?: string | null;
+            /** LIST only: the records it returns have these values. */
+            filters?: components["schemas"]["SourceFilter"][] | null;
+            /** Fields it returns of each record; null or empty for all of them. */
+            fields?: string[] | null;
+            /** CREATE and UPDATE: the values it saves, as a JSON object that may use variables. Null saves the request's body. */
+            changes?: string | null;
+        };
+        /** Records whose field has this value, which may be a variable. */
+        SourceFilter: {
+            field: string;
+            value: string;
         };
         ResourceSummaryResponse: {
             /** Format: uuid */
@@ -2156,6 +2190,8 @@ export interface components {
             icon: string | null;
             basePath: string;
             operations: components["schemas"]["ResourceOperation"][];
+            /** Endpoints whose responses read its records, as "GET /users/me". */
+            readBy: string[];
             /** Format: int32 */
             fieldCount: number;
             /** Format: int32 */
@@ -2201,6 +2237,10 @@ export interface components {
              * @description What a failed call answers, such as 503.
              */
             failureStatusCode: number;
+            /** How its lists look; null when they follow the project's settings. */
+            listFormat?: components["schemas"]["ListFormat"] | null;
+            /** Endpoints whose responses read its records, as "GET /users/me". */
+            readBy: string[];
             /** Format: int32 */
             recordCount: number;
             /**
@@ -2355,6 +2395,8 @@ export interface components {
             /** Format: int32 */
             failureStatusCode?: number;
             rules?: components["schemas"]["RuleRequest"][];
+            /** Where it takes its data: a resource of the project. Null for the body as it is. */
+            source?: components["schemas"]["ResponseSource"] | null;
         };
         RuleRequest: {
             /** @enum {string} */
@@ -2413,6 +2455,8 @@ export interface components {
             /** Format: int32 */
             failureStatusCode: number;
             rules: components["schemas"]["ResponseRuleDto"][];
+            /** Where it takes its data; null for the body as it is. */
+            source?: components["schemas"]["ResponseSource"] | null;
         };
         ResponseRuleDto: {
             /** Format: uuid */
@@ -2915,6 +2959,8 @@ export interface components {
             sample: {
                 [key: string]: unknown;
             } | null;
+            /** @description How its lists look; null when they follow the project. */
+            listFormat?: components["schemas"]["ListFormat"] | null;
         };
         DocsEndpoint: {
             /** Format: uuid */

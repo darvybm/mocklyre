@@ -3,7 +3,14 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 
-import { IconClose, IconCode, IconPlus, IconStartBlank } from "@/components/icons";
+import {
+  IconClose,
+  IconCode,
+  IconPlus,
+  IconStartBlank,
+  NavEndpoints,
+  TabData,
+} from "@/components/icons";
 import { Alert } from "@/components/ui/Alert";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
@@ -34,6 +41,11 @@ type Start = (typeof STARTS)[number];
 
 const START_ICON = { blank: IconStartBlank, json: IconCode } as const;
 
+/** How the resource is used: with routes of its own, or as data its endpoints read. */
+const USES = ["api", "data"] as const;
+type Use = (typeof USES)[number];
+const USE_ICON = { api: NavEndpoints, data: TabData } as const;
+
 const EXAMPLE = `[
   { "id": 1, "name": "Ash", "badges": 8 },
   { "id": 2, "name": "Misty", "badges": 2 }
@@ -41,8 +53,8 @@ const EXAMPLE = `[
 
 /**
  * "New resource": its name, the base path (suggested from the name until edited) and how it
- * starts, blank or from a pasted JSON example; on the right, which of its routes are on.
- * Creating it opens its fields.
+ * starts, blank or from a pasted JSON example; on the right, how it is used: with routes of its
+ * own (and which are on), or only as data that endpoints read. Creating it opens its fields.
  */
 export function NewResourceDialog({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
@@ -57,6 +69,7 @@ export function NewResourceDialog({ projectId }: { projectId: string }) {
   const [pathTaken, setPathTaken] = useState<string>();
   const [icon, setIcon] = useState<ResourceIconKey>("database");
   const [operations, setOperations] = useState<ResourceOperation[]>(ALL_OPERATIONS);
+  const [use, setUse] = useState<Use>("api");
   const toggle = (operation: ResourceOperation) =>
     setOperations((current) =>
       current.includes(operation)
@@ -91,13 +104,13 @@ export function NewResourceDialog({ projectId }: { projectId: string }) {
     setSubmitted(true);
     if (!name.trim() || !BASE_PATH.test(basePath)) return;
     if (start === "json" && !inference?.ok) return;
-    if (operations.length === 0) return;
+    if (use === "api" && operations.length === 0) return;
     create.mutate(
       {
         name: name.trim(),
         icon,
         basePath,
-        operations,
+        operations: use === "api" ? operations : [],
         fields: inference?.ok ? inference.fields : BLANK_FIELDS,
         ...(inference?.ok && { records: inference.records }),
       },
@@ -269,72 +282,126 @@ export function NewResourceDialog({ projectId }: { projectId: string }) {
               )}
             </div>
 
-            {/* The routes it answers, each one on or off. */}
-            <fieldset className="flex flex-col gap-3 md:border-l md:border-line md:pl-6">
-              <legend className="mb-3 flex w-full items-center justify-between gap-3">
-                <span className="text-sm font-semibold text-fg">
-                  {t("resources.create.endpoints")}
-                </span>
-                <span className="text-xs text-fg-subtle tabular-nums">
-                  {operations.length}/{OPERATIONS.length}
-                </span>
-              </legend>
-              <div className="flex flex-col gap-5">
-                {ROUTE_GROUPS.map((group) => {
-                  const title = t(`resources.crud.groups.${group.key}`);
+            {/* How it is used: its own routes, each one on or off, or data for endpoints. */}
+            <div className="flex flex-col gap-4 md:border-l md:border-line md:pl-6">
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-2 text-sm font-semibold text-fg">
+                  {t("resources.use.title")}
+                </legend>
+                {USES.map((option) => {
+                  const Icon = USE_ICON[option];
+                  const selected = option === use;
                   return (
-                    <section key={group.key} className="flex flex-col gap-1">
-                      <div className="flex items-center gap-3 border-b border-line pb-2">
-                        <span className="flex min-w-0 flex-1 items-baseline gap-2 text-sm">
-                          <span className="font-medium text-fg">{title}</span>
-                          <span className="truncate font-mono text-xs text-fg-subtle">
-                            {basePath || "/…"}
-                            {group.key === "record" && "/{id}"}
-                          </span>
+                    <label
+                      key={option}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors",
+                        "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
+                        selected
+                          ? "border-brand bg-brand-soft/40"
+                          : "border-line hover:border-line-strong",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="resource-use"
+                        value={option}
+                        checked={selected}
+                        onChange={() => setUse(option)}
+                        className="sr-only"
+                      />
+                      <Icon
+                        className={cn(
+                          "mt-0.5 size-[18px] shrink-0",
+                          selected ? "text-brand-text" : "text-fg-subtle",
+                        )}
+                        aria-hidden
+                      />
+                      <span className="flex flex-col gap-0.5">
+                        <span className="text-sm font-medium text-fg">
+                          {t(`resources.use.${option}.label`)}
                         </span>
-                      </div>
-                      <ul className="flex flex-col">
-                        {group.operations.map((operation) => {
-                          const on = operations.includes(operation);
-                          const method = METHOD_OF[operation];
-                          return (
-                            <li key={operation}>
-                              <label className="flex cursor-pointer items-center gap-3 py-2 pl-1">
-                                <span
-                                  className={cn(
-                                    "w-14 shrink-0 rounded-md py-0.5 text-center font-mono text-[10px] font-semibold transition-opacity",
-                                    METHOD_SOFT[method],
-                                    !on && "opacity-40",
-                                  )}
-                                >
-                                  {method}
-                                </span>
-                                <span
-                                  className={cn(
-                                    "min-w-0 flex-1 text-sm",
-                                    on ? "text-fg" : "text-fg-subtle",
-                                  )}
-                                >
-                                  {t(`resources.operations.${operation}`)}
-                                </span>
-                                <Switch
-                                  checked={on}
-                                  onCheckedChange={() => toggle(operation)}
-                                  aria-label={t(`resources.operations.${operation}`)}
-                                />
-                              </label>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </section>
+                        <span className="text-xs text-fg-muted">
+                          {t(`resources.use.${option}.description`, {
+                            path: basePath || "/…",
+                          })}
+                        </span>
+                      </span>
+                    </label>
                   );
                 })}
-              </div>
-              {submitted && operations.length === 0 && (
-                <p className="text-xs text-danger">{t("resources.create.noOperations")}</p>
+              </fieldset>
+
+              {use === "data" ? (
+                <p className="text-sm text-fg-muted">{t("resources.use.dataHint")}</p>
+              ) : (
+                <fieldset className="flex flex-col gap-3">
+                  <legend className="mb-3 flex w-full items-center justify-between gap-3">
+                    <span className="text-sm font-semibold text-fg">
+                      {t("resources.create.endpoints")}
+                    </span>
+                    <span className="text-xs text-fg-subtle tabular-nums">
+                      {operations.length}/{OPERATIONS.length}
+                    </span>
+                  </legend>
+                  <div className="flex flex-col gap-5">
+                    {ROUTE_GROUPS.map((group) => {
+                      const title = t(`resources.crud.groups.${group.key}`);
+                      return (
+                        <section key={group.key} className="flex flex-col gap-1">
+                          <div className="flex items-center gap-3 border-b border-line pb-2">
+                            <span className="flex min-w-0 flex-1 items-baseline gap-2 text-sm">
+                              <span className="font-medium text-fg">{title}</span>
+                              <span className="truncate font-mono text-xs text-fg-subtle">
+                                {basePath || "/…"}
+                                {group.key === "record" && "/{id}"}
+                              </span>
+                            </span>
+                          </div>
+                          <ul className="flex flex-col">
+                            {group.operations.map((operation) => {
+                              const on = operations.includes(operation);
+                              const method = METHOD_OF[operation];
+                              return (
+                                <li key={operation}>
+                                  <label className="flex cursor-pointer items-center gap-3 py-2 pl-1">
+                                    <span
+                                      className={cn(
+                                        "w-14 shrink-0 rounded-md py-0.5 text-center font-mono text-[10px] font-semibold transition-opacity",
+                                        METHOD_SOFT[method],
+                                        !on && "opacity-40",
+                                      )}
+                                    >
+                                      {method}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        "min-w-0 flex-1 text-sm",
+                                        on ? "text-fg" : "text-fg-subtle",
+                                      )}
+                                    >
+                                      {t(`resources.operations.${operation}`)}
+                                    </span>
+                                    <Switch
+                                      checked={on}
+                                      onCheckedChange={() => toggle(operation)}
+                                      aria-label={t(`resources.operations.${operation}`)}
+                                    />
+                                  </label>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </section>
+                      );
+                    })}
+                  </div>
+                  {submitted && operations.length === 0 && (
+                    <p className="text-xs text-danger">{t("resources.create.noOperations")}</p>
+                  )}
+                </fieldset>
               )}
-            </fieldset>
+            </div>
           </div>
         </form>
 

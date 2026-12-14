@@ -20,6 +20,7 @@ interface ProblemBody {
   route?: unknown;
   streams?: unknown;
   webhooks?: unknown;
+  endpoints?: unknown;
 }
 
 /** What already answers at a path: a stream, a p-endpoint or a resource, and its route. */
@@ -48,6 +49,8 @@ export class ApiError extends Error {
   readonly readers: readonly string[];
   /** On `resource-in-use` and `stream-in-use`: the names of the webhooks it triggers. */
   readonly listeners: readonly string[];
+  /** On `resource-in-use`: the endpoints whose responses read it, such as "GET /users/me". */
+  readonly endpoints: readonly string[];
 
   constructor(status: number, problem: ProblemBody = {}) {
     const title = problem.title ?? "Request failed";
@@ -66,6 +69,9 @@ export class ApiError extends Error {
       : [];
     this.listeners = Array.isArray(problem.webhooks)
       ? problem.webhooks.filter((name): name is string => typeof name === "string")
+      : [];
+    this.endpoints = Array.isArray(problem.endpoints)
+      ? problem.endpoints.filter((route): route is string => typeof route === "string")
       : [];
   }
 

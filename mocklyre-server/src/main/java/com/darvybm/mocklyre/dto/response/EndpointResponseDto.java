@@ -1,6 +1,8 @@
 package com.darvybm.mocklyre.dto.response;
 
+import com.darvybm.mocklyre.dto.request.ResponseSource;
 import com.darvybm.mocklyre.model.enums.MatchMode;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,4 +27,6 @@ public record EndpointResponseDto(
     int delayMaxMs,
     int failureRate,
     int failureStatusCode,
-    List<ResponseRuleDto> rules) {}
+    List<ResponseRuleDto> rules,
+    @Schema(description = "Where it takes its data; null for the body as it is.")
+        @Nullable ResponseSource source) {}

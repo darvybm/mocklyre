@@ -36,6 +36,20 @@ public class BodyTemplate {
 
   /** The body with its variables filled from the request. */
   public String render(String body, RequestContext request, DataLocale locale, boolean json) {
+    return render(body, request, locale, json, Map.of());
+  }
+
+  /**
+   * The body with its variables filled from the request and from data of its own, such as {@code
+   * {{items}}} or {@code {{item.name}}}: a name of the data stands for its value, and a dotted path
+   * after it for a value inside.
+   */
+  public String render(
+      String body,
+      RequestContext request,
+      DataLocale locale,
+      boolean json,
+      Map<String, @Nullable JsonNode> data) {
     if (!body.contains(OPEN)) {
       return body;
     }
@@ -48,7 +62,7 @@ public class BodyTemplate {
         int end = body.indexOf(CLOSE, i + OPEN.length());
         String name = end < 0 ? null : body.substring(i + OPEN.length(), end).strip();
         if (name != null && !name.isEmpty() && name.indexOf('\n') < 0 && name.indexOf('{') < 0) {
-          Value value = resolve(name, request, locale);
+          Value value = resolve(name, request, locale, data);
           if (value != Value.UNKNOWN) {
             out.append(json ? asJson(value, inString) : asText(value));
             i = end + CLOSE.length();
@@ -86,7 +100,20 @@ public class BodyTemplate {
     }
   }
 
-  private Value resolve(String name, RequestContext request, DataLocale locale) {
+  private Value resolve(
+      String name,
+      RequestContext request,
+      DataLocale locale,
+      Map<String, @Nullable JsonNode> data) {
+    for (Map.Entry<String, @Nullable JsonNode> entry : data.entrySet()) {
+      String key = entry.getKey();
+      if (name.equals(key)) {
+        return Value.of(entry.getValue());
+      }
+      if (name.startsWith(key + ".") || name.startsWith(key + "[")) {
+        return Value.of(JsonPaths.nodeAt(entry.getValue(), "$" + name.substring(key.length())));
+      }
+    }
     if (name.equals("uuid")) {
       return Value.of(UUID.randomUUID().toString());
     }

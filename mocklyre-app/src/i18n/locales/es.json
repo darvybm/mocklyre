@@ -808,7 +808,8 @@
       "jsonPath": "Usa un JSON path como $.user.email.",
       "delay": "La latencia mínima no puede superar la máxima.",
       "json": "El cuerpo no es JSON válido para este Content-Type.",
-      "noRules": "Una respuesta condicional necesita al menos una regla."
+      "noRules": "Una respuesta condicional necesita al menos una regla.",
+      "sourceResource": "Elige el recurso del que salen los datos."
     },
     "unsaved": "Cambios sin guardar",
     "discard": "Descartar",
@@ -849,7 +850,8 @@
       "responseHeaders": "Headers de la respuesta",
       "responseBody": "Cuerpo de la respuesta",
       "emptyBody": "Sin cuerpo",
-      "enableAndRetry": "Activar y volver a probar"
+      "enableAndRetry": "Activar y volver a probar",
+      "fromSource": "Esta respuesta lee los registros de {{path}}, que solo tiene el servidor. Ábrela en la consola para ver los datos reales."
     },
     "save": "Guardar",
     "saving": "Guardando…",
@@ -883,6 +885,60 @@
       "validation": "Error de validación",
       "rateLimited": "Límite de peticiones",
       "serverError": "Error del servidor"
+    },
+    "source": {
+      "origin": "Qué devuelve",
+      "originHelp": "Un cuerpo fijo se envía tal como lo escribes, con variables si quieres. Con datos de un recurso, la respuesta lee o cambia sus registros, así lo que devuelve es coherente con el resto del proyecto.",
+      "fixed": "Cuerpo fijo",
+      "fromResource": "Datos de un recurso",
+      "resource": "Recurso",
+      "pickResource": "Elige un recurso",
+      "noResources": "Este proyecto aún no tiene recursos.",
+      "createResource": "Crear uno",
+      "action": "Qué hace",
+      "actions": {
+        "LIST": "Listar registros",
+        "GET": "Obtener un registro",
+        "CREATE": "Crear un registro",
+        "UPDATE": "Actualizar un registro",
+        "DELETE": "Eliminar un registro"
+      },
+      "explain": {
+        "LIST": "Devuelve una página de registros. La petición puede paginar, ordenar, buscar con q y filtrar por campo, como en la lista del recurso.",
+        "GET": "Devuelve el registro con el id que indiques. Si no existe, responde 404.",
+        "CREATE": "Guarda un registro nuevo y lo devuelve. Si los valores no cumplen los campos, responde 400.",
+        "UPDATE": "Cambia los valores que indiques de un registro y lo devuelve. Si no existe, responde 404.",
+        "DELETE": "Elimina el registro con el id que indiques y lo devuelve. Con 204 responde sin cuerpo."
+      },
+      "key": "Id del registro ({{field}})",
+      "keyHelp": "De dónde sale el {{field}} del registro: un parámetro de la ruta, un header, el body o un valor fijo. Con un header como X-User-Id armas un /me.",
+      "filters": "Solo los registros donde",
+      "filtersHelp": "Condiciones que cumplen todos los registros que devuelve, como trainerId igual al {id} de la ruta para /trainers/{id}/pokemon.",
+      "allRecords": "Todos los registros.",
+      "filterField": "Campo",
+      "filterValue": "Valor",
+      "pickField": "Elige un campo",
+      "removeFilter": "Quitar condición",
+      "addFilter": "Agregar condición",
+      "changes": "Valores que guarda",
+      "changesHelp": "Del cuerpo de la petición, como hace el CRUD, o unos propios: por ejemplo {\"status\": \"cancelled\"} para cancelar un pedido.",
+      "fromRequest": "Cuerpo de la petición",
+      "custom": "Personalizado",
+      "fields": "Campos que devuelve",
+      "fieldsHelp": "Marca los campos que quieres en la respuesta. Sin ninguno marcado, devuelve todos.",
+      "allFields": "Devuelve todos los campos.",
+      "someFields_one": "Devuelve {{count}} campo.",
+      "someFields_other": "Devuelve {{count}} campos.",
+      "shape": "Forma de la respuesta",
+      "shapeHelp": "Como el recurso: igual que sus rutas, con el formato de lista de sus ajustes. Personalizada: escribe el JSON y pon {{items}} o {{item}} donde van los datos.",
+      "asResource": "Como el recurso",
+      "preview": "Así se verá",
+      "previewReal": "Así se verá, con un registro real",
+      "noContent": "Con el código 204 la respuesta no lleva cuerpo.",
+      "vars": {
+        "item": "El registro",
+        "field": "Un campo del registro"
+      }
     }
   },
   "settings": {
@@ -1105,7 +1161,7 @@
         "empty": "El ejemplo no tiene campos."
       },
       "endpoints": "Endpoints",
-      "noOperations": "Activa al menos un endpoint.",
+      "noOperations": "Activa al menos un endpoint o elige Solo datos.",
       "submit": "Crear recurso",
       "saving": "Creando…",
       "created": "Recurso creado"
@@ -1248,9 +1304,6 @@
       "deleteTitle": "¿Eliminar {{name}}?",
       "deleteDescription": "Se borran sus campos y registros, y sus rutas dejan de responder.",
       "deleted": "Recurso eliminado",
-      "readByStreams": "No se puede eliminar: lo leen los streams {{streams}}. Cámbialos o elimínalos antes.",
-      "usedByWebhooks": "No se puede eliminar: lo usan los webhooks {{webhooks}}. Cámbialos o elimínalos antes.",
-      "readByStreamsAndWebhooks": "No se puede eliminar: lo leen los streams {{streams}} y lo usan los webhooks {{webhooks}}. Cámbialos o elimínalos antes.",
       "leaveTitle": "Tienes cambios sin guardar",
       "leaveDescription": "Si sales ahora, se pierden.",
       "leave": "Salir sin guardar",
@@ -1258,7 +1311,14 @@
       "notFoundTitle": "Este recurso no existe",
       "notFoundDescription": "Pudo haberse eliminado o el enlace es de otro proyecto.",
       "backToList": "Ver los recursos",
-      "createStream": "Crear stream"
+      "createStream": "Crear stream",
+      "inUse": {
+        "title": "No se puede eliminar: todavía se usa",
+        "streams": "Lo leen los streams {{list}}.",
+        "webhooks": "Lo usan los webhooks {{list}}.",
+        "endpoints": "Sus datos los usan los endpoints {{list}}.",
+        "fix": "Cámbialos o elimínalos antes."
+      }
     },
     "categories": {
       "person": "Persona",
@@ -1447,7 +1507,6 @@
         "record": "Un registro"
       },
       "enable": "Activar {{operation}}",
-      "lastOne": "Un recurso necesita al menos una ruta activa",
       "disabled": "Desactivada",
       "try": "Probar",
       "copy": "Copiar URL o cURL",
@@ -1466,7 +1525,7 @@
       "noBody": "Sin cuerpo: solo el código 204.",
       "idParam": "El {{field}} del registro, de tipo {{type}}.",
       "descriptions": {
-        "LIST": "Devuelve los registros, con paginación, orden, búsqueda y filtros por campo. El formato sigue los ajustes de respuestas del proyecto.",
+        "LIST": "Devuelve los registros, con paginación, orden, búsqueda y filtros por campo. El formato de la lista se elige en Ajustes.",
         "CREATE": "Crea un registro con el cuerpo enviado. Si no trae id, se asigna uno; los campos que falten se generan.",
         "GET": "Devuelve un registro por su id.",
         "REPLACE": "Reemplaza el registro completo por el cuerpo enviado.",
@@ -1493,7 +1552,8 @@
         "404": "No hay un registro con ese id.",
         "409": "Ya existe un registro con ese id.",
         "405": "Si la ruta está desactivada.",
-        "listMeta": "Devuelve la lista en data y su paginación en meta."
+        "listMeta": "Devuelve la lista en data y su paginación en meta.",
+        "listShaped": "Devuelve la lista con la forma que le diste en Ajustes."
       }
     },
     "settings": {
@@ -1529,7 +1589,7 @@
       "failuresHelp": "Ese porcentaje de las peticiones responde con el código elegido, sin tocar los registros.",
       "failureRange": "Entre 0 y 100",
       "format": "Formato de las listas",
-      "formatHelp": "La paginación y el envoltorio son del proyecto, iguales para todos sus recursos.",
+      "formatHelp": "Cómo pagina la lista y qué forma tiene su respuesta: como dice el proyecto o a su manera.",
       "changeInProject": "Cambiar en el proyecto",
       "danger": "Zona de peligro",
       "empty": "Vaciar registros",
@@ -1543,6 +1603,55 @@
       "identityDescription": "Cómo se llama el recurso en el panel y en qué ruta responde.",
       "listsDescription": "Cuántos registros devuelven las listas y cuánto tardan las respuestas.",
       "dangerDescription": "Acciones que no se pueden deshacer."
+    },
+    "use": {
+      "title": "Cómo se usa",
+      "api": {
+        "label": "API con rutas",
+        "description": "Responde por sus propias rutas: {{path}} y {{path}}/{id}."
+      },
+      "data": {
+        "label": "Solo datos",
+        "description": "Sin rutas propias: tus endpoints leen y cambian sus registros."
+      },
+      "dataHint": "Puedes activar sus rutas cuando quieras, en la pestaña Endpoints del recurso.",
+      "dataOnlyTitle": "Este recurso no responde por rutas propias. Así se usan sus datos:",
+      "steps": {
+        "endpoint": "Crea o abre un endpoint, por ejemplo GET /me o POST /orders/{id}/cancel.",
+        "source": "En el cuerpo de su respuesta elige Datos de un recurso y este recurso.",
+        "shape": "Di qué hace con los registros y con qué forma responde."
+      },
+      "goToEndpoints": "Ir a los endpoints",
+      "readBy": "Endpoints que usan sus datos"
+    },
+    "listFormat": {
+      "title": "Formato de las listas",
+      "project": "Como el proyecto",
+      "own": "Propio",
+      "paging": "Paginación",
+      "start": {
+        "PAGE": "Parámetro de la página",
+        "OFFSET": "Parámetro del desplazamiento",
+        "CURSOR": "Parámetro del cursor"
+      },
+      "size": "Parámetro del tamaño",
+      "paramProblem": "Usa letras, números, guiones o puntos, y nombres distintos para cada parámetro.",
+      "body": "Respuesta de la lista",
+      "plain": "Solo los registros",
+      "custom": "Personalizada",
+      "plainHelp": "Un arreglo con los registros; la paginación va en las cabeceras X-Total-Count o X-Next-Cursor.",
+      "customHelp": "Escribe el JSON que envuelve la lista. {{items}} es donde van los registros; el resto de variables trae la paginación.",
+      "preview": "Así se verá",
+      "vars": {
+        "items": "Los registros de la página",
+        "total": "Cuántos registros hay en total",
+        "page": "Número de la página",
+        "size": "Registros por página",
+        "totalPages": "Cuántas páginas hay",
+        "offset": "Cuántos registros se saltaron",
+        "limit": "Cuántos registros se pidieron",
+        "nextCursor": "Cursor de la página siguiente, o null"
+      }
     }
   },
   "streams": {

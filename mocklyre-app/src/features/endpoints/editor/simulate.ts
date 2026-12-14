@@ -26,6 +26,11 @@ export interface Outcome {
   delayMs: number;
   /** The response chosen by the rules (also set when the call then fails). */
   responseIndex?: number;
+  /**
+   * The resource the chosen response reads: its body comes from the records, which only the
+   * server has, so the drawer shows where the data comes from instead.
+   */
+  source?: string;
   evaluation?: Evaluation;
 }
 
@@ -157,9 +162,10 @@ export function simulate(
         .filter((pair) => pair.name.trim() !== "")
         .map((pair): [string, string] => [pair.name, pair.value]),
     ],
-    body: response.body,
+    body: response.source.enabled ? "" : response.body,
     delayMs,
     responseIndex: evaluation.winner,
     evaluation,
+    ...(response.source.enabled && { source: response.source.resourcePath }),
   };
 }

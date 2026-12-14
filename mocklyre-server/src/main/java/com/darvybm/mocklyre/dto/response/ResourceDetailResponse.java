@@ -1,5 +1,6 @@
 package com.darvybm.mocklyre.dto.response;
 
+import com.darvybm.mocklyre.dto.request.ListFormat;
 import com.darvybm.mocklyre.dto.request.ResourceFieldDto;
 import com.darvybm.mocklyre.model.enums.ResourceOperation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -28,6 +29,10 @@ public record ResourceDetailResponse(
     @Schema(description = "Longest latency of its routes in ms.") @Nullable Integer delayMaxMs,
     @Schema(description = "Share of calls, 0 to 100, that fail on purpose.") int failureRate,
     @Schema(description = "What a failed call answers, such as 503.") int failureStatusCode,
+    @Schema(description = "How its lists look; null when they follow the project's settings.")
+        @Nullable ListFormat listFormat,
+    @Schema(description = "Endpoints whose responses read its records, as \"GET /users/me\".")
+        List<String> readBy,
     int recordCount,
     @Schema(
             description =

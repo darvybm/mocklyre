@@ -1,15 +1,23 @@
 package com.darvybm.mocklyre.engine;
 
+import com.darvybm.mocklyre.dto.request.ListFormat;
 import com.darvybm.mocklyre.dto.request.ResourceFieldDto;
+import com.darvybm.mocklyre.engine.Resolution.ProjectContext;
 import com.darvybm.mocklyre.engine.Resolution.ResourceCall;
+import com.darvybm.mocklyre.engine.Resolution.ResponsePlan;
+import com.darvybm.mocklyre.engine.Resolution.SourcePlan;
 import com.darvybm.mocklyre.model.entity.MockRecord;
 import com.darvybm.mocklyre.model.entity.MockResource;
 import com.darvybm.mocklyre.model.entity.ProjectSettings;
 import com.darvybm.mocklyre.model.enums.FieldType;
+import com.darvybm.mocklyre.model.enums.PaginationStyle;
+import com.darvybm.mocklyre.model.enums.ResponseEnvelope;
+import com.darvybm.mocklyre.model.enums.SourceAction;
 import com.darvybm.mocklyre.repository.MockResourceRepository;
 import com.darvybm.mocklyre.repository.ProjectRepository;
 import com.darvybm.mocklyre.service.RecordQuery;
 import com.darvybm.mocklyre.service.ResourceData;
+import com.darvybm.mocklyre.service.ResourceSources;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -19,6 +27,7 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,6 +44,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -65,6 +75,8 @@ public class ResourceEngine {
   private final MockResourceRepository resources;
   private final ProjectRepository projects;
   private final ResourceData data;
+  private final ResourceSources sources;
+  private final BodyTemplate template;
   private final EngineErrors errors;
   private final JsonMapper jsonMapper;
 
@@ -78,13 +90,18 @@ public class ResourceEngine {
     }
   }
 
-  /** What every operation needs to know about the resource and the project. */
+  /**
+   * What every operation needs to know about the resource and the project.
+   *
+   * @param format the resource's own list format; null follows the project's settings
+   */
   private record Call(
       MockResource resource,
       List<ResourceFieldDto> fields,
       ProjectSettings settings,
       WireNames names,
-      UUID dataset) {
+      UUID dataset,
+      @Nullable ListFormat format) {
 
     String idField() {
       return resource.getIdField();
@@ -108,13 +125,7 @@ public class ResourceEngine {
       return errors.error(
           404, "No endpoint matches this path", settings.getErrorFormat(), instance);
     }
-    Call context =
-        new Call(
-            resource,
-            data.fields(resource),
-            settings,
-            new WireNames(settings.getNamingConvention()),
-            call.dataset());
+    Call context = context(resource, settings, call.dataset());
     try {
       return switch (call.operation()) {
         case LIST -> list(context, request);
@@ -130,18 +141,170 @@ public class ResourceEngine {
     }
   }
 
+  private Call context(MockResource resource, ProjectSettings settings, UUID dataset) {
+    return new Call(
+        resource,
+        data.fields(resource),
+        settings,
+        new WireNames(settings.getNamingConvention()),
+        dataset,
+        sources.listFormat(resource));
+  }
+
   private static String key(ResourceCall call) {
     return Objects.requireNonNull(call.recordKey());
   }
 
+  // ---------------------------------------------------------------- endpoint responses
+
+  /**
+   * Answers an endpoint's response that takes its data from a resource: it lists, reads, creates,
+   * changes or deletes records as the source says, then shapes the answer with the response's body
+   * when it has one, or as the resource's own routes would.
+   */
+  @Transactional
+  public EngineResponse fromSource(ProjectContext project, ResponsePlan plan, String instance) {
+    SourcePlan source = Objects.requireNonNull(plan.source());
+    ProjectSettings settings = projects.findById(project.projectId()).orElseThrow().getSettings();
+    String path = source.source().resourcePath();
+    MockResource resource =
+        resources.findByProjectIdAndBasePath(project.projectId(), path).orElse(null);
+    if (resource == null) {
+      return errors.error(
+          500,
+          "This response reads the resource " + path + ", which no longer exists",
+          settings.getErrorFormat(),
+          instance);
+    }
+    Call call = context(resource, settings, source.dataset());
+    IncomingRequest request = source.request().request();
+    String shape = plan.body() == null || plan.body().isBlank() ? null : plan.body();
+    List<String> fields = source.source().fields();
+    try {
+      HttpHeaders headers = new HttpHeaders();
+      String body;
+      if (source.source().action() == SourceAction.LIST) {
+        Page page = page(call, request, source.filters());
+        headers = page.headers();
+        body = listBody(call, page, keepFields(page.records(), fields), shape, source.request());
+      } else {
+        Map<String, Object> record =
+            switch (source.source().action()) {
+              case GET -> {
+                MockRecord row = row(call, recordKey(call, source));
+                List<String> expand = expandPaths(call, first(request.query(), "expand"));
+                yield expanded(call, List.of(data.read(row)), expand).getFirst();
+              }
+              case CREATE -> createRecord(call, values(call, source, request));
+              case UPDATE ->
+                  updateRecord(call, recordKey(call, source), values(call, source, request));
+              case DELETE -> {
+                MockRecord row = row(call, recordKey(call, source));
+                Map<String, Object> deleted = data.read(row);
+                data.delete(call.resource(), row);
+                yield deleted;
+              }
+              case LIST -> throw new IllegalStateException("Answered above");
+            };
+        Object item = call.names().out(keepFields(List.of(record), fields).getFirst());
+        body =
+            shape == null
+                ? jsonMapper.writeValueAsString(item)
+                : render(call, shape, source.request(), Map.of("item", tree(item)));
+      }
+      headers.setContentType(MediaType.parseMediaType(plan.contentType()));
+      boolean empty = plan.status() == 204 || plan.status() == 304;
+      return new EngineResponse(
+          plan.status(), headers, empty ? new byte[0] : body.getBytes(StandardCharsets.UTF_8));
+    } catch (Refused refused) {
+      return errors.error(
+          refused.status, refused.getMessage(), settings.getErrorFormat(), instance);
+    }
+  }
+
+  /** The id of the record the source works on, refused when the request did not give one. */
+  private static String recordKey(Call call, SourcePlan source) {
+    String key = source.key();
+    if (key == null || key.isBlank() || "null".equals(key)) {
+      throw new Refused(
+          400, "The request does not say which record: no " + call.idField() + " came with it");
+    }
+    return key;
+  }
+
+  /** The values a source saves: its own changes, or the request's body. */
+  private Map<String, Object> values(Call call, SourcePlan source, IncomingRequest request) {
+    return source.changes() == null ? body(call, request) : parse(call, source.changes());
+  }
+
+  /** Only the fields asked for of each record, all of them when none are. */
+  private static List<Map<String, Object>> keepFields(
+      List<Map<String, Object>> records, @Nullable List<String> fields) {
+    if (fields == null || fields.isEmpty()) {
+      return records;
+    }
+    List<Map<String, Object>> projected = new ArrayList<>(records.size());
+    for (Map<String, Object> record : records) {
+      Map<String, Object> kept = new LinkedHashMap<>();
+      for (String field : fields) {
+        if (record.containsKey(field)) {
+          kept.put(field, record.get(field));
+        }
+      }
+      projected.add(kept);
+    }
+    return projected;
+  }
+
   // ---------------------------------------------------------------- list
 
+  /**
+   * A page of records as a list asks for it, with what it says about the paging.
+   *
+   * @param records the records of the page, with stored names and the related records expanded
+   * @param values the paging values a list body can show: total, page, size, totalPages, offset,
+   *     limit and nextCursor; those of other styles are null
+   */
+  private record Page(
+      List<Map<String, Object>> records,
+      Map<String, Object> meta,
+      Map<String, @Nullable Object> values,
+      HttpHeaders headers) {}
+
   private EngineResponse list(Call call, IncomingRequest request) {
+    Page page = page(call, request, Map.of());
+    String body = listBody(call, page, page.records(), null, new RequestContext(request, Map.of()));
+    HttpHeaders headers = page.headers();
+    headers.setContentType(MediaType.APPLICATION_JSON);
+    return new EngineResponse(200, headers, body.getBytes(StandardCharsets.UTF_8));
+  }
+
+  /** Paging style of the resource's lists: its own format's, or the project's. */
+  private static PaginationStyle style(Call call) {
+    return call.format() == null
+        ? call.settings().getPaginationStyle()
+        : call.format().paginationStyle();
+  }
+
+  /**
+   * The page a list request asks for: its paging, sort, text search and filters by field, and also
+   * the values given (by stored field name) that every record must have.
+   */
+  private Page page(Call call, IncomingRequest request, Map<String, String> required) {
     Map<String, List<String>> query = request.query();
+    PaginationStyle style = style(call);
+    ListFormat format =
+        call.format() == null ? new ListFormat(style, null, null, null) : call.format();
+    String startParam = format.start();
+    String sizeParam = format.size();
+    Set<String> listParams = new HashSet<>(LIST_PARAMS);
+    listParams.add(startParam);
+    listParams.add(sizeParam);
+
     String term = first(query, "q");
     List<RecordQuery.Filter> filters = new ArrayList<>();
     for (Map.Entry<String, List<String>> filter : query.entrySet()) {
-      if (LIST_PARAMS.contains(filter.getKey())) {
+      if (listParams.contains(filter.getKey())) {
         continue;
       }
       String name = call.names().fromWire(filter.getKey(), call.fieldNames());
@@ -152,6 +315,8 @@ public class ResourceEngine {
           new RecordQuery.Filter(
               name, List.copyOf(filter.getValue()), name.equals(call.idField())));
     }
+    required.forEach((name, value) ->
+        filters.add(new RecordQuery.Filter(name, List.of(value), name.equals(call.idField()))));
     RecordQuery select =
         new RecordQuery(
             term == null || term.isBlank() ? null : ResourceData.normalize(term.strip()),
@@ -163,24 +328,28 @@ public class ResourceEngine {
     int defaultSize = call.resource().getDefaultPageSize();
     int maxSize = call.resource().getMaxPageSize();
     Map<String, Object> meta = new LinkedHashMap<>();
+    Map<String, @Nullable Object> values = new HashMap<>();
+    for (String name :
+        List.of("total", "page", "size", "totalPages", "offset", "limit", "nextCursor")) {
+      values.put(name, null);
+    }
     HttpHeaders headers = new HttpHeaders();
-    long from;
-    int size;
     List<Map<String, Object>> records;
-    switch (call.settings().getPaginationStyle()) {
+    switch (style) {
       case OFFSET -> {
-        from = number(query, "offset", 0, 0);
-        size = Math.min(number(query, "limit", defaultSize, 1), maxSize);
+        long from = number(query, startParam, 0, 0);
+        int size = Math.min(number(query, sizeParam, defaultSize, 1), maxSize);
         int total = data.count(call.resource(), call.dataset(), select);
         records = data.page(call.resource(), call.dataset(), select, from, size);
         meta.put("offset", from);
         meta.put("limit", size);
         meta.put("total", total);
+        values.putAll(Map.of("offset", from, "limit", size, "total", total));
         headers.set("X-Total-Count", String.valueOf(total));
       }
       case CURSOR -> {
-        from = cursor(first(query, "cursor"));
-        size = Math.min(number(query, "limit", defaultSize, 1), maxSize);
+        long from = cursor(startParam, first(query, startParam));
+        int size = Math.min(number(query, sizeParam, defaultSize, 1), maxSize);
         // One more than the page tells whether another follows, without counting them all.
         records = data.page(call.resource(), call.dataset(), select, from, size + 1);
         boolean more = records.size() > size;
@@ -190,38 +359,69 @@ public class ResourceEngine {
         String next = more ? encodeCursor(from + size) : null;
         meta.put("nextCursor", next);
         meta.put("limit", size);
+        values.put("nextCursor", next);
+        values.put("limit", size);
         if (next != null) {
           headers.set("X-Next-Cursor", next);
         }
       }
       default -> {
-        int page = number(query, "page", 1, 1);
-        size = Math.min(number(query, "size", defaultSize, 1), maxSize);
-        from = (long) (page - 1) * size;
+        int page = number(query, startParam, 1, 1);
+        int size = Math.min(number(query, sizeParam, defaultSize, 1), maxSize);
+        long from = (long) (page - 1) * size;
         int total = data.count(call.resource(), call.dataset(), select);
         records = data.page(call.resource(), call.dataset(), select, from, size);
+        int pages = (total + size - 1) / size;
         meta.put("page", page);
         meta.put("size", size);
         meta.put("totalElements", total);
-        meta.put("totalPages", (total + size - 1) / size);
+        meta.put("totalPages", pages);
+        values.putAll(Map.of("page", page, "size", size, "total", total, "totalPages", pages));
         headers.set("X-Total-Count", String.valueOf(total));
       }
     }
-    List<Object> page = new ArrayList<>(records.size());
-    for (Map<String, Object> record : expanded(call, records, expand)) {
-      page.add(call.names().out(record));
+    return new Page(expanded(call, records, expand), meta, values, headers);
+  }
+
+  /**
+   * The body of a list: the shape given, else the resource's own envelope, else the project's: the
+   * records alone, or with their paging in "meta".
+   */
+  private String listBody(
+      Call call,
+      Page page,
+      List<Map<String, Object>> records,
+      @Nullable String shape,
+      RequestContext request) {
+    List<Object> items = new ArrayList<>(records.size());
+    for (Map<String, Object> record : records) {
+      items.add(call.names().out(record));
     }
-    Object body =
-        switch (call.settings().getResponseEnvelope()) {
-          case DATA_META -> {
-            Map<String, Object> envelope = new LinkedHashMap<>();
-            envelope.put("data", page);
-            envelope.put("meta", call.names().out(meta));
-            yield envelope;
-          }
-          case NONE -> page;
-        };
-    return json(200, body, headers);
+    String envelope =
+        shape != null ? shape : call.format() == null ? null : call.format().envelope();
+    if (envelope != null && !envelope.isBlank()) {
+      Map<String, @Nullable JsonNode> values = new HashMap<>();
+      page.values().forEach((name, value) -> values.put(name, value == null ? null : tree(value)));
+      values.put("items", tree(items));
+      return render(call, envelope, request, values);
+    }
+    if (call.format() == null
+        && call.settings().getResponseEnvelope() == ResponseEnvelope.DATA_META) {
+      Map<String, Object> wrapped = new LinkedHashMap<>();
+      wrapped.put("data", items);
+      wrapped.put("meta", call.names().out(page.meta()));
+      return jsonMapper.writeValueAsString(wrapped);
+    }
+    return jsonMapper.writeValueAsString(items);
+  }
+
+  private String render(
+      Call call, String body, RequestContext request, Map<String, @Nullable JsonNode> values) {
+    return template.render(body, request, call.settings().getDataLocale(), true, values);
+  }
+
+  private JsonNode tree(Object value) {
+    return jsonMapper.valueToTree(value);
   }
 
   /** The order {@code sort=field,desc;other} asks for; refused for a name that is no field. */
@@ -263,7 +463,7 @@ public class ResourceEngine {
     return parsed;
   }
 
-  private long cursor(@Nullable String cursor) {
+  private long cursor(String param, @Nullable String cursor) {
     if (cursor == null || cursor.isBlank()) {
       return 0;
     }
@@ -277,7 +477,8 @@ public class ResourceEngine {
     } catch (IllegalArgumentException | JacksonException e) {
       // Refused below.
     }
-    throw new Refused(400, "The cursor is not valid; use the one the previous page returned");
+    throw new Refused(
+        400, "The " + param + " is not valid; use the one the previous page returned");
   }
 
   private static String encodeCursor(long offset) {
@@ -451,7 +652,16 @@ public class ResourceEngine {
   }
 
   private EngineResponse create(Call call, IncomingRequest request) {
-    Map<String, Object> body = body(call, request);
+    Map<String, Object> record = createRecord(call, body(call, request));
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(
+        HttpHeaders.LOCATION,
+        call.resource().getBasePath() + "/" + ResourceData.keyOf(call.resource(), record));
+    return json(201, call.names().out(record), headers);
+  }
+
+  /** Adds a record with the values given, an id made for it when they bring none. */
+  private Map<String, Object> createRecord(Call call, Map<String, Object> body) {
     if (data.count(call.resource(), call.dataset()) >= data.maxRecords()) {
       throw new Refused(
           409, "This resource is full: it keeps at most " + data.maxRecords() + " records");
@@ -466,9 +676,7 @@ public class ResourceEngine {
     }
     checkUnique(call, record, null);
     data.addLast(call.resource(), call.dataset(), record);
-    HttpHeaders headers = new HttpHeaders();
-    headers.set(HttpHeaders.LOCATION, call.resource().getBasePath() + "/" + key);
-    return json(201, call.names().out(record), headers);
+    return record;
   }
 
   private EngineResponse replace(Call call, String key, IncomingRequest request) {
@@ -486,8 +694,13 @@ public class ResourceEngine {
   }
 
   private EngineResponse update(Call call, String key, IncomingRequest request) {
+    return json(
+        200, call.names().out(updateRecord(call, key, body(call, request))), new HttpHeaders());
+  }
+
+  /** Changes the values given of a record; the others stay. */
+  private Map<String, Object> updateRecord(Call call, String key, Map<String, Object> body) {
     MockRecord row = row(call, key);
-    Map<String, Object> body = body(call, request);
     Map<String, Object> record = data.read(row);
     Object id = record.get(call.idField());
     Object sent = body.remove(call.idField());
@@ -502,7 +715,7 @@ public class ResourceEngine {
     record.put(call.idField(), id);
     checkUnique(call, record, key);
     data.update(call.resource(), row, record);
-    return json(200, call.names().out(record), new HttpHeaders());
+    return record;
   }
 
   private EngineResponse delete(Call call, String key) {
@@ -521,14 +734,23 @@ public class ResourceEngine {
     if (request.body() == null || request.body().isBlank()) {
       throw new Refused(400, "The request needs a JSON object as its body");
     }
+    return parse(call, request.body(), "The body");
+  }
+
+  /** The values an endpoint's response saves, written by the user as a JSON object. */
+  private Map<String, Object> parse(Call call, String json) {
+    return parse(call, json, "The values this response saves");
+  }
+
+  private Map<String, Object> parse(Call call, String json, String what) {
     Object parsed;
     try {
-      parsed = jsonMapper.readValue(request.body(), Object.class);
+      parsed = jsonMapper.readValue(json, Object.class);
     } catch (JacksonException e) {
-      throw new Refused(400, "The body is not valid JSON");
+      throw new Refused(400, what + " is not valid JSON");
     }
     if (!(parsed instanceof Map<?, ?> map)) {
-      throw new Refused(400, "The body must be a JSON object");
+      throw new Refused(400, what + " must be a JSON object");
     }
     return inbound(call.names(), call.fields(), map);
   }

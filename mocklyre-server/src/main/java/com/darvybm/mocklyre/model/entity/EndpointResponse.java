@@ -33,6 +33,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One possible answer of an endpoint: either its default response or a conditional one selected
@@ -131,6 +132,14 @@ public class EndpointResponse extends BaseEntity {
   @ValidHttpStatus
   @Column(nullable = false)
   private int failureStatusCode = 503;
+
+  /** Base path of the resource the response reads; null when it answers its body as it is. */
+  @Column(name = "source_path")
+  private @Nullable String sourcePath;
+
+  /** JSON of where the response takes its data (ResponseSource); null with no source path. */
+  @Column(name = "source")
+  private @Nullable String sourceJson;
 
   @Valid
   @Size(max = MAX_RULES)

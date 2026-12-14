@@ -1,5 +1,6 @@
 package com.darvybm.mocklyre.dto.response;
 
+import com.darvybm.mocklyre.dto.request.ListFormat;
 import com.darvybm.mocklyre.dto.request.ResourceFieldDto;
 import com.darvybm.mocklyre.dto.webhook.WebhookTrigger;
 import com.darvybm.mocklyre.model.enums.AuthType;
@@ -54,7 +55,9 @@ public record DocsResponse(
       @Schema(
               requiredMode = RequiredMode.REQUIRED,
               description = "One of its records, as an example.")
-          @Nullable Map<String, Object> sample) {}
+          @Nullable Map<String, Object> sample,
+      @Schema(description = "How its lists look; null when they follow the project.")
+          @Nullable ListFormat listFormat) {}
 
   public record DocsEndpoint(
       UUID id,

@@ -35,6 +35,7 @@ public class MockEndpointService {
   private final MockEndpointMapper endpointMapper;
   private final EntityValidator entityValidator;
   private final StreamLinks streamLinks;
+  private final ResourceSources sources;
 
   public PageResponse<EndpointSummaryResponse> list(UUID projectId, User owner, Pageable pageable) {
     Project project = projectService.getOwnedProject(projectId, owner);
@@ -54,6 +55,7 @@ public class MockEndpointService {
     requireRouteAvailable(project, request.method(), request.pathTemplate(), null);
     WebhookPaths.requireFree("pathTemplate", request.pathTemplate());
     streamLinks.requireFreeOfStreams(project.getId(), request.pathTemplate().strip());
+    sources.requireValid(project.getId(), request);
     MockEndpoint endpoint = endpointMapper.toEntity(request);
     project.addEndpoint(endpoint);
     return save(endpoint);
@@ -71,6 +73,7 @@ public class MockEndpointService {
       WebhookPaths.requireFree("pathTemplate", path);
       streamLinks.requireFreeOfStreams(endpoint.getProject().getId(), path);
     }
+    sources.requireValid(endpoint.getProject().getId(), request);
     endpointMapper.apply(request, endpoint);
     return save(endpoint);
   }

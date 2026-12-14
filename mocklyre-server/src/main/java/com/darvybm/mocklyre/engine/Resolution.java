@@ -1,6 +1,8 @@
 package com.darvybm.mocklyre.engine;
 
+import com.darvybm.mocklyre.dto.request.ResponseSource;
 import com.darvybm.mocklyre.model.entity.Project;
+import com.darvybm.mocklyre.model.enums.DataLocale;
 import com.darvybm.mocklyre.model.enums.ErrorFormat;
 import com.darvybm.mocklyre.model.enums.ResourceOperation;
 import java.time.Duration;
@@ -97,7 +99,12 @@ public sealed interface Resolution {
       UUID dataset)
       implements Resolution {}
 
-  /** What to send back, decided while the entities were loaded. */
+  /**
+   * What to send back, decided while the entities were loaded.
+   *
+   * @param source where the body takes its data, read once the latency has passed; null for the
+   *     body as it is
+   */
   record ResponsePlan(
       int status,
       String contentType,
@@ -105,5 +112,24 @@ public sealed interface Resolution {
       String body,
       Duration delay,
       boolean fail,
-      int failureStatus) {}
+      int failureStatus,
+      @Nullable SourcePlan source) {}
+
+  /**
+   * A response that takes its data from a resource, with the request's values already in its key,
+   * filters and changes. The body of the response, when it has one, gives the answer its shape.
+   *
+   * @param key the id of the record it works on, for actions on one record
+   * @param filters values the listed records have, by field
+   * @param changes the values it saves as JSON; null saves the request's body
+   * @param dataset the records it works on: the real ones, or those of the scenario that answers
+   */
+  record SourcePlan(
+      ResponseSource source,
+      @Nullable String key,
+      Map<String, String> filters,
+      @Nullable String changes,
+      UUID dataset,
+      RequestContext request,
+      DataLocale locale) {}
 }

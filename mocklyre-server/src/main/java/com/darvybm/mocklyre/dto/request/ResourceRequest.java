@@ -32,8 +32,8 @@ public record ResourceRequest(
     @Schema(
             description =
                 "The routes it answers: list, get one, create, replace (PUT), update (PATCH),"
-                    + " delete.")
-        @NotEmpty
+                    + " delete. Empty for a resource that only holds data, which endpoints read.")
+        @NotNull
         List<@NotNull ResourceOperation> operations,
     @Schema(
             description =
@@ -78,4 +78,39 @@ public record ResourceRequest(
             description =
                 "Initial records; when absent, the server generates them from the fields.")
         @Size(max = 1000)
-        @Nullable List<Map<String, Object>> records) {}
+        @Nullable List<Map<String, Object>> records,
+    @Schema(description = "How its lists look; null to follow the project's settings.") @Valid
+        @Nullable ListFormat listFormat) {
+
+  /** A resource whose lists follow the project's settings. */
+  public ResourceRequest(
+      String name,
+      @Nullable String icon,
+      String basePath,
+      List<ResourceFieldDto> fields,
+      List<ResourceOperation> operations,
+      @Nullable String idField,
+      @Nullable Integer defaultPageSize,
+      @Nullable Integer maxPageSize,
+      @Nullable Integer delayMinMs,
+      @Nullable Integer delayMaxMs,
+      @Nullable Integer failureRate,
+      @Nullable Integer failureStatusCode,
+      @Nullable List<Map<String, Object>> records) {
+    this(
+        name,
+        icon,
+        basePath,
+        fields,
+        operations,
+        idField,
+        defaultPageSize,
+        maxPageSize,
+        delayMinMs,
+        delayMaxMs,
+        failureRate,
+        failureStatusCode,
+        records,
+        null);
+  }
+}

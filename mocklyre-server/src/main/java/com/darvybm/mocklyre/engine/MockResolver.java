@@ -1,24 +1,29 @@
 package com.darvybm.mocklyre.engine;
 
+import com.darvybm.mocklyre.dto.request.ResponseSource;
 import com.darvybm.mocklyre.dto.scenario.ScenarioNetwork;
 import com.darvybm.mocklyre.engine.Resolution.ProjectContext;
 import com.darvybm.mocklyre.engine.Resolution.ResponsePlan;
 import com.darvybm.mocklyre.engine.Resolution.ScenarioEffect;
+import com.darvybm.mocklyre.engine.Resolution.SourcePlan;
 import com.darvybm.mocklyre.model.entity.AuthSettings;
 import com.darvybm.mocklyre.model.entity.EndpointResponse;
 import com.darvybm.mocklyre.model.entity.MockEndpoint;
 import com.darvybm.mocklyre.model.entity.MockRecord;
 import com.darvybm.mocklyre.model.entity.MockResource;
 import com.darvybm.mocklyre.model.entity.Project;
+import com.darvybm.mocklyre.model.enums.DataLocale;
 import com.darvybm.mocklyre.repository.MockEndpointRepository;
 import com.darvybm.mocklyre.repository.MockResourceRepository;
 import com.darvybm.mocklyre.repository.ProjectRepository;
 import com.darvybm.mocklyre.scenario.AppliedScenario;
 import com.darvybm.mocklyre.scenario.ScenarioLookup;
+import com.darvybm.mocklyre.service.ResourceSources;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -49,6 +54,7 @@ public class MockResolver {
   private final RandomGenerator random;
   private final Clock clock;
   private final BodyTemplate bodyTemplate;
+  private final ResourceSources sources;
 
   @Transactional(readOnly = true)
   public Resolution resolve(String publicId, IncomingRequest request) {
@@ -222,7 +228,16 @@ public class MockResolver {
             .findFirst()
             .orElseGet(() -> responseSelector.select(endpoint, values));
     String body = response.getBody();
-    if (response.isTemplated() && body != null) {
+    ResponseSource source = sources.source(response);
+    SourcePlan sourcePlan =
+        source == null
+            ? null
+            : sourcePlan(
+                source,
+                values,
+                project.getSettings().getDataLocale(),
+                scenario == null ? MockRecord.REAL : scenario.dataset());
+    if (sourcePlan == null && response.isTemplated() && body != null) {
       body =
           bodyTemplate.render(
               body,
@@ -238,8 +253,29 @@ public class MockResolver {
             body,
             ownChaos ? chaosSimulator.delay(response, project.getSettings()) : Duration.ZERO,
             ownChaos && chaosSimulator.shouldFail(response),
-            response.getFailureStatusCode());
+            response.getFailureStatusCode(),
+            sourcePlan);
     return new Resolution.Respond(context, endpoint.getId(), response.getId(), plan);
+  }
+
+  /** The source with the request's values in its key, filters and changes. */
+  private SourcePlan sourcePlan(
+      ResponseSource source, RequestContext values, DataLocale locale, UUID dataset) {
+    String key =
+        source.key() == null || source.key().isBlank()
+            ? null
+            : bodyTemplate.render(source.key(), values, locale, false).strip();
+    Map<String, String> filters = new LinkedHashMap<>();
+    if (source.filters() != null) {
+      for (ResponseSource.Filter filter : source.filters()) {
+        filters.put(filter.field(), bodyTemplate.render(filter.value(), values, locale, false));
+      }
+    }
+    String changes =
+        source.changes() == null || source.changes().isBlank()
+            ? null
+            : bodyTemplate.render(source.changes(), values, locale, true);
+    return new SourcePlan(source, key, filters, changes, dataset, values, locale);
   }
 
   private Optional<Resolution> rejectUnauthorized(

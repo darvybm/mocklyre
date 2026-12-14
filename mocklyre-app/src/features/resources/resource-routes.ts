@@ -3,6 +3,7 @@ import type { Schemas } from "@/lib/api/client";
 import { textOf } from "@/lib/values";
 
 import type { ResourceRecord } from "./api";
+import { paramsOf, renderTemplate, sampleValues, type ListFormat } from "./list-format";
 import type { ResourceField } from "./resource-fields";
 
 export type ResourceOperation = Schemas["ResourceOperation"];
@@ -96,13 +97,22 @@ export function bodyOf(
   return Object.fromEntries((preferred.length > 0 ? preferred : entries).slice(0, 2));
 }
 
-/** How the project shapes lists: its paging style and envelope, and the resource's page size. */
+/**
+ * How lists look: the project's paging style and envelope, or the resource's own format, and the
+ * resource's page size.
+ */
 export interface ListShape {
   paginationStyle: "PAGE" | "OFFSET" | "CURSOR";
   responseEnvelope: "NONE" | "DATA_META";
   pageSize: number;
   total: number;
+  /** The resource's own format; when set, it wins over the project's style and envelope. */
+  format?: ListFormat | null;
 }
+
+/** The paging style lists of the resource follow. */
+export const styleOf = (list: Pick<ListShape, "paginationStyle" | "format">) =>
+  list.format?.paginationStyle ?? list.paginationStyle;
 
 /** What the list says about its paging, inside "meta" when it has an envelope. */
 function metaOf({ paginationStyle, pageSize, total }: ListShape) {
@@ -129,6 +139,18 @@ export function responseOf(
 ): unknown {
   if (operation === "DELETE") return null;
   if (operation !== "LIST") return sample;
+  if (list.format) {
+    if (!list.format.envelope) return [sample];
+    const text = renderTemplate(list.format.envelope, {
+      ...sampleValues(list.format.paginationStyle, list.pageSize, list.total),
+      items: [sample],
+    });
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return text;
+    }
+  }
   return list.responseEnvelope === "DATA_META" ? { data: [sample], meta: metaOf(list) } : [sample];
 }
 
@@ -159,25 +181,27 @@ export type ListParamKey =
 export function listParamsOf(
   fields: ResourceField[],
   idField: string,
-  list: Pick<ListShape, "paginationStyle" | "pageSize">,
+  list: Pick<ListShape, "paginationStyle" | "pageSize" | "format">,
 ): { name: string; example: string; key: ListParamKey }[] {
   const filter = fields.find((field) => field.name !== idField && !field.references) ?? fields[0];
   const relation = fields.find((field) => field.references);
   const size = String(list.pageSize);
+  const style = styleOf(list);
+  const names = paramsOf(list.format ?? { paginationStyle: style });
   const paging: { name: string; example: string; key: ListParamKey }[] =
-    list.paginationStyle === "OFFSET"
+    style === "OFFSET"
       ? [
-          { name: "offset", example: "0", key: "offset" },
-          { name: "limit", example: size, key: "limit" },
+          { name: names.start, example: "0", key: "offset" },
+          { name: names.size, example: size, key: "limit" },
         ]
-      : list.paginationStyle === "CURSOR"
+      : style === "CURSOR"
         ? [
-            { name: "cursor", example: "eyJpZCI6MjB9", key: "cursor" },
-            { name: "limit", example: size, key: "limit" },
+            { name: names.start, example: "eyJpZCI6MjB9", key: "cursor" },
+            { name: names.size, example: size, key: "limit" },
           ]
         : [
-            { name: "page", example: "1", key: "page" },
-            { name: "size", example: size, key: "size" },
+            { name: names.start, example: "1", key: "page" },
+            { name: names.size, example: size, key: "size" },
           ];
   return [
     ...paging,

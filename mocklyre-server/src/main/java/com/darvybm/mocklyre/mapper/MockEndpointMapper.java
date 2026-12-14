@@ -13,14 +13,19 @@ import com.darvybm.mocklyre.model.entity.MockEndpoint;
 import com.darvybm.mocklyre.model.entity.ResponseRule;
 import com.darvybm.mocklyre.model.enums.AuthMode;
 import com.darvybm.mocklyre.model.enums.MatchMode;
+import com.darvybm.mocklyre.service.ResourceSources;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class MockEndpointMapper {
 
   private static final int DEFAULT_FAILURE_STATUS = 503;
+
+  private final ResourceSources sources;
 
   public EndpointSummaryResponse toSummary(MockEndpoint endpoint) {
     return new EndpointSummaryResponse(
@@ -111,6 +116,7 @@ public class MockEndpointMapper {
     if (request.rules() != null) {
       request.rules().forEach(rule -> response.addRule(toEntity(rule)));
     }
+    sources.setSource(response, request.source());
     return response;
   }
 
@@ -132,6 +138,8 @@ public class MockEndpointMapper {
     copy.setDelayMaxMs(source.getDelayMaxMs());
     copy.setFailureRate(source.getFailureRate());
     copy.setFailureStatusCode(source.getFailureStatusCode());
+    copy.setSourcePath(source.getSourcePath());
+    copy.setSourceJson(source.getSourceJson());
     source
         .getRules()
         .forEach(rule ->
@@ -158,7 +166,8 @@ public class MockEndpointMapper {
         response.getDelayMaxMs(),
         response.getFailureRate(),
         response.getFailureStatusCode(),
-        response.getRules().stream().map(this::toDto).toList());
+        response.getRules().stream().map(this::toDto).toList(),
+        sources.source(response));
   }
 
   private ResponseRuleDto toDto(ResponseRule rule) {

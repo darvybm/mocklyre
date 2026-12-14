@@ -195,9 +195,15 @@ function OutcomeView({
 
       <div className="flex flex-col gap-2">
         <h4 className="text-xs font-semibold text-fg-muted">{t("editor.test.responseBody")}</h4>
-        <pre className="max-h-96 overflow-auto rounded-xl border border-line bg-canvas p-3.5 font-mono text-xs leading-5 text-fg">
-          {outcome.body ? prettyBody(outcome.body) : t("editor.test.emptyBody")}
-        </pre>
+        {outcome.source ? (
+          <p className="rounded-xl border border-dashed border-line-strong p-3.5 text-sm text-fg-muted">
+            {t("editor.test.fromSource", { path: outcome.source })}
+          </p>
+        ) : (
+          <pre className="max-h-96 overflow-auto rounded-xl border border-line bg-canvas p-3.5 font-mono text-xs leading-5 text-fg">
+            {outcome.body ? prettyBody(outcome.body) : t("editor.test.emptyBody")}
+          </pre>
+        )}
       </div>
     </div>
   );

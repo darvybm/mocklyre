@@ -278,7 +278,8 @@ function ResourceEditor({ resource, projectId }: { resource: ResourceDetail; pro
               : option === "data"
                 ? resource.recordCount
                 : option === "endpoints"
-                  ? meta.operations.length
+                  ? // A resource that is only data has no routes: count the endpoints that read it.
+                    meta.operations.length || resource.readBy.length
                   : null;
           return (
             <button
@@ -333,6 +334,7 @@ function ResourceEditor({ resource, projectId }: { resource: ResourceDetail; pro
           resource={resource}
           settings={project.data?.settings}
           operations={meta.operations}
+          format={meta.listFormat}
           onChange={setOperations}
         />
       ) : tab === "settings" ? (
@@ -396,17 +398,32 @@ function ResourceEditor({ resource, projectId }: { resource: ResourceDetail; pro
                     },
                     onError: (failure) => {
                       setConfirming(false);
-                      const streams = failure instanceof ApiError ? failure.readers.join(", ") : "";
-                      const webhooks =
-                        failure instanceof ApiError ? failure.listeners.join(", ") : "";
+                      if (!(failure instanceof ApiError)) {
+                        toast.error(t("errors.unexpected"));
+                        return;
+                      }
+                      // Who still uses it, each kind in its own sentence.
+                      const users = [
+                        failure.readers.length > 0 &&
+                          t("resources.detail.inUse.streams", {
+                            list: failure.readers.join(", "),
+                          }),
+                        failure.listeners.length > 0 &&
+                          t("resources.detail.inUse.webhooks", {
+                            list: failure.listeners.join(", "),
+                          }),
+                        failure.endpoints.length > 0 &&
+                          t("resources.detail.inUse.endpoints", {
+                            list: failure.endpoints.join(", "),
+                          }),
+                      ].filter(Boolean);
                       toast.error(
-                        streams && webhooks
-                          ? t("resources.detail.readByStreamsAndWebhooks", { streams, webhooks })
-                          : streams
-                            ? t("resources.detail.readByStreams", { streams })
-                            : webhooks
-                              ? t("resources.detail.usedByWebhooks", { webhooks })
-                              : t("errors.unexpected"),
+                        users.length > 0
+                          ? t("resources.detail.inUse.title")
+                          : (failure.detail ?? t("errors.unexpected")),
+                        users.length > 0
+                          ? `${users.join(" ")} ${t("resources.detail.inUse.fix")}`
+                          : undefined,
                       );
                     },
                   })

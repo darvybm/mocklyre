@@ -1,17 +1,19 @@
 import type { EditorView } from "@uiw/react-codemirror";
 import type { TFunction } from "i18next";
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
 import { IconSuccess, IconWarning } from "@/components/icons";
 import { HelpHint } from "@/components/ui/HelpHint";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Switch } from "@/components/ui/Switch";
 import { cn } from "@/lib/cn";
 
 import { CodeEditor, type Variable } from "./CodeEditor";
 import { pathParams, type EndpointFormValues } from "./endpoint-form";
 import { Section } from "./Section";
+import { SourceSection } from "./SourceSection";
 import { hasVariable, withoutVariables } from "./template-variables";
 
 /** Template variables suggested for the body: request data, fake data and helpers. */
@@ -44,16 +46,26 @@ const isJson = (text: string) => {
  * The response body in a code editor, with a JSON check, a one-click formatter, and template
  * variables that insert at the cursor or autocomplete after "{{".
  */
-export function BodySection({ index, error }: { index: number; error: string | undefined }) {
+export function BodySection({
+  index,
+  error,
+  errorOf,
+}: {
+  index: number;
+  error: string | undefined;
+  errorOf: (path: string) => string | undefined;
+}) {
   const { t } = useTranslation();
+  const id = useId();
   const { control, setValue } = useFormContext<EndpointFormValues>();
-  const [body, contentType, templated, path] = useWatch({
+  const [body, contentType, templated, path, sourced] = useWatch({
     control,
     name: [
       `responses.${index}.body`,
       `responses.${index}.contentType`,
       `responses.${index}.templated`,
       "pathTemplate",
+      `responses.${index}.source.enabled`,
     ],
   });
   const view = useRef<EditorView | null>(null);
@@ -82,8 +94,40 @@ export function BodySection({ index, error }: { index: number; error: string | u
     }
   };
 
+  // What the response sends: its body as written, or the records of a resource.
+  const origin = (
+    <div className="flex flex-wrap items-center gap-3">
+      <SegmentedControl
+        legend={t("editor.source.origin")}
+        name={`${id}-origin`}
+        value={sourced ? "resource" : "fixed"}
+        onChange={(value) =>
+          setValue(`responses.${index}.source.enabled`, value === "resource", {
+            shouldDirty: true,
+            shouldValidate: true,
+          })
+        }
+        options={[
+          { value: "fixed", label: t("editor.source.fixed") },
+          { value: "resource", label: t("editor.source.fromResource") },
+        ]}
+      />
+      <HelpHint label={t("editor.source.origin")}>{t("editor.source.originHelp")}</HelpHint>
+    </div>
+  );
+
+  if (sourced) {
+    return (
+      <Section title={t("editor.body.title")}>
+        {origin}
+        <SourceSection index={index} errorOf={errorOf} />
+      </Section>
+    );
+  }
+
   return (
     <Section title={t("editor.body.title")}>
+      {origin}
       {/* Template variables, one click away, above the editor. */}
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 flex items-center gap-2 text-xs font-medium text-fg-muted">
