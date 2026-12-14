@@ -3,6 +3,7 @@ package com.darvybm.mockupapi.engine;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -52,6 +53,11 @@ public final class RequestContext {
    */
   public String bodyValue(String jsonPath) {
     return JsonPaths.valueAt(jsonBody().orElse(null), jsonPath);
+  }
+
+  /** The body node at a JSON path, or {@code null} when there is none. */
+  public @Nullable JsonNode bodyNode(String jsonPath) {
+    return JsonPaths.nodeAt(jsonBody().orElse(null), jsonPath);
   }
 
   private Optional<JsonNode> jsonBody() {

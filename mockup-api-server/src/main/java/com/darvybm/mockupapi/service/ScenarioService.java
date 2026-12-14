@@ -17,6 +17,7 @@ import com.darvybm.mockupapi.exception.InvalidField;
 import com.darvybm.mockupapi.exception.InvalidFieldsException;
 import com.darvybm.mockupapi.exception.ResourceNotFoundException;
 import com.darvybm.mockupapi.model.entity.MockEndpoint;
+import com.darvybm.mockupapi.model.entity.MockRecord;
 import com.darvybm.mockupapi.model.entity.MockResource;
 import com.darvybm.mockupapi.model.entity.MockScenario;
 import com.darvybm.mockupapi.model.entity.MockStream;
@@ -46,6 +47,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -61,6 +63,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class ScenarioService {
 
   static final int MAX_LATENCY = 30_000;
+
+  /** Records the bulk template makes for each resource, within what a resource keeps. */
+  public static final int BULK_RECORDS = 5_000;
+
   static final int MAX_RATE_LIMIT = 10_000;
   static final int MAX_WEBHOOK_DELAY = 300_000;
   static final double MAX_SPEED = 100;
@@ -307,36 +313,29 @@ public class ScenarioService {
     int count = 0;
     switch (request.source()) {
       case SNAPSHOT -> {
-        Map.Entry<Snapshot, Map<String, List<Map<String, Object>>>> snapshot =
-            snapshotService.recordsOf(projectId, Objects.requireNonNull(request.snapshotId()));
+        Snapshot snapshot =
+            snapshotService.snapshotOf(projectId, Objects.requireNonNull(request.snapshotId()));
         for (MockResource resource : all) {
-          List<Map<String, Object>> records =
-              snapshot.getValue().getOrDefault(resource.getBasePath(), List.of());
-          data.replaceAll(resource, dataset, ResourceService.checkedList(resource, records));
-          count += records.size();
+          count += snapshotService.copyInto(snapshot, resource, dataset);
         }
         return new ScenarioData(
             ScenarioDataSource.SNAPSHOT,
             null,
-            snapshot.getKey().getId(),
-            snapshot.getKey().getName(),
+            snapshot.getId(),
+            snapshot.getName(),
             all.size(),
             count);
       }
       case CURRENT -> {
         for (MockResource resource : all) {
-          List<Map<String, Object>> records = data.records(resource);
-          data.replaceAll(resource, dataset, records);
-          count += records.size();
+          count += data.copy(resource, MockRecord.REAL, dataset, (Integer) null);
         }
         return new ScenarioData(ScenarioDataSource.CURRENT, null, null, null, all.size(), count);
       }
       case TEMPLATE -> {
         ScenarioTemplate template = Objects.requireNonNull(request.template());
         for (MockResource resource : template == ScenarioTemplate.BULK ? byReferences(all) : all) {
-          List<Map<String, Object>> records = templated(project, resource, dataset, template);
-          data.replaceAll(resource, dataset, records);
-          count += records.size();
+          count += templated(project, resource, dataset, template);
         }
         return new ScenarioData(
             ScenarioDataSource.TEMPLATE, template, null, null, all.size(), count);
@@ -345,31 +344,42 @@ public class ScenarioService {
     throw new IllegalStateException("Unknown data source " + request.source());
   }
 
-  private List<Map<String, Object>> templated(
+  /** Fills a resource's records in the dataset from the template, and says how many it holds. */
+  private int templated(
       Project project, MockResource resource, UUID dataset, ScenarioTemplate template) {
     return switch (template) {
-      case EMPTY -> List.of();
-      case SINGLE -> data.records(resource).stream().limit(1).toList();
-      case BULK ->
-          generator.generate(
-              data.fields(resource),
-              MockResource.MAX_RECORDS,
-              project.getSettings().getDataLocale(),
-              data.idsOf(project.getId(), dataset),
-              resource.getIdField());
+      case EMPTY -> data.replaceAll(resource, dataset, List.of());
+      case SINGLE -> data.copy(resource, MockRecord.REAL, dataset, 1);
+      case BULK -> {
+        RecordGenerator.Batch batch =
+            generator.batch(
+                data.fields(resource),
+                project.getSettings().getDataLocale(),
+                data.idsOf(project.getId(), dataset),
+                resource.getIdField(),
+                Math.min(BULK_RECORDS, data.maxRecords()));
+        yield data.replaceAll(
+            resource,
+            dataset,
+            Stream.generate(batch::next)
+                .limit(Math.min(BULK_RECORDS, data.maxRecords()))
+                .iterator());
+      }
       case SPARSE -> {
         List<String> optional =
             data.fields(resource).stream()
                 .filter(field -> !field.required() && !field.name().equals(resource.getIdField()))
                 .map(field -> field.name())
                 .toList();
-        yield data.records(resource).stream()
-            .map(record -> {
+        yield data.copy(
+            resource,
+            MockRecord.REAL,
+            dataset,
+            record -> {
               Map<String, Object> sparse = new LinkedHashMap<>(record);
               optional.forEach(name -> sparse.put(name, null));
               return sparse;
-            })
-            .toList();
+            });
       }
     };
   }

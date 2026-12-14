@@ -510,14 +510,7 @@ final class LiveStream {
         sources = new Source[0];
         anySilent = false;
         stories = false;
-        nextId =
-            resource.records().stream()
-                    .map(record -> record.get(resource.idField()))
-                    .filter(Number.class::isInstance)
-                    .mapToLong(value -> ((Number) value).longValue())
-                    .max()
-                    .orElse(0)
-                + 1;
+        nextId = resource.largestId() + 1;
       } else {
         maker = null;
         sources = new Source[0];

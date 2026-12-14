@@ -109,7 +109,7 @@ public class ResourceService {
                 data.idsOf(projectId),
                 resource.getIdField())
             : withIds(resource, fields, request.records());
-    data.replaceAll(resource, checkedList(resource, records));
+    data.replaceAll(resource, data.checked(resource, records));
     return detail(resource);
   }
 
@@ -132,7 +132,7 @@ public class ResourceService {
       streamLinks.requireFreeOfStreams(projectId, request.basePath());
     }
     List<ResourceFieldDto> before = data.fields(resource);
-    List<Map<String, Object>> records = data.records(resource);
+    String idFieldBefore = resource.getIdField();
     apply(request, resource, resource.getIdField());
 
     List<ResourceFieldDto> fields = request.fields();
@@ -140,28 +140,31 @@ public class ResourceService {
     before.forEach(field -> previous.put(field.name(), field));
     List<ResourceFieldDto> changed =
         fields.stream().filter(field -> !field.equals(previous.get(field.name()))).toList();
-    List<Map<String, Object>> fresh =
-        changed.isEmpty()
-            ? List.of()
-            : generator.generate(
-                changed,
-                records.size(),
-                project.getSettings().getDataLocale(),
-                data.idsOf(projectId),
-                resource.getIdField());
-    List<Map<String, Object>> updated = new ArrayList<>(records.size());
-    for (int i = 0; i < records.size(); i++) {
-      Map<String, Object> record = new LinkedHashMap<>();
-      for (ResourceFieldDto field : fields) {
-        boolean same = field.equals(previous.get(field.name()));
-        record.put(
-            field.name(), same ? records.get(i).get(field.name()) : fresh.get(i).get(field.name()));
-      }
-      updated.add(record);
-    }
     resource.touch(clock.instant());
     resources.saveAndFlush(resource);
-    data.replaceAll(resource, checkedList(resource, updated));
+    if (!fields.equals(before) || !idFieldBefore.equals(resource.getIdField())) {
+      // Records go through a chunk at a time: values of new or changed fields are made anew.
+      RecordGenerator.Batch fresh =
+          changed.isEmpty()
+              ? null
+              : generator.batch(
+                  changed,
+                  project.getSettings().getDataLocale(),
+                  data.idsOf(projectId),
+                  resource.getIdField(),
+                  data.count(resource));
+      data.rewrite(
+          resource,
+          old -> {
+            Map<String, Object> made = fresh == null ? Map.of() : fresh.next();
+            Map<String, Object> record = new LinkedHashMap<>();
+            for (ResourceFieldDto field : fields) {
+              boolean same = field.equals(previous.get(field.name()));
+              record.put(field.name(), same ? old.get(field.name()) : made.get(field.name()));
+            }
+            return record;
+          });
+    }
     // Streams that send this resource follow it to its new path.
     if (moved && streamLinks.moveReaders(projectId, previousPath, request.basePath())) {
       events.publishEvent(new StreamsChangedEvent(projectId));
@@ -210,36 +213,9 @@ public class ResourceService {
         resource.getFailureRate(),
         resource.getFailureStatusCode(),
         data.count(resource),
+        data.maxRecords(),
         resource.getCreatedAt(),
         resource.getUpdatedAt());
-  }
-
-  /**
-   * Records with an id each, none repeated: what a list of records must be.
-   *
-   * @throws BusinessRuleException otherwise
-   */
-  static List<Map<String, Object>> checkedList(
-      MockResource resource, List<Map<String, Object>> records) {
-    if (records.size() > MockResource.MAX_RECORDS) {
-      throw new BusinessRuleException(
-          "A resource keeps at most " + MockResource.MAX_RECORDS + " records");
-    }
-    Set<String> keys = new HashSet<>();
-    for (Map<String, Object> record : records) {
-      String key = ResourceData.keyOf(resource, record);
-      if (key.isEmpty()) {
-        throw new BusinessRuleException("Every record needs " + resource.getIdField());
-      }
-      if (key.length() > 255) {
-        throw new BusinessRuleException(resource.getIdField() + " is too long in a record");
-      }
-      if (!keys.add(key)) {
-        throw new BusinessRuleException(
-            resource.getIdField() + " must not repeat: " + key + " is in two records");
-      }
-    }
-    return records;
   }
 
   /** The records given, with an id for the ones that bring none. */

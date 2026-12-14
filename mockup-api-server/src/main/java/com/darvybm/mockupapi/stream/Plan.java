@@ -57,14 +57,19 @@ record Plan(
   }
 
   /**
-   * What a stream reads of a resource: how its records are made, and the records now, taken from a
+   * What a stream reads of a resource: how its records are made, and records now, taken from a
    * dataset: the real records, or those of the active scenario.
+   *
+   * @param records a sample of the records: all of them, or as many as {@link
+   *     StreamStore#SAMPLE_RECORDS} spread over the whole list
+   * @param largestId the largest whole-number id among all the records, 0 when there is none
    */
   record ResourceData(
       UUID id,
       String idField,
       List<ResourceFieldDto> fields,
       List<Map<String, Object>> records,
+      long largestId,
       UUID dataset) {}
 
   /** A played-back event, with its time in epoch milliseconds when it carries one. */

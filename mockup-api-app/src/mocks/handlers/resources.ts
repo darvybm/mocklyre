@@ -36,6 +36,7 @@ import { generateRecords, type IdsOf } from "../resource-data";
 import { currentScenario } from "../scenarios";
 import type { StoredResource } from "../types";
 import { ownedProject } from "./projects";
+import { MAX_RECORDS } from "./resource-records";
 
 type ResourceRequest = Partial<Schemas["ResourceRequest"]>;
 
@@ -72,7 +73,10 @@ export const idsIn =
     return target ? target.records.map((record) => record[target.idField]) : [];
   };
 
-const toDetail = ({ records: _records, ...resource }: StoredResource) => resource;
+const toDetail = ({ records: _records, ...resource }: StoredResource) => ({
+  ...resource,
+  recordLimit: MAX_RECORDS,
+});
 
 /** Base paths of the resources this one points to or that point to it, in the same project. */
 function relatedPaths(resource: StoredResource) {

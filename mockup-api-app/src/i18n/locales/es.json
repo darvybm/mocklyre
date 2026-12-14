@@ -691,7 +691,7 @@
       "format": "Formatear",
       "templated": "Plantilla",
       "variables": "Variables",
-      "variablesHint": "Haz clic en una variable para insertarla donde está el cursor, o escribe {{open}} en el editor para ver las sugerencias. Al usarlas se activa el modo plantilla. El servidor todavía no las sustituye.",
+      "variablesHint": "Haz clic en una variable para insertarla donde está el cursor, o escribe {{open}} en el editor para ver las sugerencias. Al usarlas se activa el modo plantilla y el servidor las rellena con los datos de cada petición.",
       "insert": "Insertar en el cursor",
       "variablesHelpLabel": "Cómo usar las variables",
       "vars": {
@@ -1344,6 +1344,7 @@
       "saveJson": "Guardar datos",
       "jsonLabel": "Registros en JSON",
       "jsonInvalid": "El JSON debe ser una lista de objetos",
+      "jsonTooMany": "Con más de {{max}} registros la vista JSON no se abre, para no cargar todos en el navegador. Usa la tabla, o exporta e importa el archivo.",
       "jsonCount_one": "{{count}} registro",
       "jsonCount_other": "{{count}} registros",
       "errors": {

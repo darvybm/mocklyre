@@ -2139,6 +2139,11 @@ export interface components {
             failureStatusCode: number;
             /** Format: int32 */
             recordCount: number;
+            /**
+             * Format: int32
+             * @description Records it keeps at most, as the server is set up; creating, generating or importing past it is refused.
+             */
+            recordLimit: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

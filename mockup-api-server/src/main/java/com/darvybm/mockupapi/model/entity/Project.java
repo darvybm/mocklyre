@@ -91,6 +91,10 @@ public class Project extends BaseEntity {
 
   @Valid @NotNull @Embedded private AuthSettings auth = new AuthSettings();
 
+  /** Whether anyone with the public id can read the project's docs, without signing in. */
+  @Column(name = "docs_shared", nullable = false)
+  private boolean docsShared;
+
   @Getter(AccessLevel.NONE)
   @Setter(AccessLevel.NONE)
   @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)

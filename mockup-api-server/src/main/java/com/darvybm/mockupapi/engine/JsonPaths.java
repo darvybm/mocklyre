@@ -17,6 +17,15 @@ public final class JsonPaths {
    * there is nothing there, it is null, or the path is not one.
    */
   public static @Nullable String valueAt(@Nullable JsonNode root, String path) {
+    JsonNode node = nodeAt(root, path);
+    if (node == null) {
+      return null;
+    }
+    return node.isValueNode() ? node.asString() : node.toString();
+  }
+
+  /** The node at a path, or {@code null} when there is nothing there, it is null, or no path. */
+  public static @Nullable JsonNode nodeAt(@Nullable JsonNode root, String path) {
     if (root == null || !path.startsWith("$")) {
       return null;
     }
@@ -36,9 +45,6 @@ public final class JsonPaths {
       }
       position = token.end();
     }
-    if (node.isNull()) {
-      return null;
-    }
-    return node.isValueNode() ? node.asString() : node.toString();
+    return node.isNull() ? null : node;
   }
 }

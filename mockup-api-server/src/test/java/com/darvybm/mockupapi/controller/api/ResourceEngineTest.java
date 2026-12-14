@@ -249,4 +249,97 @@ class ResourceEngineTest extends ApiTestSupport {
           .andExpect(jsonPath("$.errors[0].field").value("delayMaxMs"));
     }
   }
+
+  @Test
+  void keepsAndServesThousandsOfRecordsFromTheDatabase() throws Exception {
+    JsonNode cities =
+        body(
+            mockMvc.perform(
+                json(
+                        post(project + "/resources"),
+                        """
+                        {"name": "Ciudades", "icon": null, "basePath": "/cities",
+                         "operations": ["LIST", "GET", "CREATE"],
+                         "fields": [
+                           {"name": "id", "type": "INTEGER", "generator": null, "args": [],
+                            "required": true, "unique": true, "references": null},
+                           {"name": "name", "type": "STRING", "generator": "location.city",
+                            "args": [], "required": true, "unique": false, "references": null},
+                           {"name": "trainerId", "type": "INTEGER", "generator": null,
+                            "args": [], "required": true, "unique": false,
+                            "references": "/trainers"}
+                         ]}
+                        """)
+                    .with(as(ana))));
+    String records = project + "/resources/" + cities.get("id").asString() + "/records";
+    mockMvc
+        .perform(json(post(records + "/regenerate"), "{\"count\": 3000}").with(as(ana)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.recordCount").value(3000))
+        .andExpect(jsonPath("$.recordLimit").value(100000));
+
+    // Paging, sorting and filtering run in the database over every record.
+    mockMvc
+        .perform(get(mock + "/cities?size=5&page=600"))
+        .andExpect(header().string("X-Total-Count", "3000"))
+        .andExpect(jsonPath("$.length()").value(5))
+        .andExpect(jsonPath("$[4].id").value(3000));
+    mockMvc
+        .perform(get(mock + "/cities?sort=id,desc&size=1"))
+        .andExpect(jsonPath("$[0].id").value(3000));
+    mockMvc
+        .perform(get(mock + "/cities?id=1234"))
+        .andExpect(header().string("X-Total-Count", "1"))
+        .andExpect(jsonPath("$[0].id").value(1234));
+    mockMvc
+        .perform(get(mock + "/cities?trainerId=1&trainerId=2&size=1"))
+        .andExpect(header().string("X-Total-Count", "3000"));
+    mockMvc
+        .perform(get(mock + "/cities?size=3&expand=trainerId"))
+        .andExpect(jsonPath("$[0].trainerId.fullName").isString());
+
+    // Text without accents finds it with them, and the id comes next to the last one.
+    mockMvc
+        .perform(
+            json(post(mock + "/cities"), "{\"name\": \"Bogotá\", \"trainerId\": 1}").with(as(ana)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.id").value(3001));
+    mockMvc
+        .perform(get(mock + "/cities?q=BOGOTA"))
+        .andExpect(jsonPath("$[?(@.name == 'Bogotá')]").exists());
+    mockMvc
+        .perform(get(records + "?q=3001").with(as(ana)))
+        .andExpect(jsonPath("$.content[0].id").value(3001));
+
+    // The export is written as it is read.
+    JsonNode exported = body(mockMvc.perform(get(records + "/export").with(as(ana))));
+    assertThat(exported).hasSize(3001);
+    assertThat(exported.get(0).get("id").asInt()).isEqualTo(1);
+
+    // A snapshot keeps them all, compares and restores them.
+    JsonNode snapshot =
+        body(
+            mockMvc.perform(
+                json(post(project + "/snapshots"), "{\"name\": \"Antes\"}").with(as(ana))));
+    assertThat(snapshot.get("recordCount").asInt()).isEqualTo(3001 + 2 + 3);
+    String snapshotPath = project + "/snapshots/" + snapshot.get("id").asString();
+    mockMvc.perform(json(post(records + "/regenerate"), "{\"count\": 10}").with(as(ana)));
+    JsonNode compare = body(mockMvc.perform(get(snapshotPath + "/compare").with(as(ana))));
+    JsonNode citiesDiff = null;
+    for (JsonNode diff : compare.get("resources")) {
+      if (diff.get("basePath").asString().equals("/cities")) {
+        citiesDiff = diff;
+      }
+    }
+    assertThat(citiesDiff).isNotNull();
+    assertThat(citiesDiff.get("removed").asInt()).isEqualTo(2991);
+    assertThat(citiesDiff.get("snapshotCount").asInt()).isEqualTo(3001);
+    mockMvc.perform(post(snapshotPath + "/restore").with(as(ana))).andExpect(status().isOk());
+    mockMvc
+        .perform(get(mock + "/cities?size=1"))
+        .andExpect(header().string("X-Total-Count", "3001"));
+    JsonNode file = body(mockMvc.perform(get(snapshotPath + "/export").with(as(ana))));
+    assertThat(file.get("format").asString()).isEqualTo("mockupapi.snapshot");
+    assertThat(file.get("resources").get(0).get("records")).hasSize(3001);
+  }
 }

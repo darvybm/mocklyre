@@ -13,8 +13,9 @@ antes de construirla.
 | Reordenar respuestas arrastrando | Hecho | Asa en las pestañas condicionales e indicador de dónde caerá. Los botones de mover siguen disponibles para teclado. |
 | Copiar como cURL o fetch | Hecho | Desde el menú de cada endpoint y desde el editor, también la petición que activa una respuesta. |
 | Editor de código real | Hecho | CodeMirror con los colores de la app, errores de JSON en el sitio y autocompletado de variables. |
+| Variables en el cuerpo | Hecho | El servidor rellena `{{request.path.*}}`, `query`, `header`, `body`, `faker.*`, `uuid` y `now`; en JSON escapa el texto y escribe `null` si falta el valor. |
 | Probar en vivo | Hecho | Drawer que evalúa la configuración actual, aunque no esté guardada: qué respuesta gana y por qué, latencia, fallos, estado, headers y cuerpo. |
-| Estadísticas de uso como línea de tendencia | Hecho | En las tarjetas del listado y en el detalle, con el reparto por respuesta. Datos de ejemplo en modo mock; el servidor todavía no guarda el uso. |
+| Estadísticas de uso como línea de tendencia | Hecho | En las tarjetas del listado y en el detalle, con el reparto por respuesta. Datos de ejemplo en modo mock; el servidor guarda contadores por endpoint, día y respuesta durante 30 días. |
 
 ## Para más adelante
 
@@ -96,10 +97,3 @@ industriales). No se hace ni en frontend hasta la segunda etapa.
 La consola ya envía peticiones reales al mock (en modo mock las responde el navegador), con
 historial local por proyecto y apertura desde el drawer de "Probar". Pendiente: guardar peticiones
 con nombre, variables de entorno y rellenar las credenciales reales del proyecto.
-
-## Necesita trabajo en el servidor
-
-- **Estadísticas de uso.** El servidor ya emite un evento por cada petición atendida, pero nada lo
-  guarda. Hace falta un listener y una tabla de agregados por endpoint y por hora.
-- **Plantillas en el cuerpo.** El servidor guarda la marca de "plantilla", pero todavía no sustituye
-  las variables (`{{request.path.id}}`, `{{faker.person.fullName}}`, etc.).

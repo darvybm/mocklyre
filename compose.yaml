@@ -1,0 +1,43 @@
+# Mockeus with its database, in one command:
+#   docker compose up -d
+# Then open http://localhost:8080 and sign in as admin. Choose the password with
+# MOCKUPAPI_ADMIN_PASSWORD; without one, a generated password is written once to the log
+# (docker compose logs mockeus).
+services:
+  mockeus:
+    build: .
+    image: mockeus
+    ports:
+      - "${MOCKEUS_PORT:-8080}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/mockeus
+      SPRING_DATASOURCE_USERNAME: mockeus
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-mockeus}
+      MOCKUPAPI_ADMIN_PASSWORD: ${MOCKUPAPI_ADMIN_PASSWORD:-}
+      MOCKEUS_SECRET_KEY: ${MOCKEUS_SECRET_KEY:-}
+      MOCKUPAPI_RESOURCES_MAX_RECORDS: ${MOCKUPAPI_RESOURCES_MAX_RECORDS:-100000}
+    volumes:
+      - mockeus-data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: mockeus
+      POSTGRES_USER: mockeus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mockeus}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mockeus -d mockeus"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  mockeus-data:
+  postgres-data:

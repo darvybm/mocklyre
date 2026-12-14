@@ -48,6 +48,7 @@ public class MockResolver {
   private final ScenarioLookup scenarioLookup;
   private final RandomGenerator random;
   private final Clock clock;
+  private final BodyTemplate bodyTemplate;
 
   @Transactional(readOnly = true)
   public Resolution resolve(String publicId, IncomingRequest request) {
@@ -214,19 +215,27 @@ public class MockResolver {
     boolean ownChaos = scenario == null || !scenario.ignoreOwnChaos();
     // A scenario can force one of the endpoint's responses, whatever its rules say.
     UUID forcedId = scenario == null ? null : scenario.forced().get(endpoint.getId());
+    RequestContext values = new RequestContext(request, matched.pathParams());
     EndpointResponse response =
         endpoint.getResponses().stream()
             .filter(candidate -> candidate.getId().equals(forcedId))
             .findFirst()
-            .orElseGet(() ->
-                responseSelector.select(
-                    endpoint, new RequestContext(request, matched.pathParams())));
+            .orElseGet(() -> responseSelector.select(endpoint, values));
+    String body = response.getBody();
+    if (response.isTemplated() && body != null) {
+      body =
+          bodyTemplate.render(
+              body,
+              values,
+              project.getSettings().getDataLocale(),
+              response.getContentType().contains("json"));
+    }
     ResponsePlan plan =
         new ResponsePlan(
             response.getStatusCode(),
             response.getContentType(),
             new LinkedHashMap<>(response.getHeaders()),
-            response.getBody(),
+            body,
             ownChaos ? chaosSimulator.delay(response, project.getSettings()) : Duration.ZERO,
             ownChaos && chaosSimulator.shouldFail(response),
             response.getFailureStatusCode());

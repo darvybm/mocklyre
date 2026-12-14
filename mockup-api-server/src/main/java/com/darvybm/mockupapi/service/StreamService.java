@@ -33,6 +33,7 @@ import com.darvybm.mockupapi.exception.InvalidField;
 import com.darvybm.mockupapi.exception.InvalidFieldsException;
 import com.darvybm.mockupapi.exception.ResourceNotFoundException;
 import com.darvybm.mockupapi.exception.StreamInUseException;
+import com.darvybm.mockupapi.model.entity.MockRecord;
 import com.darvybm.mockupapi.model.entity.MockResource;
 import com.darvybm.mockupapi.model.entity.MockStream;
 import com.darvybm.mockupapi.model.entity.Project;
@@ -796,8 +797,7 @@ public class StreamService {
   @SuppressWarnings("unchecked")
   private Map<String, Object> resourceSample(
       Project project, MockResource resource, @Nullable StreamResourceMode mode) {
-    List<Map<String, Object>> records = resourceData.records(resource);
-    Map<String, Object> record = records.isEmpty() ? Map.of() : records.getFirst();
+    Map<String, Object> record = resourceData.first(resource, MockRecord.REAL).orElse(Map.of());
     Object named = new WireNames(project.getSettings().getNamingConvention()).out(record);
     Map<String, Object> sample = new LinkedHashMap<>();
     if (mode == StreamResourceMode.CHANGES) {

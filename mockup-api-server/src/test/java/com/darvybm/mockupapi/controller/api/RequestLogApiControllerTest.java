@@ -129,6 +129,13 @@ class RequestLogApiControllerTest extends ApiTestSupport {
         .andExpect(jsonPath("$.endpoints[0].daily.length()").value(7))
         .andExpect(jsonPath("$.endpoints[0].daily[6]").value(2))
         .andExpect(jsonPath("$.endpoints[0].responses[0].count").value(2));
+
+    // Usage outlives the inspector's logs.
+    mockMvc.perform(delete(api).with(as(ana))).andExpect(status().isNoContent());
+    mockMvc
+        .perform(get(usage + "?days=30").with(as(ana)))
+        .andExpect(jsonPath("$.endpoints[0].requests").value(2))
+        .andExpect(jsonPath("$.endpoints[0].daily[29]").value(2));
     mockMvc.perform(get(usage + "?days=0").with(as(ana))).andExpect(status().isBadRequest());
     mockMvc
         .perform(get(usage).with(as(createUser("bob", UserRole.USER))))

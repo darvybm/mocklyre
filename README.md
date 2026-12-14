@@ -33,6 +33,7 @@
 
 - [What it does](#what-it-does)
 - [Architecture](#architecture)
+- [Self-hosting](#self-hosting)
 - [Getting started](#getting-started)
 - [Project structure](#project-structure)
 - [Development](#development)
@@ -83,6 +84,30 @@ the same **PostgreSQL** database.
 Both applications share an origin: in development the Vite server forwards `/api`, `/m` and the API
 docs to Spring Boot, so the session cookie and CSRF protection work without CORS. The web app types
 its API calls with TypeScript types generated from the server's OpenAPI document.
+
+## Self-hosting
+
+Run Mockeus and its database with Docker, from the repository root:
+
+```bash
+MOCKUPAPI_ADMIN_PASSWORD=change-me-1 docker compose up -d
+```
+
+Then open http://localhost:8080 and sign in as `admin`. The image packages the web app inside the
+server, so one process serves the app, its API and the mocks. Without `MOCKUPAPI_ADMIN_PASSWORD`, a
+generated password is written once to the log (`docker compose logs mockeus`).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `MOCKEUS_PORT` | `8080` | Port on the host |
+| `MOCKUPAPI_ADMIN_PASSWORD` | generated | Password of the first administrator |
+| `POSTGRES_PASSWORD` | `mockeus` | Password of the bundled database |
+| `MOCKEUS_SECRET_KEY` | kept in a volume | Key that encrypts the connections' secrets |
+| `MOCKUPAPI_RESOURCES_MAX_RECORDS` | `100000` | Records each resource keeps at most |
+
+To build the same single jar without Docker, build the web app and pass its folder to Gradle:
+`pnpm build` in `mockup-api-app`, then `./gradlew bootJar -PappDist=../mockup-api-app/dist` in
+`mockup-api-server`. Run it with `SPRING_PROFILES_ACTIVE=prod` and a PostgreSQL datasource.
 
 ## Getting started
 
@@ -196,7 +221,6 @@ CI runs the same check after the server build.
 - Import from OpenAPI and cURL; export and import projects as JSON
 - Webhook simulation and real-time data streams (Server-Sent Events and WebSocket)
 - Optional AI-assisted data generation with your own model provider
-- Docker Compose setup for self-hosting
 
 ## Contributing
 

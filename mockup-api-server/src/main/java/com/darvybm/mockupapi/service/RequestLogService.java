@@ -18,6 +18,8 @@ import com.darvybm.mockupapi.repository.RequestLogRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -70,6 +72,7 @@ public class RequestLogService {
   private final MockEndpointRepository endpoints;
   private final ProjectService projectService;
   private final InspectorStream stream;
+  private final EndpointUsageStore usage;
   private final Clock clock;
 
   /** Stores the request, drops the ones beyond the limits and pushes it to open inspectors. */
@@ -122,6 +125,15 @@ public class RequestLogService {
                 .handledAt(event.handledAt())
                 .build());
     logs.prune(project.getId(), clock.instant().minus(RETENTION), KEEP);
+    if (endpoint != null) {
+      usage.count(
+          project.getId(),
+          endpoint.getId(),
+          event.responseId(),
+          LocalDate.ofInstant(event.handledAt(), ZoneOffset.UTC),
+          event.status(),
+          event.durationMs());
+    }
 
     RequestLogSummaryResponse summary = summary(log);
     afterCommit(() -> stream.publish(project.getId(), summary));
