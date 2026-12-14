@@ -6,15 +6,19 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.media.ArraySchema;
+import io.swagger.v3.oas.models.media.BooleanSchema;
+import io.swagger.v3.oas.models.media.ComposedSchema;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.NumberSchema;
 import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import org.springdoc.core.customizers.OperationCustomizer;
@@ -53,6 +57,7 @@ public class OpenApiConfig {
         .components(
             new Components()
                 .addSchemas(PROBLEM_SCHEMA, problemDetailSchema())
+                .addSchemas("ConnectionSettings", connectionSettingsSchema())
                 .addSecuritySchemes(
                     "session",
                     new SecurityScheme()
@@ -91,6 +96,15 @@ public class OpenApiConfig {
                       .content(content)));
       return operation;
     };
+  }
+
+  /** A connection's settings: text, numbers and switches by the names its service defines. */
+  private static Schema<?> connectionSettingsSchema() {
+    return new ObjectSchema()
+        .description("Values of a connection's settings, by the field names its service defines.")
+        .additionalProperties(
+            new ComposedSchema()
+                .oneOf(List.of(new StringSchema(), new NumberSchema(), new BooleanSchema())));
   }
 
   private static Schema<?> problemDetailSchema() {

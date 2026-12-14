@@ -5,22 +5,10 @@
  */
 
 export type ConnectorCategory =
-  | "queues"
-  | "aws"
-  | "google"
-  | "azure"
-  | "analytics"
-  | "observability"
-  | "realtime"
-  | "databases"
-  | "messaging"
-  | "generic";
+  "queues" | "analytics" | "observability" | "realtime" | "databases" | "messaging" | "generic";
 
 export const CATEGORIES: readonly ConnectorCategory[] = [
   "queues",
-  "aws",
-  "google",
-  "azure",
   "analytics",
   "observability",
   "realtime",
@@ -44,23 +32,15 @@ export type FieldKey =
   | "vhost"
   | "tls"
   | "token"
-  | "region"
-  | "accessKeyId"
-  | "secretAccessKey"
-  | "gcpProjectId"
-  | "serviceAccountJson"
-  | "connectionString"
-  | "namespace"
-  | "accountName"
-  | "workspaceUrl"
   | "appId"
   | "cluster"
   | "site"
   | "webhookUrl"
   | "botToken"
   | "chatId"
-  | "warehouse"
-  | "organization";
+  | "organization"
+  | "bucket"
+  | "dataRegion";
 
 export interface FieldSpec {
   type: "text" | "password" | "number" | "select" | "switch" | "textarea";
@@ -96,34 +76,6 @@ export const FIELDS: Record<FieldKey, FieldSpec> = {
   vhost: { type: "text", placeholder: "/", defaultValue: "/" },
   tls: { type: "switch", defaultValue: true },
   token: { type: "password", secret: true, required: true },
-  region: {
-    type: "select",
-    options: [
-      "us-east-1",
-      "us-east-2",
-      "us-west-1",
-      "us-west-2",
-      "sa-east-1",
-      "eu-west-1",
-      "eu-central-1",
-      "ap-southeast-1",
-      "ap-northeast-1",
-    ],
-    defaultValue: "us-east-1",
-  },
-  accessKeyId: { type: "text", required: true, placeholder: "AKIA…" },
-  secretAccessKey: { type: "password", secret: true, required: true },
-  gcpProjectId: { type: "text", required: true, placeholder: "mi-proyecto-123" },
-  serviceAccountJson: {
-    type: "textarea",
-    secret: true,
-    required: true,
-    placeholder: '{ "type": "service_account", … }',
-  },
-  connectionString: { type: "password", secret: true, required: true },
-  namespace: { type: "text", required: true, placeholder: "mi-espacio.servicebus.windows.net" },
-  accountName: { type: "text", required: true },
-  workspaceUrl: { type: "text", required: true, placeholder: "https://" },
   appId: { type: "text", required: true },
   cluster: { type: "text", required: true, placeholder: "us2" },
   site: {
@@ -134,28 +86,24 @@ export const FIELDS: Record<FieldKey, FieldSpec> = {
   webhookUrl: { type: "password", secret: true, required: true, placeholder: "https://" },
   botToken: { type: "password", secret: true, required: true },
   chatId: { type: "text", required: true },
-  warehouse: { type: "text", required: true },
   organization: { type: "text", required: true },
+  bucket: { type: "text", required: true },
+  dataRegion: { type: "select", options: ["US", "EU"], defaultValue: "US" },
 };
 
 /** What a destination of the service writes to, named as the service names it. */
 export type TargetKind =
   | "topic"
-  | "queue"
   | "stream"
   | "exchange"
   | "subject"
   | "channel"
   | "table"
   | "index"
-  | "bucket"
-  | "eventBus"
   | "dataSource"
   | "measurement"
-  | "collection"
   | "path"
-  | "event"
-  | "function";
+  | "event";
 
 export type Format = "JSON" | "NDJSON" | "CSV" | "AVRO" | "PARQUET";
 
@@ -172,7 +120,7 @@ export interface Connector {
   target: TargetKind;
   targetPlaceholder: string;
   formats: readonly Format[];
-  /** Whether events can be grouped by a field's value (Kafka keys, Kinesis partition keys…). */
+  /** Whether events can be grouped by a field's value (Kafka message keys, for example). */
   partitioned?: boolean;
   /** Whether it sends events in groups instead of one by one. */
   batched?: boolean;
@@ -185,11 +133,8 @@ const KAFKA_FIELDS: readonly FieldKey[] = [
   "username",
   "password",
 ];
-const AWS_FIELDS: readonly FieldKey[] = ["region", "accessKeyId", "secretAccessKey"];
-const GCP_FIELDS: readonly FieldKey[] = ["gcpProjectId", "serviceAccountJson"];
 const SQL_FIELDS: readonly FieldKey[] = ["host", "port", "database", "username", "password", "tls"];
 const QUEUE_FORMATS: readonly Format[] = ["JSON", "AVRO", "CSV"];
-const FILE_FORMATS: readonly Format[] = ["NDJSON", "CSV", "PARQUET"];
 
 export const CONNECTORS: readonly Connector[] = [
   // Queues and messaging
@@ -261,28 +206,6 @@ export const CONNECTORS: readonly Connector[] = [
     formats: ["JSON"],
   },
   {
-    kind: "PULSAR",
-    name: "Apache Pulsar",
-    category: "queues",
-    logo: "apachepulsar",
-    color: "#188FFF",
-    fields: ["url", "token"],
-    target: "topic",
-    targetPlaceholder: "persistent://public/default/lecturas",
-    formats: QUEUE_FORMATS,
-    partitioned: true,
-  },
-  {
-    kind: "ACTIVEMQ",
-    name: "ActiveMQ",
-    category: "queues",
-    logo: null,
-    fields: ["url", "username", "password"],
-    target: "queue",
-    targetPlaceholder: "lecturas",
-    formats: ["JSON"],
-  },
-  {
     kind: "MQTT",
     name: "Broker MQTT",
     category: "queues",
@@ -292,213 +215,6 @@ export const CONNECTORS: readonly Connector[] = [
     target: "topic",
     targetPlaceholder: "casa/salon/temperatura",
     formats: ["JSON"],
-  },
-  {
-    kind: "ZEROMQ",
-    name: "ZeroMQ",
-    category: "queues",
-    logo: "zeromq",
-    color: "#DF0000",
-    fields: ["url"],
-    target: "topic",
-    targetPlaceholder: "lecturas",
-    formats: ["JSON"],
-  },
-  // AWS
-  {
-    kind: "KINESIS",
-    name: "Amazon Kinesis",
-    category: "aws",
-    logo: "amazonwebservices",
-    color: "#FF9900",
-    fields: AWS_FIELDS,
-    target: "stream",
-    targetPlaceholder: "lecturas",
-    formats: ["JSON", "CSV"],
-    partitioned: true,
-    batched: true,
-  },
-  {
-    kind: "FIREHOSE",
-    name: "Amazon Data Firehose",
-    category: "aws",
-    logo: "amazonwebservices",
-    color: "#FF9900",
-    fields: AWS_FIELDS,
-    target: "stream",
-    targetPlaceholder: "lecturas-a-s3",
-    formats: ["JSON", "CSV"],
-    batched: true,
-  },
-  {
-    kind: "SQS",
-    name: "Amazon SQS",
-    category: "aws",
-    logo: "amazonsqs",
-    color: "#FF4F8B",
-    fields: AWS_FIELDS,
-    target: "queue",
-    targetPlaceholder: "https://sqs.us-east-1.amazonaws.com/123/lecturas",
-    formats: ["JSON"],
-    batched: true,
-  },
-  {
-    kind: "SNS",
-    name: "Amazon SNS",
-    category: "aws",
-    logo: "amazonwebservices",
-    color: "#FF9900",
-    fields: AWS_FIELDS,
-    target: "topic",
-    targetPlaceholder: "arn:aws:sns:us-east-1:123:lecturas",
-    formats: ["JSON"],
-  },
-  {
-    kind: "EVENTBRIDGE",
-    name: "Amazon EventBridge",
-    category: "aws",
-    logo: "amazonwebservices",
-    color: "#FF9900",
-    fields: AWS_FIELDS,
-    target: "eventBus",
-    targetPlaceholder: "default",
-    formats: ["JSON"],
-    batched: true,
-  },
-  {
-    kind: "S3",
-    name: "Amazon S3",
-    category: "aws",
-    logo: "amazons3",
-    color: "#569A31",
-    fields: AWS_FIELDS,
-    target: "bucket",
-    targetPlaceholder: "mi-bucket/lecturas/",
-    formats: FILE_FORMATS,
-    batched: true,
-  },
-  {
-    kind: "LAMBDA",
-    name: "AWS Lambda",
-    category: "aws",
-    logo: "awslambda",
-    color: "#FF9900",
-    fields: AWS_FIELDS,
-    target: "function",
-    targetPlaceholder: "procesar-lectura",
-    formats: ["JSON"],
-    batched: true,
-  },
-  {
-    kind: "DYNAMODB",
-    name: "Amazon DynamoDB",
-    category: "aws",
-    logo: "amazondynamodb",
-    color: "#4053D6",
-    fields: AWS_FIELDS,
-    target: "table",
-    targetPlaceholder: "lecturas",
-    formats: ["JSON"],
-    batched: true,
-  },
-  // Google Cloud
-  {
-    kind: "PUBSUB",
-    name: "Google Pub/Sub",
-    category: "google",
-    logo: "googlepubsub",
-    color: "#4285F4",
-    fields: GCP_FIELDS,
-    target: "topic",
-    targetPlaceholder: "lecturas",
-    formats: ["JSON", "AVRO"],
-    partitioned: true,
-    batched: true,
-  },
-  {
-    kind: "BIGQUERY",
-    name: "BigQuery",
-    category: "google",
-    logo: "googlebigquery",
-    color: "#669DF6",
-    fields: GCP_FIELDS,
-    target: "table",
-    targetPlaceholder: "analitica.lecturas",
-    formats: ["JSON"],
-    batched: true,
-  },
-  {
-    kind: "GCS",
-    name: "Cloud Storage",
-    category: "google",
-    logo: "googlecloudstorage",
-    color: "#4285F4",
-    fields: GCP_FIELDS,
-    target: "bucket",
-    targetPlaceholder: "mi-bucket/lecturas/",
-    formats: FILE_FORMATS,
-    batched: true,
-  },
-  {
-    kind: "FIREBASE",
-    name: "Firebase Realtime Database",
-    category: "google",
-    logo: "firebase",
-    color: "#DD2C00",
-    fields: ["url", "serviceAccountJson"],
-    target: "path",
-    targetPlaceholder: "/lecturas",
-    formats: ["JSON"],
-  },
-  // Azure
-  {
-    kind: "EVENT_HUBS",
-    name: "Azure Event Hubs",
-    category: "azure",
-    logo: "microsoftazure",
-    color: "#0078D4",
-    fields: ["namespace", "connectionString"],
-    target: "stream",
-    targetPlaceholder: "lecturas",
-    formats: ["JSON", "AVRO"],
-    partitioned: true,
-    batched: true,
-  },
-  {
-    kind: "SERVICE_BUS",
-    name: "Azure Service Bus",
-    category: "azure",
-    logo: "microsoftazure",
-    color: "#0078D4",
-    fields: ["namespace", "connectionString"],
-    target: "queue",
-    targetPlaceholder: "lecturas",
-    formats: ["JSON"],
-    batched: true,
-  },
-  {
-    kind: "AZURE_BLOB",
-    name: "Azure Blob Storage",
-    category: "azure",
-    logo: "microsoftazure",
-    color: "#0078D4",
-    fields: ["accountName", "connectionString"],
-    target: "bucket",
-    targetPlaceholder: "lecturas/",
-    formats: FILE_FORMATS,
-    batched: true,
-  },
-  {
-    kind: "AZURE_DATA_EXPLORER",
-    name: "Azure Data Explorer",
-    category: "azure",
-    logo: "azuredataexplorer",
-    color: "#0078D4",
-    fields: ["url", "database", "connectionString"],
-    target: "table",
-    targetPlaceholder: "Lecturas",
-    formats: ["JSON", "CSV"],
-    batched: true,
   },
   // Analytics and time series
   {
@@ -531,7 +247,7 @@ export const CONNECTORS: readonly Connector[] = [
     category: "analytics",
     logo: "influxdb",
     color: "#22ADF6",
-    fields: ["url", "organization", "token"],
+    fields: ["url", "organization", "bucket", "token"],
     target: "measurement",
     targetPlaceholder: "temperatura",
     formats: ["JSON"],
@@ -571,30 +287,6 @@ export const CONNECTORS: readonly Connector[] = [
     target: "index",
     targetPlaceholder: "lecturas",
     formats: ["JSON"],
-    batched: true,
-  },
-  {
-    kind: "SNOWFLAKE",
-    name: "Snowflake",
-    category: "analytics",
-    logo: "snowflake",
-    color: "#29B5E8",
-    fields: ["accountName", "warehouse", "database", "username", "password"],
-    target: "table",
-    targetPlaceholder: "LECTURAS",
-    formats: ["JSON", "CSV"],
-    batched: true,
-  },
-  {
-    kind: "DATABRICKS",
-    name: "Databricks",
-    category: "analytics",
-    logo: "databricks",
-    color: "#FF3621",
-    fields: ["workspaceUrl", "token"],
-    target: "table",
-    targetPlaceholder: "main.iot.lecturas",
-    formats: ["JSON", "PARQUET"],
     batched: true,
   },
   {
@@ -651,7 +343,7 @@ export const CONNECTORS: readonly Connector[] = [
     category: "observability",
     logo: "newrelic",
     color: "#1CE783",
-    fields: ["region", "apiKey"],
+    fields: ["dataRegion", "apiKey"],
     target: "event",
     targetPlaceholder: "Lectura",
     formats: ["JSON"],
@@ -703,16 +395,6 @@ export const CONNECTORS: readonly Connector[] = [
     targetPlaceholder: "lecturas",
     formats: ["JSON"],
   },
-  {
-    kind: "SOCKETIO",
-    name: "Socket.IO",
-    category: "realtime",
-    logo: "socketdotio",
-    fields: ["url", "token"],
-    target: "event",
-    targetPlaceholder: "lectura",
-    formats: ["JSON"],
-  },
   // Databases
   {
     kind: "POSTGRESQL",
@@ -735,30 +417,6 @@ export const CONNECTORS: readonly Connector[] = [
     fields: SQL_FIELDS,
     target: "table",
     targetPlaceholder: "lecturas",
-    formats: ["JSON"],
-    batched: true,
-  },
-  {
-    kind: "MONGODB",
-    name: "MongoDB",
-    category: "databases",
-    logo: "mongodb",
-    color: "#47A248",
-    fields: ["connectionString", "database"],
-    target: "collection",
-    targetPlaceholder: "lecturas",
-    formats: ["JSON"],
-    batched: true,
-  },
-  {
-    kind: "CASSANDRA",
-    name: "Apache Cassandra",
-    category: "databases",
-    logo: "apachecassandra",
-    color: "#1287B1",
-    fields: ["host", "port", "username", "password"],
-    target: "table",
-    targetPlaceholder: "iot.lecturas",
     formats: ["JSON"],
     batched: true,
   },

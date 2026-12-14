@@ -1089,9 +1089,7 @@ final class LiveStream {
         batchSkipped++;
       }
     }
-    if (frame.chaos() != StreamChaosKind.DUPLICATES) {
-      hub.toTaps(id, frame.event(), frame.type());
-    }
+    hub.toTaps(id, frame);
     Recording own = recording;
     if (own != null && frame.chaos() != StreamChaosKind.DUPLICATES) {
       own.add(frame, hub);

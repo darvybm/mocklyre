@@ -69,6 +69,7 @@ public class WebhookRuntime {
   private final WebhookJson json;
   private final WebhookProperties properties;
   private final StreamHub hub;
+  private final List<WebhookTap> taps;
 
   private final ScheduledExecutorService timer =
       Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name("webhooks").factory());
@@ -88,7 +89,8 @@ public class WebhookRuntime {
       WebhookHttp http,
       WebhookJson json,
       WebhookProperties properties,
-      StreamHub hub) {
+      StreamHub hub,
+      List<WebhookTap> taps) {
     this.loader = loader;
     this.store = store;
     this.renderer = renderer;
@@ -96,6 +98,7 @@ public class WebhookRuntime {
     this.json = json;
     this.properties = properties;
     this.hub = hub;
+    this.taps = List.copyOf(taps);
     this.inFlight = new Semaphore(Math.max(1, properties.inFlight()));
     timer.scheduleWithFixedDelay(this::prune, 1, 10, TimeUnit.MINUTES);
   }
@@ -327,11 +330,16 @@ public class WebhookRuntime {
       return;
     }
     Delivery delivery;
+    WebhookRenderer.Rendered made;
     try {
-      delivery = rendered(setup, event, false);
+      made = renderer.render(setup.content(), event, ownType(setup, event));
+      delivery = withChaos(setup, event, made, false);
     } catch (RuntimeException e) {
       log.warn("Webhook {} could not render an event", setup.id(), e);
       return;
+    }
+    for (WebhookTap tap : taps) {
+      safely(() -> tap.fired(setup.id(), made.type(), made.body()));
     }
     long wait = between(setup.delivery().delayMinMs(), setup.delivery().delayMaxMs());
     WebhookChaos chaos = setup.chaos();
@@ -358,14 +366,27 @@ public class WebhookRuntime {
     }
   }
 
+  /** Hands something to a tap; one that fails does not stop the webhook. */
+  private void safely(Runnable call) {
+    try {
+      call.run();
+    } catch (RuntimeException e) {
+      log.warn("A webhook tap failed", e);
+    }
+  }
+
   private static boolean scenarioRoll(double percent) {
     return percent > 0 && ThreadLocalRandom.current().nextDouble(100) < percent;
   }
 
   /** What an event sends, with the chaos rolled for it; by hand, the wait-free kinds only. */
   private Delivery rendered(WebhookSetup setup, WebhookEvent event, boolean manual) {
-    WebhookRenderer.Rendered rendered =
-        renderer.render(setup.content(), event, ownType(setup, event));
+    return withChaos(
+        setup, event, renderer.render(setup.content(), event, ownType(setup, event)), manual);
+  }
+
+  private Delivery withChaos(
+      WebhookSetup setup, WebhookEvent event, WebhookRenderer.Rendered rendered, boolean manual) {
     WebhookChaosKind chaos = roll(setup.chaos(), manual);
     String body = rendered.body();
     if (chaos == WebhookChaosKind.BROKEN_JSON) {
@@ -568,6 +589,11 @@ public class WebhookRuntime {
             answer.status() == null ? null : new Answer(answer.headers(), answer.body()),
             next);
     store.record(kept, delivery.retried());
+    if (delivery.attempt() == 1 && !delivery.manual()) {
+      for (WebhookTap tap : taps) {
+        safely(() -> tap.attempted(setup.id(), delivery.type(), delivery.body()));
+      }
+    }
     if (outcome == WebhookDeliveryOutcome.RETRYING) {
       queueRetry(kept);
     }

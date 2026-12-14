@@ -265,14 +265,14 @@ public class StreamHub {
   }
 
   /** Hands an event to the stream's taps; one that fails does not keep it from the others. */
-  void toTaps(UUID streamId, Map<String, Object> event, @Nullable String type) {
+  void toTaps(UUID streamId, Frame frame) {
     Map<UUID, StreamTap> own = taps.get(streamId);
     if (own == null) {
       return;
     }
     for (StreamTap tap : own.values()) {
       try {
-        tap.sent(event, type);
+        tap.delivered(frame.event(), frame.type(), frame.text(), frame.chaos());
       } catch (RuntimeException e) {
         log.warn("A tap of stream {} failed", streamId, e);
       }

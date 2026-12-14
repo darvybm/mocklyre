@@ -66,6 +66,11 @@ mockupapi:
     # Webhooks may reach localhost and private networks, where the app being built usually runs.
     # Set MOCKUPAPI_WEBHOOKS_ALLOW_PRIVATE_TARGETS=false on a public instance, such as a demo.
     allow-private-targets: true
+  connectors:
+    # Encrypts the connections' secrets. Without MOCKEUS_SECRET_KEY the server makes a key the
+    # first time and keeps it in key-file: keep that file (or set the variable) to keep the secrets.
+    secret-key: ${MOCKEUS_SECRET_KEY:}
+    key-file: data/secret.key
 
 ---
 # Local development: PostgreSQL from compose.yaml (started by Spring Boot) and sample data.
