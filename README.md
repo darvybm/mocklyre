@@ -25,6 +25,13 @@
   <img src="https://img.shields.io/badge/Tailwind_CSS-0E1116?style=for-the-badge&logo=tailwindcss&logoColor=06B6D4" alt="Tailwind CSS">
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.png">
+    <img src="docs/brand/banner-light.png" alt="Your backend, before it exists: mock APIs, live streams, webhooks and whole scenarios" width="100%">
+  </picture>
+</p>
+
 ## Table of contents
 
 - [What it does](#what-it-does)
