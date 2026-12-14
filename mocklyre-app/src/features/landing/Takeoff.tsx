@@ -18,7 +18,7 @@ export function Takeoff() {
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col items-center gap-12 border-t border-[#2C323B] px-2 pt-20 pb-4 md:flex-row md:justify-center lg:pt-24">
+    <div className="flex flex-col items-center gap-12 px-2 pt-12 pb-4 md:flex-row md:justify-center lg:pt-16">
       <svg
         viewBox="0 0 420 260"
         aria-hidden

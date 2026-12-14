@@ -11,7 +11,13 @@ import { Switch } from "@/components/ui/Switch";
 import { cn } from "@/lib/cn";
 
 import { CodeEditor, type Variable } from "./CodeEditor";
-import { pathParams, type EndpointFormValues } from "./endpoint-form";
+import {
+  actionFor,
+  onRecord,
+  pathParams,
+  SOURCE_STATUS,
+  type EndpointFormValues,
+} from "./endpoint-form";
 import { Section } from "./Section";
 import { SourceSection } from "./SourceSection";
 import { hasVariable, withoutVariables } from "./template-variables";
@@ -57,7 +63,7 @@ export function BodySection({
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const { control, setValue } = useFormContext<EndpointFormValues>();
+  const { control, setValue, getValues } = useFormContext<EndpointFormValues>();
   const [body, contentType, templated, path, sourced] = useWatch({
     control,
     name: [
@@ -94,6 +100,38 @@ export function BodySection({
     }
   };
 
+  const keepBody = () =>
+    setValue(`responses.${index}.source.enabled`, false, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+
+  // The first time, what it does follows the route: GET /orders/{id} reads the record {id}.
+  const readResource = () => {
+    const source = getValues(`responses.${index}.source`);
+    if (source.resourcePath !== "") {
+      setValue(`responses.${index}.source.enabled`, true, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      return;
+    }
+    const action = actionFor(getValues("method"), path);
+    const param = pathParams(path).at(-1);
+    const key =
+      onRecord(action) && source.key.trim() === "" && param
+        ? `{{request.path.${param}}}`
+        : source.key;
+    if (Object.values(SOURCE_STATUS).includes(getValues(`responses.${index}.statusCode`))) {
+      setValue(`responses.${index}.statusCode`, SOURCE_STATUS[action], { shouldDirty: true });
+    }
+    setValue(
+      `responses.${index}.source`,
+      { ...source, enabled: true, action, key },
+      { shouldDirty: true, shouldValidate: true },
+    );
+  };
+
   // What the response sends: its body as written, or the records of a resource.
   const origin = (
     <div className="flex flex-wrap items-center gap-3">
@@ -101,12 +139,7 @@ export function BodySection({
         legend={t("editor.source.origin")}
         name={`${id}-origin`}
         value={sourced ? "resource" : "fixed"}
-        onChange={(value) =>
-          setValue(`responses.${index}.source.enabled`, value === "resource", {
-            shouldDirty: true,
-            shouldValidate: true,
-          })
-        }
+        onChange={(value) => (value === "resource" ? readResource() : keepBody())}
         options={[
           { value: "fixed", label: t("editor.source.fixed") },
           { value: "resource", label: t("editor.source.fromResource") },

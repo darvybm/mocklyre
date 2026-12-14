@@ -81,9 +81,7 @@ export function UseCases() {
               to={`${DOCS_PATH}/casos-de-uso/${guide}`}
               className="group flex h-full flex-col gap-4 rounded-2xl bg-surface p-6 shadow-card transition-shadow duration-200 hover:shadow-card-hover"
             >
-              <span className="grid size-10 place-items-center rounded-xl bg-brand-soft text-brand-soft-fg">
-                <ProjectIcon className="size-5" aria-hidden />
-              </span>
+              <ProjectIcon className="size-7 text-brand" aria-hidden />
               <span className="flex flex-col gap-2">
                 <span className="text-[17px] leading-snug font-semibold tracking-[-0.01em] text-fg">
                   {t(`landing.useCases.projects.${key}.title`)}

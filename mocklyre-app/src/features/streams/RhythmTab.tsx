@@ -155,7 +155,7 @@ export function RhythmTab({
                 title={t(`streams.rhythm.modes.${mode}.description`)}
                 className={cn(
                   "inline-flex h-10 cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 text-sm font-medium transition-colors",
-                  "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
+                  "has-focus-visible:border-brand has-focus-visible:ring-1 has-focus-visible:ring-brand",
                   selected
                     ? "border-brand bg-brand-soft/40 text-brand-text"
                     : "border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg",

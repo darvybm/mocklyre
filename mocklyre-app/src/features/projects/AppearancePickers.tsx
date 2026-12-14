@@ -221,7 +221,7 @@ function IconOption({
       title={label}
       className={cn(
         "grid size-10 cursor-pointer place-items-center rounded-xl border transition-colors",
-        "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
+        "has-focus-visible:border-brand has-focus-visible:ring-1 has-focus-visible:ring-brand",
         selected
           ? "border-fg bg-subtle text-fg"
           : "border-line text-fg-muted hover:border-line-strong hover:text-fg",

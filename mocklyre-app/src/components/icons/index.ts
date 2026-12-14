@@ -32,6 +32,7 @@ export { default as FeatureContract } from "~icons/solar/clipboard-check-linear"
 export { default as FeatureSnapshots } from "~icons/solar/history-linear";
 export { default as FeaturePortability } from "~icons/solar/transfer-horizontal-linear";
 export { default as FeatureDocs } from "~icons/solar/book-linear";
+export { default as FeatureLocale } from "~icons/solar/globus-linear";
 export { default as NavAdmin } from "~icons/solar/shield-user-linear";
 
 // Project icons, picked by the user for each project (linear)

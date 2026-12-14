@@ -22,6 +22,7 @@ import { SearchInput } from "@/components/ui/SearchInput";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ImportButton } from "@/features/portability/ImportButton";
+import { ImportDialog } from "@/features/portability/ImportDialog";
 import { cn } from "@/lib/cn";
 
 import { useProjects, type ProjectSummary } from "./api";
@@ -92,6 +93,7 @@ export function ProjectsPage() {
     );
 
   const setCreating = (open: boolean) => setParam("new", open ? "1" : "", "");
+  const [importingOpenApi, setImportingOpenApi] = useState(false);
 
   // "/" jumps to the search, unless the user is already typing somewhere.
   useEffect(() => {
@@ -317,7 +319,23 @@ export function ProjectsPage() {
         </div>
       )}
 
-      {creating && <ProjectFormDialog />}
+      {creating && (
+        <ProjectFormDialog
+          onImport={() => {
+            setCreating(false);
+            setImportingOpenApi(true);
+          }}
+        />
+      )}
+      <ImportDialog
+        projectId={null}
+        open={importingOpenApi}
+        onOpenChange={setImportingOpenApi}
+        onImported={(response) => {
+          if (response.projectId) void navigate(`/app/projects/${response.projectId}`);
+        }}
+        hint="openapi"
+      />
     </Dialog>
   );
 }

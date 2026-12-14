@@ -1,7 +1,6 @@
 import { cn } from "@/lib/cn";
 import { useInView } from "@/lib/use-in-view";
 
-import { ANY_SHAPE_COLOR } from "./AnyShape";
 import { FrameLines } from "./FrameLines";
 
 /** Background of the dark band; the curves are filled with it so they read as its edge. */
@@ -21,8 +20,8 @@ const FILLS = {
 
 /**
  * Curved edge where the light page meets the dark band, instead of a straight cut. It takes its
- * own space (it does not overlap the neighbouring section); its background matches the section
- * on the other side. A thin brand stroke draws itself along the curve when it comes into view.
+ * own space (it does not overlap the neighbouring section). The bottom edge paints the page
+ * background below it; the top one sits inside the orange section, which shows through. A thin brand stroke draws itself along the curve when it comes into view.
  */
 export function BandEdge({ side }: { side: "top" | "bottom" }) {
   const { ref, inView } = useInView<HTMLDivElement>(0.5);
@@ -36,8 +35,6 @@ export function BandEdge({ side }: { side: "top" | "bottom" }) {
         // The section after the band uses the page background.
         side === "bottom" && "bg-canvas",
       )}
-      // The band is entered from the orange "any shape" section.
-      style={side === "top" ? { backgroundColor: ANY_SHAPE_COLOR } : undefined}
     >
       <svg viewBox="0 0 1440 96" preserveAspectRatio="none" className="absolute inset-0 size-full">
         <path d={FILLS[side]} fill={BAND_COLOR} />

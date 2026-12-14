@@ -13,9 +13,11 @@ import { cn } from "@/lib/cn";
 
 import { useResources, type ResourceSummary } from "./api";
 import { ImportButton } from "@/features/portability/ImportButton";
+import { PageActions } from "@/features/overview/PageActions";
 import { ScenarioNotice } from "@/features/scenarios/ScenarioNotice";
 
 import { NewResourceDialog } from "./NewResourceDialog";
+import { STARTS, USES } from "./resource-starts";
 import { methodsOf } from "./resource-fields";
 import { RESOURCE_ICONS, resourceIconKeyFor } from "./resource-visuals";
 
@@ -98,7 +100,7 @@ export function ResourcesPage() {
       (current) => {
         const next = new URLSearchParams(current);
         if (open) next.set("new", "1");
-        else next.delete("new");
+        else ["new", "start", "use"].forEach((key) => next.delete(key));
         return next;
       },
       { replace: true },
@@ -142,6 +144,8 @@ export function ResourcesPage() {
           </div>
         </div>
       </div>
+
+      <PageActions page="resources" projectId={projectId} />
 
       <ScenarioNotice projectId={projectId} module="resources" />
 
@@ -194,7 +198,13 @@ export function ResourcesPage() {
       )}
 
       <Dialog open={creating} onOpenChange={setCreating}>
-        {creating && <NewResourceDialog projectId={projectId} />}
+        {creating && (
+          <NewResourceDialog
+            projectId={projectId}
+            initialStart={STARTS.find((start) => start === params.get("start"))}
+            initialUse={USES.find((use) => use === params.get("use"))}
+          />
+        )}
       </Dialog>
     </div>
   );

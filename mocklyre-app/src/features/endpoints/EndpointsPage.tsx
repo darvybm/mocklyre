@@ -4,17 +4,12 @@ import { useParams, useSearchParams } from "react-router";
 
 import {
   IconChevronDown,
-  IconCode,
   IconCollection,
   IconCollectionRemove,
   IconEdit,
-  IconFile,
   IconMore,
   IconPlus,
   IconSort,
-  IconStartImport,
-  IconTerminal,
-  IconUpload,
   IllustrationRoute,
   IllustrationSearch,
 } from "@/components/icons";
@@ -24,7 +19,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/DropdownMenu";
 import { Dialog } from "@/components/ui/Dialog";
@@ -36,8 +30,9 @@ import { SearchInput } from "@/components/ui/SearchInput";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
-import { ImportDialog, type ImportHint } from "@/features/portability/ImportDialog";
+import { ImportButton } from "@/features/portability/ImportButton";
 import { mockBaseUrl, useProject } from "@/features/projects/api";
+import { PageActions } from "@/features/overview/PageActions";
 import { ScenarioNotice } from "@/features/scenarios/ScenarioNotice";
 import { cn } from "@/lib/cn";
 
@@ -59,13 +54,6 @@ const STATUSES = ["all", "enabled", "disabled", "expired"] as const;
 const SORTS = ["path", "recent", "name"] as const;
 type Status = (typeof STATUSES)[number];
 type Sort = (typeof SORTS)[number];
-
-/** Other formats the import reads, each with its icon; the dialog tells them apart by content. */
-const IMPORTS = [
-  { source: "openapi", Icon: IconCode },
-  { source: "postman", Icon: IconFile },
-  { source: "curl", Icon: IconTerminal },
-] as const;
 
 const pick = <T extends string>(options: readonly T[], value: string | null, fallback: T): T =>
   options.find((option) => option === value) ?? fallback;
@@ -102,13 +90,6 @@ export function EndpointsPage() {
   const usage = useProjectUsage(projectId);
   const endpoints = useEndpoints(projectId);
   const [params, setParams] = useSearchParams();
-  const [importing, setImporting] = useState(false);
-  // What the user said they bring: only the example in the editor changes.
-  const [hint, setHint] = useState<ImportHint>("mocklyre");
-  const importFrom = (from: ImportHint) => {
-    setHint(from);
-    setImporting(true);
-  };
   const [query, setQuery] = useState("");
   const search = useDeferredValue(query);
   // Read once: whether an endpoint has expired does not need to tick while the page is open.
@@ -208,26 +189,7 @@ export function EndpointsPage() {
       {t("endpoints.new")}
     </button>
   );
-  const importMenu = (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-line-strong px-4 text-[15px] font-medium text-fg transition-colors hover:bg-subtle data-[state=open]:bg-subtle">
-        <IconStartImport className="size-[18px]" aria-hidden />
-        {t("endpoints.import.label")}
-        <IconChevronDown className="size-4 text-fg-subtle" aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel>{t("endpoints.import.from")}</DropdownMenuLabel>
-        <DropdownMenuItem icon={<IconUpload />} onSelect={() => importFrom("mocklyre")}>
-          {t("endpoints.import.mocklyre")}
-        </DropdownMenuItem>
-        {IMPORTS.map(({ source, Icon }) => (
-          <DropdownMenuItem key={source} icon={<Icon />} onSelect={() => importFrom(source)}>
-            {t(`endpoints.import.${source}`)}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  const importMenu = <ImportButton projectId={projectId} />;
 
   return (
     <div className="flex flex-col gap-6">
@@ -261,6 +223,8 @@ export function EndpointsPage() {
           )}
         </div>
       </div>
+
+      <PageActions page="endpoints" projectId={projectId} />
 
       <ScenarioNotice projectId={projectId} module="endpoints" />
 
@@ -485,12 +449,6 @@ export function EndpointsPage() {
           />
         )}
       </Dialog>
-      <ImportDialog
-        projectId={projectId}
-        open={importing}
-        onOpenChange={setImporting}
-        hint={hint}
-      />
       <Dialog open={renaming !== null} onOpenChange={(open) => !open && setRenaming(null)}>
         {renaming !== null && (
           <RenameCollectionDialog

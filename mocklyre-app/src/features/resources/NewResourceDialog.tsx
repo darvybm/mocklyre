@@ -35,15 +35,10 @@ import {
 } from "./resource-fields";
 import { METHOD_OF, ROUTE_GROUPS } from "./resource-routes";
 import { COMMON_RESOURCE_ICONS, type ResourceIconKey } from "./resource-visuals";
-
-const STARTS = ["blank", "json"] as const;
-type Start = (typeof STARTS)[number];
+import { STARTS, USES, type Start, type Use } from "./resource-starts";
 
 const START_ICON = { blank: IconStartBlank, json: IconCode } as const;
 
-/** How the resource is used: with routes of its own, or as data its endpoints read. */
-const USES = ["api", "data"] as const;
-type Use = (typeof USES)[number];
 const USE_ICON = { api: NavEndpoints, data: TabData } as const;
 
 const EXAMPLE = `[
@@ -56,20 +51,29 @@ const EXAMPLE = `[
  * starts, blank or from a pasted JSON example; on the right, how it is used: with routes of its
  * own (and which are on), or only as data that endpoints read. Creating it opens its fields.
  */
-export function NewResourceDialog({ projectId }: { projectId: string }) {
+export function NewResourceDialog({
+  projectId,
+  initialStart = "blank",
+  initialUse = "api",
+}: {
+  projectId: string;
+  /** How it starts, such as from a link that offers creating it from a JSON example. */
+  initialStart?: Start | undefined;
+  initialUse?: Use | undefined;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const create = useCreateResource(projectId);
   const [name, setName] = useState("");
   const [path, setPath] = useState("");
   const [pathEdited, setPathEdited] = useState(false);
-  const [start, setStart] = useState<Start>("blank");
+  const [start, setStart] = useState<Start>(initialStart);
   const [json, setJson] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [pathTaken, setPathTaken] = useState<string>();
   const [icon, setIcon] = useState<ResourceIconKey>("database");
   const [operations, setOperations] = useState<ResourceOperation[]>(ALL_OPERATIONS);
-  const [use, setUse] = useState<Use>("api");
+  const [use, setUse] = useState<Use>(initialUse);
   const toggle = (operation: ResourceOperation) =>
     setOperations((current) =>
       current.includes(operation)
@@ -219,7 +223,7 @@ export function NewResourceDialog({ projectId }: { projectId: string }) {
                         key={option}
                         className={cn(
                           "flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors",
-                          "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
+                          "has-focus-visible:border-brand has-focus-visible:ring-1 has-focus-visible:ring-brand",
                           selected
                             ? "border-brand bg-brand-soft/40"
                             : "border-line hover:border-line-strong",
@@ -296,7 +300,7 @@ export function NewResourceDialog({ projectId }: { projectId: string }) {
                       key={option}
                       className={cn(
                         "flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors",
-                        "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
+                        "has-focus-visible:border-brand has-focus-visible:ring-1 has-focus-visible:ring-brand",
                         selected
                           ? "border-brand bg-brand-soft/40"
                           : "border-line hover:border-line-strong",

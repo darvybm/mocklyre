@@ -107,7 +107,6 @@
         "sometimes": "10 % de las veces"
       }
     },
-    "inDevelopment": "En desarrollo",
     "generator": {
       "title": "Adiós,",
       "titleHighlight": "Tus datos de prueba, por fin creíbles.",
@@ -142,19 +141,18 @@
       "title": "Y todo lo demás.",
       "highlight": "Lo que hace falta para probar en serio.",
       "description": "Escenarios, reglas, autenticación y plantillas para que tu frontend se enfrente a una API que se comporta como la real, antes de que exista.",
+      "explore": "Ver todas en la documentación",
       "inspector": {
         "title": "Inspector en vivo",
-        "description": "Cada petición aparece al instante, con la respuesta y la regla que la resolvió.",
-        "listening": "escuchando"
+        "description": "Cada petición aparece al instante, con la respuesta y la regla que la resolvió."
       },
       "latency": {
         "title": "Latencia y fallos",
         "description": "Redes lentas y errores 5xx para probar los casos difíciles."
       },
       "rules": {
-        "title": "Escenarios y reglas",
-        "description": "Respuestas según header, query, body o ruta, con prioridad.",
-        "route": "ruta"
+        "title": "Respuestas condicionales",
+        "description": "Respuestas según header, query, body o ruta, con prioridad."
       },
       "contract": {
         "title": "Contrato configurable",
@@ -165,8 +163,8 @@
         "description": "Guarda el estado de tus datos y vuelve a él cuando quieras."
       },
       "docs": {
-        "title": "Documentación OpenAPI",
-        "description": "Referencia legible para tu equipo, generada y descargable."
+        "title": "Documentación para compartir",
+        "description": "Una referencia bonita de tu API para tu equipo, con un enlace público."
       },
       "auth": {
         "title": "Autenticación simulada",
@@ -175,11 +173,39 @@
       },
       "portability": {
         "title": "Importa y exporta",
-        "description": "Empieza desde un OpenAPI o un cURL, y lleva tus proyectos a donde quieras en JSON."
+        "description": "Empieza desde OpenAPI, Swagger, Postman o un cURL, y lleva tus proyectos en JSON o YAML."
       },
       "templates": {
-        "title": "Plantillas dinámicas",
+        "title": "Respuestas dinámicas",
         "description": "Respuestas que usan datos de la petición: parámetros de ruta, query, headers o body."
+      },
+      "scenarios": {
+        "title": "Escenarios",
+        "description": "Cambia todo el proyecto de golpe: datos vacíos, red lenta o caída, con un clic."
+      },
+      "checks": {
+        "title": "Pensado para tus tests",
+        "description": "Comprueba firmas, falla las primeras llamadas y consulta desde tu prueba qué llegó."
+      },
+      "relations": {
+        "title": "Relaciones",
+        "description": "Registros que apuntan a otros y se traen juntos con _expand."
+      },
+      "locale": {
+        "title": "Datos en tu idioma",
+        "description": "Nombres, correos y direcciones realistas en español, inglés o portugués."
+      },
+      "webhooks": {
+        "title": "Webhooks firmados",
+        "description": "Avisa a tu app cuando algo cambia, con firma HMAC y reintentos."
+      },
+      "collections": {
+        "title": "Colecciones",
+        "description": "Agrupa tus p-endpoints como en Postman, sin cambiar sus rutas."
+      },
+      "projectTemplates": {
+        "title": "Plantillas de proyecto",
+        "description": "Empieza con una tienda online o un login con JWT ya funcionando."
       }
     },
     "anyShape": {
@@ -298,6 +324,12 @@
       "submit": "Iniciar sesión",
       "submitting": "Iniciando sesión…",
       "invalidCredentials": "Usuario o contraseña incorrectos. Revisa tus datos e inténtalo de nuevo.",
+      "errors": {
+        "credentials": "No pudimos entrar",
+        "network": "Sin conexión con el servidor",
+        "unexpected": "Algo salió mal",
+        "unexpectedDetail": "Fue un problema nuestro, no de tus datos. Inténtalo de nuevo en unos segundos."
+      },
       "accountsNote": "Las cuentas las crea un administrador de tu equipo.",
       "forgot": "¿La olvidaste?",
       "remember": "Mantener la sesión iniciada",
@@ -566,14 +598,6 @@
       "recent": "Más recientes",
       "name": "Nombre"
     },
-    "import": {
-      "label": "Importar",
-      "from": "Importar desde",
-      "openapi": "OpenAPI / Swagger",
-      "postman": "Colección de Postman",
-      "curl": "Comando cURL",
-      "mocklyre": "Archivo de Mocklyre"
-    },
     "empty": {
       "title": "Crea tu primer p-endpoint",
       "description": "Un p-endpoint es un endpoint personalizado: una ruta de tu API simulada con sus respuestas, reglas y latencia."
@@ -826,6 +850,8 @@
     "behavior": {
       "title": "Comportamiento",
       "latency": "Latencia simulada",
+      "whoRules": "Se aplican en cada llamada a esta respuesta. Si la dejas en 0, se usa la latencia por defecto del proyecto. Un escenario activo puede ignorarlas.",
+      "whoRulesSourced": "Esta respuesta lee un recurso, pero aquí mandan la latencia y los fallos de esta respuesta: los del recurso solo aplican a sus propias rutas. Si la dejas en 0, se usa la del proyecto.",
       "minDelay": "Latencia mínima",
       "maxDelay": "Latencia máxima",
       "min": "Mín. (ms)",
@@ -3944,6 +3970,14 @@
       },
       "standardHelp": "Mocklyre guarda todo para volver a importarlo aquí. AsyncAPI es el estándar para describir APIs de eventos: describe los streams (canales, protocolo y la forma de sus mensajes) para documentarlos o generar clientes con otras herramientas."
     },
+    "importMenu": {
+      "label": "Importar",
+      "from": "Importar desde",
+      "openapi": "OpenAPI / Swagger",
+      "postman": "Colección de Postman",
+      "curl": "Comando cURL",
+      "mocklyre": "Archivo de Mocklyre"
+    },
     "import": {
       "title": "Importar",
       "projectTitle": "Importar un proyecto",
@@ -4096,7 +4130,24 @@
     "public": {
       "madeWith": "Hecha con Mocklyre",
       "notFoundTitle": "Esta documentación no está disponible",
-      "notFoundDescription": "El enlace no existe o ya no se comparte."
+      "notFoundDescription": "El enlace no existe o ya no se comparte.",
+      "cta": "Crea la tuya",
+      "counts": {
+        "resources_one": "{{count}} recurso",
+        "resources_other": "{{count}} recursos",
+        "endpoints_one": "{{count}} p-endpoint",
+        "endpoints_other": "{{count}} p-endpoints",
+        "streams_one": "{{count}} stream",
+        "streams_other": "{{count}} streams",
+        "webhooks_one": "{{count}} webhook",
+        "webhooks_other": "{{count}} webhooks"
+      },
+      "promo": {
+        "title": "Esta documentación se hizo con Mocklyre",
+        "description": "Simula APIs REST, streams y webhooks con datos realistas, sin escribir un backend. Tu equipo trabaja contra una API que se comporta como la real, y la documentación sale sola.",
+        "cta": "Conocer Mocklyre",
+        "docs": "Leer la documentación"
+      }
     },
     "ungrouped": "Sin colección"
   },
@@ -4204,18 +4255,6 @@
         "failures": {
           "title": "Probar si mi app aguanta fallos",
           "hint": "Un escenario de servidor inestable"
-        },
-        "request": {
-          "title": "Hacer una petición",
-          "hint": "En la Consola, con cualquier método"
-        },
-        "watch": {
-          "title": "Ver qué está llamando mi app",
-          "hint": "Cada petición en vivo, en el Inspector"
-        },
-        "share": {
-          "title": "Compartir la API con mi equipo",
-          "hint": "Documentación con ejemplos y un enlace"
         }
       }
     },
@@ -4404,6 +4443,42 @@
       "disabled": "Usuario desactivado",
       "deleted": "Usuario eliminado",
       "resetFailed": "No se pudo restablecer la contraseña."
+    }
+  },
+  "pageActions": {
+    "label": "Qué puedes hacer aquí",
+    "resources": {
+      "api": "Simular una API REST",
+      "json": "Crear desde un JSON de ejemplo",
+      "data": "Guardar datos para tus p-endpoints",
+      "openapi": "Importar un OpenAPI",
+      "relations": "Relacionar recursos"
+    },
+    "endpoints": {
+      "custom": "Diseñar una respuesta a medida",
+      "curl": "Copiar una ruta desde un cURL",
+      "postman": "Traer una colección de Postman",
+      "resource": "Responder con datos de un recurso",
+      "tests": "Preparar un endpoint para tus tests"
+    },
+    "streams": {
+      "STOCKS": "Precios de bolsa en vivo",
+      "SENSORS": "Sensores IoT",
+      "ORDERS": "Pedidos en tiempo real",
+      "GPS": "Seguir vehículos por GPS",
+      "fromResource": "Emitir los cambios de un recurso"
+    },
+    "webhooks": {
+      "new": "Avisar cuando algo cambie",
+      "signature": "Verificar la firma en tu app",
+      "chaos": "Probar entregas que fallan"
+    },
+    "scenarios": {
+      "SLOW_NETWORK": "Red lenta",
+      "FLAKY_SERVER": "Servidor inestable",
+      "EMPTY_DATA": "Sin datos",
+      "EXPIRED_TOKEN": "Sesión caducada",
+      "SALE_DAY": "Día de rebajas"
     }
   }
 }

@@ -116,16 +116,6 @@ export function LoginDecor() {
         </div>
       </Floating>
 
-      <Floating className="top-[27%] right-[13%]" delay={600} duration={6800} rotate={2}>
-        <div className={chip}>
-          <span className="rounded-md bg-method-post/12 px-1.5 py-0.5 font-semibold text-method-post">
-            POST
-          </span>
-          <span className="text-fg">/auth/login</span>
-          <span className="text-success">201</span>
-        </div>
-      </Floating>
-
       <Floating className="top-[50%] right-[12%]" delay={1300} duration={7600} rotate={0}>
         <div className={chip}>
           <span className="text-fg-subtle">{t("auth.login.if")}</span>

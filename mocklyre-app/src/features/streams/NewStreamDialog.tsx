@@ -104,9 +104,12 @@ function StreamPreview({
 export function NewStreamDialog({
   projectId,
   from,
+  initialTemplate,
   onCreated,
 }: {
   projectId: string;
+  /** A template already chosen, such as from a page's "Precios de bolsa en vivo". */
+  initialTemplate?: StreamTemplate | undefined;
   /** A resource to start from, such as when the dialog opens from the resource's page. */
   from?: { id: string; name: string; icon: IconKey | null };
   onCreated: (stream: StreamSummary) => void;
@@ -115,21 +118,35 @@ export function NewStreamDialog({
   const create = useCreateStream(projectId);
   const resources = useResources(projectId);
   const [name, setName] = useState(() =>
-    from ? t("streams.create.fromResourceName", { name: from.name }) : "",
+    from
+      ? t("streams.create.fromResourceName", { name: from.name })
+      : initialTemplate
+        ? t(`streams.create.templates.${initialTemplate}`)
+        : "",
   );
   const [path, setPath] = useState("");
   const [pathEdited, setPathEdited] = useState(false);
   const [pathTaken, setPathTaken] = useState<string>();
-  const [icon, setIcon] = useState<IconKey>(from?.icon ?? "chart");
+  const startSpec = initialTemplate ? STREAM_TEMPLATES[initialTemplate] : undefined;
+  const [icon, setIcon] = useState<IconKey>(from?.icon ?? startSpec?.icon ?? "chart");
   const [iconEdited, setIconEdited] = useState(from?.icon != null);
   const [source, setSource] = useState<Source>(from ? "RESOURCE" : "FIELDS");
-  const [template, setTemplate] = useState<StreamTemplate>("BLANK");
+  const [template, setTemplate] = useState<StreamTemplate>(initialTemplate ?? "BLANK");
   const [resourceId, setResourceId] = useState<string | null>(from?.id ?? null);
   const [mode, setMode] = useState<Mode>("CHANGES");
   const [channel, setChannel] = useState<Channel>("SSE");
-  const [rate, setRate] = useState(1);
-  const [rateUnit, setRateUnit] = useState<RateUnit>("second");
-  const [entities, setEntities] = useState(1);
+  // Rate and entities start as the chosen template's, in the unit that reads best.
+  const [rate, setRate] = useState(() =>
+    !startSpec
+      ? 1
+      : startSpec.eventsPerMinute >= 60
+        ? Math.round(startSpec.eventsPerMinute / 60)
+        : startSpec.eventsPerMinute,
+  );
+  const [rateUnit, setRateUnit] = useState<RateUnit>(
+    startSpec && startSpec.eventsPerMinute < 60 ? "minute" : "second",
+  );
+  const [entities, setEntities] = useState(startSpec?.entityCount ?? 1);
   const [startRunning, setStartRunning] = useState(true);
   const [submitted, setSubmitted] = useState(false);
 

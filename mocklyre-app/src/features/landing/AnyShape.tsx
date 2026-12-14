@@ -20,13 +20,14 @@ import {
 
 import { DOCS_PATH } from "@/lib/links";
 
+import { BandEdge } from "./BandEdge";
 import { FrameLines } from "./FrameLines";
 
 /**
  * Background of the orange band. Fixed in both themes, like the dark band after it: it is a brand
  * moment, not a surface, and the ink text on it keeps its contrast either way.
  */
-export const ANY_SHAPE_COLOR = "#E66933";
+const ANY_SHAPE_COLOR = "#E66933";
 
 /** Ink used on the orange: the brand's darkest tone, never pure black. */
 const INK = "#0E1116";
@@ -67,84 +68,91 @@ export function AnyShape() {
       className="relative overflow-hidden"
       style={{ backgroundColor: ANY_SHAPE_COLOR, color: INK }}
     >
-      {/*
-        The bird, much taller than the section and cut by its edges (the SVG itself does not clip,
-        so the cut is the section's, the same at the top and the bottom), in ink at low opacity so it reads as
-        a watermark behind the text. Its eye takes the same faint ink, with no accent of its own.
-      */}
-      <svg
-        aria-hidden
-        viewBox="0 0 440 430"
-        className="pointer-events-none absolute top-[-45%] left-[-4%] h-[190%] w-auto overflow-visible opacity-[0.09]"
-      >
-        <Bird x={20} y={20} width={400} rotate={-10} eye="currentColor" />
-      </svg>
+      <div className="relative">
+        {/*
+          The bird, much taller than the section and cut by its edges: by the top, and at the bottom
+          by the wave, which covers it. Ink at low opacity, so it reads as a watermark behind the
+          text; its eye takes the same faint ink.
+        */}
+        <svg
+          aria-hidden
+          viewBox="0 0 440 430"
+          className="pointer-events-none absolute top-[-45%] left-[-4%] h-[190%] w-auto overflow-visible opacity-[0.09]"
+        >
+          <Bird x={20} y={20} width={400} rotate={-10} eye="currentColor" />
+        </svg>
 
-      <FrameLines />
-      <div className="relative mx-auto max-w-frame px-4 sm:px-6">
-        <div className="flex flex-col gap-10 py-14 sm:px-8 lg:flex-row lg:items-center lg:gap-16 lg:py-16">
-          <div className="flex flex-col gap-4 lg:flex-[0_1_400px]">
-            <h2
-              id="any-shape-title"
-              className="text-[clamp(34px,3.6vw,48px)] leading-[1.04] font-semibold tracking-[-0.045em] whitespace-pre-line"
+        <FrameLines />
+        <div className="relative mx-auto max-w-frame px-4 sm:px-6">
+          <div className="flex flex-col gap-10 py-14 sm:px-8 lg:flex-row lg:items-center lg:gap-16 lg:py-16">
+            <div className="flex flex-col gap-4 lg:flex-[0_1_400px]">
+              <h2
+                id="any-shape-title"
+                className="text-[clamp(34px,3.6vw,48px)] leading-[1.04] font-semibold tracking-[-0.045em] whitespace-pre-line"
+              >
+                {t("landing.anyShape.title")}
+              </h2>
+              <p className="max-w-[400px] text-[17px] leading-relaxed text-pretty text-[#2A1A12]">
+                {t("landing.anyShape.description")}
+              </p>
+              <a
+                href="#como-funciona"
+                className="group mt-2 inline-flex h-[46px] items-center gap-2.5 self-start rounded-[13px] px-[18px] text-[15px] font-semibold text-[#FBE9DD] transition-transform duration-150 hover:translate-y-0.5"
+                style={{ backgroundColor: INK }}
+              >
+                {t("landing.anyShape.cta")}
+                <IconArrowRight
+                  className="size-4 transition-transform duration-150 group-hover:translate-x-[3px]"
+                  aria-hidden
+                />
+              </a>
+            </div>
+
+            <ul
+              aria-label={t("landing.anyShape.highlights.label")}
+              className="flex flex-1 flex-wrap gap-2.5 lg:justify-end"
             >
-              {t("landing.anyShape.title")}
-            </h2>
-            <p className="max-w-[400px] text-[17px] leading-relaxed text-pretty text-[#2A1A12]">
-              {t("landing.anyShape.description")}
-            </p>
-            <a
-              href="#como-funciona"
-              className="group mt-2 inline-flex h-[46px] items-center gap-2.5 self-start rounded-[13px] px-[18px] text-[15px] font-semibold text-[#FBE9DD] transition-transform duration-150 hover:translate-y-0.5"
-              style={{ backgroundColor: INK }}
-            >
-              {t("landing.anyShape.cta")}
-              <IconArrowRight
-                className="size-4 transition-transform duration-150 group-hover:translate-x-[3px]"
-                aria-hidden
-              />
-            </a>
+              {HIGHLIGHTS.map(({ key, icon: Icon, href }) => {
+                const toDocs = href.startsWith(DOCS_PATH);
+                const className =
+                  "group inline-flex items-center gap-2 rounded-full bg-[#FBE9DD]/85 py-2 pr-3.5 pl-3 text-[15px] font-medium shadow-[0_1px_0_rgb(14_17_22/0.12)] transition-colors duration-200 hover:bg-[#0E1116] hover:text-[#FBE9DD] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E1116]";
+                const content = (
+                  <>
+                    <Icon className="size-[18px] shrink-0" aria-hidden />
+                    {t(`landing.anyShape.highlights.${key}`)}
+                    <IconArrowRight
+                      className={`size-3.5 shrink-0 opacity-60 transition-[transform,opacity] duration-200 group-hover:opacity-100 ${toDocs ? "-rotate-45 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" : "group-hover:translate-x-[3px]"}`}
+                      aria-hidden
+                    />
+                  </>
+                );
+                return (
+                  <li key={key}>
+                    {/*
+                      Soft cream pills that turn ink on hover, the arrow sliding forward: easy to
+                      read on the orange without shouting. The ones that leave for the docs point up.
+                    */}
+                    {toDocs ? (
+                      <Link to={href} className={className}>
+                        {content}
+                      </Link>
+                    ) : (
+                      <a href={href} className={className}>
+                        {content}
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-
-          <ul
-            aria-label={t("landing.anyShape.highlights.label")}
-            className="flex flex-1 flex-wrap gap-2.5 lg:justify-end"
-          >
-            {HIGHLIGHTS.map(({ key, icon: Icon, href }) => {
-              const toDocs = href.startsWith(DOCS_PATH);
-              const className =
-                "group inline-flex items-center gap-2 rounded-full border-[1.5px] border-[#0E1116]/60 py-2 pr-3.5 pl-3 text-[15px] font-medium transition-colors duration-200 hover:border-[#0E1116] hover:bg-[#0E1116] hover:text-[#FBE9DD] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E1116]";
-              const content = (
-                <>
-                  <Icon className="size-[18px] shrink-0" aria-hidden />
-                  {t(`landing.anyShape.highlights.${key}`)}
-                  <IconArrowRight
-                    className={`size-3.5 shrink-0 opacity-60 transition-[transform,opacity] duration-200 group-hover:opacity-100 ${toDocs ? "-rotate-45 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" : "group-hover:translate-x-[3px]"}`}
-                    aria-hidden
-                  />
-                </>
-              );
-              return (
-                <li key={key}>
-                  {/*
-                    Outlined pills that fill with ink on hover, the arrow sliding forward: they
-                    read as links, not tags. The ones that leave for the documentation point up.
-                  */}
-                  {toDocs ? (
-                    <Link to={href} className={className}>
-                      {content}
-                    </Link>
-                  ) : (
-                    <a href={href} className={className}>
-                      {content}
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
         </div>
       </div>
+      {/*
+        The wave into the dark band is part of this section, so the bird runs on under it to the
+        very end of the orange instead of stopping at a straight cut above the wave.
+      */}
+      <BandEdge side="top" />
     </section>
   );
 }

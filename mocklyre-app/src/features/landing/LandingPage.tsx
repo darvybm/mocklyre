@@ -1,4 +1,5 @@
 import foldsDarkUrl from "@/assets/illustrations/pattern-folds-dark.svg";
+import { useLightOnly } from "@/lib/theme";
 
 import { AnyShape } from "./AnyShape";
 import { BandEdge, BAND_COLOR } from "./BandEdge";
@@ -14,8 +15,9 @@ import { RealtimeStream } from "./RealtimeStream";
 import { Takeoff } from "./Takeoff";
 import { UseCases } from "./UseCases";
 
-/** Public home page. */
+/** Public home page, always in the light theme. */
 export function LandingPage() {
+  useLightOnly();
   return (
     <div className="flex min-h-dvh flex-col bg-canvas">
       <LandingHeader />
@@ -28,7 +30,6 @@ export function LandingPage() {
           data-theme scopes the dark tokens to it, so its text and components use their dark
           variants.
         */}
-        <BandEdge side="top" />
         <section
           id="como-funciona"
           data-theme="dark"
