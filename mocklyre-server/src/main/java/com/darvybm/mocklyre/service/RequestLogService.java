@@ -49,7 +49,7 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class RequestLogService {
 
-  /** Requests kept per project; older ones are dropped as new ones arrive. */
+  /** Requests kept per project; older ones are dropped a few seconds after new ones arrive. */
   static final int KEEP = 500;
 
   /** Requests older than this are dropped too. */
@@ -75,10 +75,11 @@ public class RequestLogService {
   private final EndpointUsageStore usage;
   private final Clock clock;
 
-  /** Stores the request, drops the ones beyond the limits and pushes it to open inspectors. */
+  /** Stores the request and pushes it to open inspectors. */
   @Transactional
   public void record(MockRequestHandledEvent event) {
-    Project project = projects.findById(event.projectId()).orElse(null);
+    // Held until this is saved, so a project deleted meanwhile is found gone now, not when saving.
+    Project project = projects.holdId(event.projectId()).flatMap(projects::findById).orElse(null);
     if (project == null) {
       return;
     }
@@ -124,7 +125,6 @@ public class RequestLogService {
                 .durationMs(event.durationMs())
                 .handledAt(event.handledAt())
                 .build());
-    logs.prune(project.getId(), clock.instant().minus(RETENTION), KEEP);
     if (endpoint != null) {
       usage.count(
           project.getId(),
@@ -137,6 +137,12 @@ public class RequestLogService {
 
     RequestLogSummaryResponse summary = summary(log);
     afterCommit(() -> stream.publish(project.getId(), summary));
+  }
+
+  /** Drops the project's requests beyond the limits (see {@link RequestLogSweeper}). */
+  @Transactional
+  public void prune(UUID projectId) {
+    logs.prune(projectId, clock.instant().minus(RETENTION), KEEP);
   }
 
   /** The project's latest requests that match the filter, newest first. */

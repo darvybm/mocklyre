@@ -1,5 +1,6 @@
 package com.darvybm.mocklyre.engine;
 
+import com.darvybm.mocklyre.dto.request.ResponseSource;
 import com.darvybm.mocklyre.engine.Resolution.ProjectContext;
 import com.darvybm.mocklyre.engine.Resolution.ResponsePlan;
 import com.darvybm.mocklyre.engine.Resolution.ScenarioEffect;
@@ -8,10 +9,13 @@ import com.darvybm.mocklyre.scenario.ScenarioLookup;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -27,8 +31,12 @@ public class MockEngine {
   /** How long a request that times out in a scenario waits before its 504. */
   static final Duration TIMEOUT = Duration.ofSeconds(8);
 
+  /** Times a change is tried when the database refuses it. */
+  private static final int CHANGE_ATTEMPTS = 3;
+
   private final MockResolver resolver;
   private final ResourceEngine resourceEngine;
+  private final WriteSlots slots;
   private final EngineErrors errors;
   private final CorsSupport cors;
   private final Sleeper sleeper;
@@ -105,7 +113,10 @@ public class MockEngine {
                     "Simulated failure",
                     call.project().errorFormat(),
                     instance)
-                : resourceEngine.handle(call, request, instance);
+                : call.operation().changesRecords()
+                    ? change(
+                        call.resourceId(), () -> resourceEngine.handle(call, request, instance))
+                    : resourceEngine.handle(call, request, instance);
         yield withCors(
             call.project(),
             request,
@@ -136,7 +147,7 @@ public class MockEngine {
           plan.failureStatus(), "Simulated failure", respond.project().errorFormat(), instance);
     }
     if (plan.source() != null) {
-      EngineResponse answered = resourceEngine.fromSource(respond.project(), plan, instance);
+      EngineResponse answered = fromSource(respond.project(), plan, instance);
       if (answered.status() < 400) {
         plan.headers().forEach(answered.headers()::set);
       }
@@ -153,6 +164,34 @@ public class MockEngine {
             ? new byte[0]
             : plan.body().getBytes(StandardCharsets.UTF_8);
     return new EngineResponse(plan.status(), headers, body);
+  }
+
+  /** A response that takes its data from a resource; one that changes it waits for its slot. */
+  private EngineResponse fromSource(ProjectContext project, ResponsePlan plan, String instance) {
+    ResponseSource source = Objects.requireNonNull(plan.source()).source();
+    UUID resourceId =
+        source.action().changesRecords()
+            ? resourceEngine.resourceAt(project.projectId(), source.resourcePath())
+            : null;
+    return resourceId == null
+        ? resourceEngine.fromSource(project, plan, instance)
+        : change(resourceId, () -> resourceEngine.fromSource(project, plan, instance));
+  }
+
+  /**
+   * Changes a resource's records. The database may still refuse an id someone else has just saved;
+   * the call left nothing behind, so it is answered again, now with that record there.
+   */
+  private EngineResponse change(UUID resourceId, Supplier<EngineResponse> call) {
+    for (int attempt = 1; ; attempt++) {
+      try {
+        return slots.run(resourceId, call);
+      } catch (DataIntegrityViolationException e) {
+        if (attempt == CHANGE_ATTEMPTS) {
+          throw e;
+        }
+      }
+    }
   }
 
   private EngineResponse withCors(

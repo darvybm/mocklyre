@@ -27,7 +27,6 @@ import com.darvybm.mocklyre.portability.PortableText.Read;
 import com.darvybm.mocklyre.portability.ProjectExporter.Exported;
 import com.darvybm.mocklyre.portability.ProjectExporter.Session;
 import com.darvybm.mocklyre.portability.ProjectImporter.Planned;
-import com.darvybm.mocklyre.repository.ProjectRepository;
 import com.darvybm.mocklyre.service.ProjectService;
 import com.darvybm.mocklyre.service.StreamService;
 import java.io.IOException;
@@ -38,7 +37,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -65,7 +63,6 @@ public class PortabilityService {
   static final String SETTINGS_KEY = "project:settings";
 
   private final ProjectService projectService;
-  private final ProjectRepository projects;
   private final StreamService streamService;
   private final ProjectExporter exporter;
   private final ProjectImporter importer;
@@ -395,15 +392,7 @@ public class PortabilityService {
       return new ImportResponse(
           parsed.format(), parsed.source(), projectName, items, parsed.warnings(), null);
     }
-    String finalName = freeName(projectName, owner);
-    ProjectResponse created =
-        projectService.create(
-            new ProjectRequest(
-                finalName,
-                spec == null ? null : optionalText(spec, "description"),
-                spec == null ? null : colorOf(spec),
-                spec == null ? null : optionalText(spec, "icon")),
-            owner);
+    ProjectResponse created = createNamed(projectName, spec, owner);
     List<PortableWarning> warnings = new ArrayList<>(parsed.warnings());
     if (spec != null && spec.path("settings").isObject()) {
       applySettings(created.id(), spec, owner, warnings);
@@ -413,23 +402,21 @@ public class PortabilityService {
     return new ImportResponse(
         parsed.format(),
         parsed.source(),
-        finalName,
+        created.name(),
         planned.stream().map(Planned::item).toList(),
         warnings,
         created.id());
   }
 
-  /** A project name its owner has not used yet: "Pokédex" gives "Pokédex (2)". */
-  private String freeName(String name, User owner) {
-    Set<String> taken = new HashSet<>();
-    projects
-        .findAllByOwnerId(owner.getId())
-        .forEach(project -> taken.add(project.getName().toLowerCase(Locale.ROOT)));
-    String candidate = name;
-    for (int n = 2; taken.contains(candidate.toLowerCase(Locale.ROOT)); n++) {
-      candidate = name + " (" + n + ")";
-    }
-    return candidate;
+  /** The project of an import, with a name its owner has not used yet. */
+  private ProjectResponse createNamed(String name, @Nullable ObjectNode spec, User owner) {
+    return projectService.createWithFreeName(
+        new ProjectRequest(
+            name,
+            spec == null ? null : optionalText(spec, "description"),
+            spec == null ? null : colorOf(spec),
+            spec == null ? null : optionalText(spec, "icon")),
+        owner);
   }
 
   /** Applies the document's settings; when they cannot be, says why and goes on. */

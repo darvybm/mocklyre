@@ -1,6 +1,7 @@
 package com.darvybm.mocklyre.service;
 
 import com.darvybm.mocklyre.engine.MockRequestHandledEvent;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Component;
 public class RequestLogRecorder {
 
   private final RequestLogService service;
+  private final RequestLogSweeper sweeper;
 
   @Value("${mocklyre.inspector.async:true}")
   private boolean async;
@@ -37,6 +39,7 @@ public class RequestLogRecorder {
   private void record(MockRequestHandledEvent event) {
     try {
       service.record(event);
+      sweeper.recorded(Objects.requireNonNull(event.projectId()));
     } catch (RuntimeException e) {
       log.warn("Could not record a request of project {}", event.projectId(), e);
     }

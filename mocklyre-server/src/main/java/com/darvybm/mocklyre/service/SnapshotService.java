@@ -104,6 +104,7 @@ public class SnapshotService {
   private final MockResourceRepository resources;
   private final ProjectRepository projects;
   private final ResourceData data;
+  private final RecordLocks locks;
   private final ProjectService projectService;
   private final NamedParameterJdbcTemplate jdbc;
   private final JsonMapper jsonMapper;
@@ -205,6 +206,10 @@ public class SnapshotService {
     Backup backup = backup(projectId, SnapshotAction.RESTORE, snapshot.getName());
     int restored = 0;
     for (SavedResource saved : saved(snapshot.getId())) {
+      if (saved.partial()) {
+        // Putting records back adds them to the list as it is; a whole list takes its place.
+        resources.findIdByPath(projectId, saved.basePath()).ifPresent(locks::all);
+      }
       Optional<MockResource> target =
           resources.findByProjectIdAndBasePath(projectId, saved.basePath());
       if (target.isEmpty()) {

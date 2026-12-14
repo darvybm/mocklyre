@@ -227,7 +227,7 @@ export const resourceHandlers = [
       return conflict(`A resource already uses ${basePath}`);
     }
     const fields = body.fields ?? [];
-    const records = body.records?.length
+    const records = body.records
       ? body.records
       : generateRecords(fields, GENERATED_RECORDS, idsIn(project.id), project.settings.dataLocale);
     const now = nowIso();

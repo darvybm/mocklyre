@@ -52,6 +52,7 @@ public class ResourceService {
 
   private final MockResourceRepository resources;
   private final ResourceData data;
+  private final RecordLocks locks;
   private final RecordGenerator generator;
   private final ProjectService projectService;
   private final Clock clock;
@@ -105,7 +106,7 @@ public class ResourceService {
 
     List<ResourceFieldDto> fields = request.fields();
     List<Map<String, Object>> records =
-        request.records() == null || request.records().isEmpty()
+        request.records() == null
             ? generator.generate(
                 fields,
                 GENERATED_RECORDS,
@@ -124,7 +125,7 @@ public class ResourceService {
   @Transactional
   public ResourceDetailResponse update(
       UUID projectId, UUID id, ResourceRequest request, User owner) {
-    MockResource resource = owned(projectId, id, owner);
+    MockResource resource = ownedToChangeAll(projectId, id, owner);
     Project project = projectService.getOwnedProject(projectId, owner);
     if (resources.existsByProjectIdAndBasePathAndIdNot(projectId, request.basePath(), id)) {
       throw new ConflictException("A resource already uses " + request.basePath());
@@ -203,6 +204,26 @@ public class ResourceService {
     projectService.getOwnedProject(projectId, owner);
     return resources
         .findByIdAndProjectId(id, projectId)
+        .orElseThrow(() -> ResourceNotFoundException.of("Resource", id));
+  }
+
+  /** The same, to change single records of it (see {@link RecordLocks#one}). */
+  public MockResource ownedToChangeOne(UUID projectId, UUID id, User owner) {
+    projectService.getOwnedProject(projectId, owner);
+    locks.one(id);
+    return locked(projectId, id);
+  }
+
+  /** The same, to go through its records while they stay still (see {@link RecordLocks#all}). */
+  public MockResource ownedToChangeAll(UUID projectId, UUID id, User owner) {
+    projectService.getOwnedProject(projectId, owner);
+    locks.all(id);
+    return locked(projectId, id);
+  }
+
+  private MockResource locked(UUID projectId, UUID id) {
+    return resources
+        .findLockedByIdAndProjectId(id, projectId)
         .orElseThrow(() -> ResourceNotFoundException.of("Resource", id));
   }
 

@@ -25,4 +25,9 @@ public enum ResourceOperation {
   public boolean onRecord() {
     return onRecord;
   }
+
+  /** Whether the route changes the records, rather than only reading them. */
+  public boolean changesRecords() {
+    return this != LIST && this != GET;
+  }
 }
