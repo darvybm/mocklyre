@@ -22,7 +22,14 @@ import { InDevelopment } from "@/features/landing/InDevelopment";
 import { ApiError, NETWORK_ERROR } from "@/lib/api/api-error";
 import { cn } from "@/lib/cn";
 
-import { useCreateProject, useUpdateProject, type ProjectSummary } from "./api";
+import {
+  useCreateFromTemplate,
+  useCreateProject,
+  useProjectTemplates,
+  useUpdateProject,
+  type ProjectSummary,
+  type TemplateSummary,
+} from "./api";
 import { ColorPicker, IconPicker } from "./AppearancePickers";
 import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
@@ -39,6 +46,7 @@ import {
   type ProjectColor,
   type ProjectIconKey,
 } from "./project-visuals";
+import { TemplatePicker } from "./TemplatePicker";
 
 const MAX_LENGTHS: Record<keyof ProjectValues, number> = {
   name: PROJECT_NAME_MAX_LENGTH,
@@ -47,9 +55,11 @@ const MAX_LENGTHS: Record<keyof ProjectValues, number> = {
 
 const STARTS = [
   { key: "blank", icon: IconStartBlank, available: true },
-  { key: "template", icon: IconStartTemplate, available: false },
+  { key: "template", icon: IconStartTemplate, available: true },
   { key: "import", icon: IconStartImport, available: false },
 ] as const;
+
+type Start = "blank" | "template";
 
 /** Characters used against the limit, shown next to a label. */
 function Counter({ value, max }: { value: string; max: number }) {
@@ -145,8 +155,8 @@ function FolderPreview({
 
 /**
  * Content of the project dialog, to create a project or edit one: name, description, color and
- * icon beside a live preview of its folder. Creating also asks how to start (blank for now) and
- * opens the project; the advanced settings live in its Configuration page.
+ * icon beside a live preview of its folder. Creating also asks how to start, blank or from a
+ * template, and opens the project; the advanced settings live in its Configuration page.
  */
 export function ProjectFormDialog({
   project,
@@ -161,7 +171,15 @@ export function ProjectFormDialog({
   const navigate = useNavigate();
   const create = useCreateProject();
   const update = useUpdateProject(project?.id ?? "");
+  const [start, setStart] = useState<Start>("blank");
+  const fromTemplate = useCreateFromTemplate();
+  const templates = useProjectTemplates(!project && start === "template");
+  const [pickedTemplate, setPickedTemplate] = useState<TemplateSummary | undefined>();
+  const template = pickedTemplate ?? templates.data?.[0];
+  const [templateValues, setTemplateValues] = useState<Record<string, string>>({});
+  const usingTemplate = !project && start === "template";
   const mutation = project ? update : create;
+  const pending = usingTemplate ? fromTemplate.isPending : mutation.isPending;
   const copy = project ? "edit" : "create";
   const form = useForm<ProjectValues>({
     resolver: zodResolver(projectSchema),
@@ -178,6 +196,23 @@ export function ProjectFormDialog({
   );
   const color = pickedColor ?? colorFromName(name.trim() || t("projects.create.previewName"));
   const [icon, setIcon] = useState<ProjectIconKey>(project ? iconKeyFor(project) : "folder");
+
+  const onSubmitTemplate = () => {
+    if (!template) {
+      return;
+    }
+    fromTemplate.mutate(
+      { id: template.id, variables: templateValues },
+      {
+        onSuccess: (created) => {
+          toast.success(t("projects.create.created"), created.projectName ?? template.title);
+          if (created.projectId) {
+            void navigate(`/app/projects/${created.projectId}`);
+          }
+        },
+      },
+    );
+  };
 
   const onSubmit = form.handleSubmit((values) => {
     mutation.mutate(
@@ -226,7 +261,7 @@ export function ProjectFormDialog({
   };
 
   // Errors that belong to no field (network, server) show above the form.
-  const error = mutation.error;
+  const error = usingTemplate ? fromTemplate.error : mutation.error;
   const generalError =
     error instanceof ApiError && error.status !== 409 && error.fieldErrors.length === 0
       ? error.is(NETWORK_ERROR)
@@ -242,7 +277,14 @@ export function ProjectFormDialog({
           <form
             id="project-form"
             noValidate
-            onSubmit={(event) => void onSubmit(event)}
+            onSubmit={(event) => {
+              if (usingTemplate) {
+                event.preventDefault();
+                onSubmitTemplate();
+              } else {
+                void onSubmit(event);
+              }
+            }}
             className="flex flex-col gap-4 p-6"
           >
             <div className="flex items-start justify-between gap-4">
@@ -268,35 +310,36 @@ export function ProjectFormDialog({
               <fieldset className="flex flex-col gap-2">
                 <legend className="mb-2 text-sm font-medium">{t("projects.create.start")}</legend>
                 <div className="flex flex-wrap gap-2">
-                  {STARTS.map((start) => {
-                    const Icon = start.icon;
+                  {STARTS.map((option) => {
+                    const Icon = option.icon;
+                    const selected = option.available && option.key === start;
                     return (
                       <label
-                        key={start.key}
+                        key={option.key}
                         className={cn(
                           "flex h-10 items-center gap-2 rounded-xl border px-3 text-sm transition-colors",
-                          start.available
-                            ? "border-brand bg-brand-soft/40 font-medium text-fg has-focus-visible:outline-2 has-focus-visible:outline-brand"
-                            : "cursor-not-allowed border-line text-fg-subtle",
+                          !option.available
+                            ? "cursor-not-allowed border-line text-fg-subtle"
+                            : selected
+                              ? "border-brand bg-brand-soft/40 font-medium text-fg has-focus-visible:outline-2 has-focus-visible:outline-brand"
+                              : "cursor-pointer border-line text-fg-muted hover:border-line-strong has-focus-visible:outline-2 has-focus-visible:outline-brand",
                         )}
                       >
                         <input
                           type="radio"
                           name="project-start"
-                          value={start.key}
-                          defaultChecked={start.available}
-                          disabled={!start.available}
+                          value={option.key}
+                          checked={selected}
+                          onChange={() => option.available && setStart(option.key)}
+                          disabled={!option.available}
                           className="sr-only"
                         />
                         <Icon
-                          className={cn(
-                            "size-[18px]",
-                            start.available ? "text-brand" : "opacity-70",
-                          )}
+                          className={cn("size-[18px]", selected ? "text-brand" : "opacity-70")}
                           aria-hidden
                         />
-                        {t(`projects.create.starts.${start.key}`)}
-                        {!start.available && <InDevelopment />}
+                        {t(`projects.create.starts.${option.key}`)}
+                        {!option.available && <InDevelopment />}
                       </label>
                     );
                   })}
@@ -304,49 +347,68 @@ export function ProjectFormDialog({
               </fieldset>
             )}
 
-            <Field
-              label={t("projects.create.name")}
-              labelAside={<Counter value={name} max={PROJECT_NAME_MAX_LENGTH} />}
-              error={fieldError("name")}
-            >
-              {(control) => (
-                <Input
-                  {...control}
-                  {...form.register("name")}
-                  placeholder={t("projects.create.namePlaceholder")}
-                  autoComplete="off"
-                  className="h-11 rounded-xl"
-                />
-              )}
-            </Field>
-            <Field
-              label={t("projects.create.descriptionLabel")}
-              labelAside={
-                <span className="flex items-center gap-2">
-                  <span className="text-xs text-fg-subtle">{t("projects.create.optional")}</span>
-                  <Counter value={description} max={PROJECT_DESCRIPTION_MAX_LENGTH} />
-                </span>
-              }
-              error={fieldError("description")}
-            >
-              {(control) => (
-                <Textarea
-                  {...control}
-                  {...form.register("description")}
-                  rows={2}
-                  placeholder={t("projects.create.descriptionPlaceholder")}
-                  className="rounded-xl"
-                />
-              )}
-            </Field>
-            <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <ColorPicker value={color} onChange={setPickedColor} name="project-color" />
+            {usingTemplate ? (
+              <TemplatePicker
+                templates={templates.data}
+                loading={templates.isPending}
+                failed={templates.isError}
+                selected={template}
+                onSelect={(next) => {
+                  setPickedTemplate(next);
+                  setTemplateValues({});
+                }}
+                values={templateValues}
+                onValuesChange={setTemplateValues}
+              />
+            ) : (
+              <>
+                <Field
+                  label={t("projects.create.name")}
+                  labelAside={<Counter value={name} max={PROJECT_NAME_MAX_LENGTH} />}
+                  error={fieldError("name")}
+                >
+                  {(control) => (
+                    <Input
+                      {...control}
+                      {...form.register("name")}
+                      placeholder={t("projects.create.namePlaceholder")}
+                      autoComplete="off"
+                      className="h-11 rounded-xl"
+                    />
+                  )}
+                </Field>
+                <Field
+                  label={t("projects.create.descriptionLabel")}
+                  labelAside={
+                    <span className="flex items-center gap-2">
+                      <span className="text-xs text-fg-subtle">
+                        {t("projects.create.optional")}
+                      </span>
+                      <Counter value={description} max={PROJECT_DESCRIPTION_MAX_LENGTH} />
+                    </span>
+                  }
+                  error={fieldError("description")}
+                >
+                  {(control) => (
+                    <Textarea
+                      {...control}
+                      {...form.register("description")}
+                      rows={2}
+                      placeholder={t("projects.create.descriptionPlaceholder")}
+                      className="rounded-xl"
+                    />
+                  )}
+                </Field>
+                <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto]">
+                  <ColorPicker value={color} onChange={setPickedColor} name="project-color" />
 
-              <div className="flex flex-col gap-2">
-                <span className="mb-2 text-sm font-medium">{t("projects.create.icon")}</span>
-                <IconPicker value={icon} color={color} onChange={setIcon} name="project-icon" />
-              </div>
-            </div>
+                  <div className="flex flex-col gap-2">
+                    <span className="mb-2 text-sm font-medium">{t("projects.create.icon")}</span>
+                    <IconPicker value={icon} color={color} onChange={setIcon} name="project-icon" />
+                  </div>
+                </div>
+              </>
+            )}
           </form>
 
           {/* Live preview of the folder, on the dot grid of the landing. */}
@@ -363,8 +425,8 @@ export function ProjectFormDialog({
             </DialogPrimitive.Close>
             <div className="relative flex w-full flex-col items-center gap-4">
               <FolderPreview
-                name={name}
-                description={description}
+                name={usingTemplate ? (template?.title ?? "") : name}
+                description={usingTemplate ? (template?.description ?? "") : description}
                 color={color}
                 icon={icon}
                 publicId={project?.publicId}
@@ -388,7 +450,7 @@ export function ProjectFormDialog({
             <button
               type="submit"
               form="project-form"
-              disabled={mutation.isPending}
+              disabled={pending || (usingTemplate && !template)}
               className="group inline-flex h-10 items-center gap-2 rounded-xl bg-brand pr-2 pl-4 text-sm font-semibold whitespace-nowrap text-brand-fg transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               {!project && (
@@ -397,7 +459,7 @@ export function ProjectFormDialog({
                   aria-hidden
                 />
               )}
-              {mutation.isPending ? t(`projects.${copy}.saving`) : t(`projects.${copy}.submit`)}
+              {pending ? t(`projects.${copy}.saving`) : t(`projects.${copy}.submit`)}
               <span className="rounded-md bg-white/20 px-1.5 py-0.5 font-mono text-[10px]">
                 Enter
               </span>

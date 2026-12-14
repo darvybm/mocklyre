@@ -82,7 +82,44 @@ function validateProject(body: ProjectRequest) {
     .response();
 }
 
-function nameTaken(user: StoredUser, name: string, exceptId?: string) {
+/** A new project of the user, with the default settings, as the server creates it. */
+export function newProject(
+  user: StoredUser,
+  fields: Pick<StoredProject, "name" | "description" | "color" | "icon">,
+): StoredProject {
+  const timestamp = nowIso();
+  return {
+    id: newId(),
+    ownerId: user.id,
+    ...fields,
+    publicId: randomPublicId(),
+    settings: {
+      paginationStyle: "PAGE",
+      responseEnvelope: "NONE",
+      namingConvention: "CAMEL_CASE",
+      errorFormat: "PROBLEM_DETAILS",
+      corsEnabled: true,
+      allowedOrigins: [],
+      defaultDelayMs: 0,
+      autoSnapshots: true,
+      autoSnapshotsKeep: 10,
+      dataLocale: "ES_MX",
+    },
+    auth: {
+      type: "NONE",
+      apiKeyHeader: null,
+      apiKeyConfigured: false,
+      jwtSecretConfigured: false,
+      basicUsername: null,
+      basicPasswordConfigured: false,
+    },
+    endpointCount: 0,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+}
+
+export function nameTaken(user: StoredUser, name: string, exceptId?: string) {
   return db.state.projects.some(
     (project) =>
       project.ownerId === user.id &&
@@ -129,39 +166,12 @@ export const projectHandlers = [
       return conflict(`A project named '${name}' already exists`);
     }
 
-    const timestamp = nowIso();
-    const project: StoredProject = {
-      id: newId(),
-      ownerId: user.id,
+    const project = newProject(user, {
       name,
       description: body.description?.trim() || null,
       color: colorOf(body.color),
       icon: iconOf(body.icon),
-      publicId: randomPublicId(),
-      settings: {
-        paginationStyle: "PAGE",
-        responseEnvelope: "NONE",
-        namingConvention: "CAMEL_CASE",
-        errorFormat: "PROBLEM_DETAILS",
-        corsEnabled: true,
-        allowedOrigins: [],
-        defaultDelayMs: 0,
-        autoSnapshots: true,
-        autoSnapshotsKeep: 10,
-        dataLocale: "ES_MX",
-      },
-      auth: {
-        type: "NONE",
-        apiKeyHeader: null,
-        apiKeyConfigured: false,
-        jwtSecretConfigured: false,
-        basicUsername: null,
-        basicPasswordConfigured: false,
-      },
-      endpointCount: 0,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    };
+    });
     db.state.projects.push(project);
     db.commit();
     return HttpResponse.json(toProject(project), {

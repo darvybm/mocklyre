@@ -156,3 +156,30 @@ export function useEndpointMethods(projectId: string, enabled: boolean) {
 export function mockBaseUrl(publicId: string): string {
   return `${globalThis.location.origin}/m/${publicId}`;
 }
+
+export type TemplateSummary = Schemas["TemplateSummary"];
+
+/** The project templates that come with Mocklyre, fetched once the dialog asks for them. */
+export function useProjectTemplates(enabled: boolean) {
+  return useQuery({
+    queryKey: ["templates", "project"] as const,
+    queryFn: () => request(api.GET("/api/templates", { params: { query: { kind: "project" } } })),
+    enabled,
+    staleTime: Infinity,
+  });
+}
+
+/** Creates a project from a template, with the values it asks for, and refreshes the list. */
+export function useCreateFromTemplate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, variables }: { id: string; variables: Record<string, string> }) =>
+      request(
+        api.POST("/api/templates/{templateId}/projects", {
+          params: { path: { templateId: id } },
+          body: { variables },
+        }),
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: projectKeys.list() }),
+  });
+}
