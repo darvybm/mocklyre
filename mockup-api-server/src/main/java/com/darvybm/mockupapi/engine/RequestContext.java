@@ -3,8 +3,6 @@ package com.darvybm.mockupapi.engine;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -16,8 +14,6 @@ import tools.jackson.databind.json.JsonMapper;
 public final class RequestContext {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
-  private static final Pattern JSON_PATH_TOKEN =
-      Pattern.compile("\\.([A-Za-z_][A-Za-z0-9_-]*)|\\[(\\d+)]");
 
   private final IncomingRequest request;
   private final Map<String, String> pathParams;
@@ -55,30 +51,7 @@ public final class RequestContext {
    * null}.
    */
   public String bodyValue(String jsonPath) {
-    Optional<JsonNode> root = jsonBody();
-    if (root.isEmpty() || !jsonPath.startsWith("$")) {
-      return null;
-    }
-    JsonNode node = root.get();
-    Matcher token = JSON_PATH_TOKEN.matcher(jsonPath);
-    int position = 1;
-    while (position < jsonPath.length()) {
-      if (!token.find(position) || token.start() != position) {
-        return null;
-      }
-      node =
-          token.group(1) != null
-              ? node.get(token.group(1))
-              : node.get(Integer.parseInt(token.group(2)));
-      if (node == null || node.isMissingNode()) {
-        return null;
-      }
-      position = token.end();
-    }
-    if (node.isNull()) {
-      return null;
-    }
-    return node.isValueNode() ? node.asString() : node.toString();
+    return JsonPaths.valueAt(jsonBody().orElse(null), jsonPath);
   }
 
   private Optional<JsonNode> jsonBody() {

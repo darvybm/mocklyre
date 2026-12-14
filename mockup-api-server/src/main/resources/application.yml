@@ -62,6 +62,10 @@ mockupapi:
     bootstrap-enabled: true
   sample-data:
     enabled: false
+  webhooks:
+    # Webhooks may reach localhost and private networks, where the app being built usually runs.
+    # Set MOCKUPAPI_WEBHOOKS_ALLOW_PRIVATE_TARGETS=false on a public instance, such as a demo.
+    allow-private-targets: true
 
 ---
 # Local development: PostgreSQL from compose.yaml (started by Spring Boot) and sample data.

@@ -3,6 +3,8 @@ package com.darvybm.mockupapi.config;
 import com.darvybm.mockupapi.dto.request.ProfileUpdateRequest;
 import com.darvybm.mockupapi.dto.response.UserResponse;
 import com.darvybm.mockupapi.dto.stream.StreamEmitter;
+import com.darvybm.mockupapi.dto.webhook.WebhookTrigger;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.media.Schema;
 import java.lang.reflect.RecordComponent;
@@ -36,11 +38,15 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
   private static final String NULL_TYPE = "null";
 
   /**
-   * Response records by simple name, which is also the name of their OpenAPI schema; with them the
-   * parts of a stream's definition, which responses return whole and requests send whole.
+   * Response records by the name of their OpenAPI schema (their simple name unless {@code @Schema}
+   * names it); with them the parts of a stream's definition and of a webhook, which responses
+   * return whole and requests send whole.
    */
   private final Map<String, Class<?>> responseTypes =
-      findRecords(UserResponse.class.getPackageName(), StreamEmitter.class.getPackageName());
+      findRecords(
+          UserResponse.class.getPackageName(),
+          StreamEmitter.class.getPackageName(),
+          WebhookTrigger.class.getPackageName());
 
   /** Request records by simple name. */
   private final Map<String, Class<?>> requestTypes =
@@ -56,6 +62,7 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
         .getSchemas()
         .forEach((name, schema) -> {
           integerEnums(schema);
+          unionOnly(schema);
           responseType(name).ifPresent(type -> describe(schema, type));
           Class<?> request = requestTypes.get(name);
           if (request != null) {
@@ -88,15 +95,32 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
     }
   }
 
+  /**
+   * A union named by a property each variant fixes, such as a trigger's {@code kind}, is its
+   * variants alone: without a mapping, the discriminator would make clients expect the variants'
+   * schema names in that property.
+   */
+  private static void unionOnly(Schema<?> schema) {
+    if (schema.getOneOf() != null
+        && schema.getDiscriminator() != null
+        && (schema.getDiscriminator().getMapping() == null
+            || schema.getDiscriminator().getMapping().isEmpty())) {
+      schema.setDiscriminator(null);
+      schema.setProperties(null);
+      schema.setRequired(null);
+    }
+  }
+
   private static void allowNullWhereNullable(Schema<?> schema, Class<?> type) {
     Map<String, Schema> properties = schema.getProperties();
     if (properties == null) {
       return;
     }
     for (RecordComponent component : type.getRecordComponents()) {
-      Schema<?> property = properties.get(component.getName());
+      String name = wireName(component);
+      Schema<?> property = properties.get(name);
       if (property != null && component.getAnnotatedType().isAnnotationPresent(Nullable.class)) {
-        properties.put(component.getName(), allowNull(property));
+        properties.put(name, allowNull(property));
       }
     }
   }
@@ -122,13 +146,14 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
     }
     List<String> required = new ArrayList<>();
     for (RecordComponent component : type.getRecordComponents()) {
-      Schema<?> property = properties.get(component.getName());
+      String name = wireName(component);
+      Schema<?> property = properties.get(name);
       if (property == null) {
         continue;
       }
-      required.add(component.getName());
+      required.add(name);
       if (component.getAnnotatedType().isAnnotationPresent(Nullable.class)) {
-        properties.put(component.getName(), allowNull(property));
+        properties.put(name, allowNull(property));
       }
     }
     schema.setRequired(required);
@@ -160,6 +185,15 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
     return property;
   }
 
+  /** The name a component is written with: its own, unless {@code @JsonProperty} renames it. */
+  private static String wireName(RecordComponent component) {
+    JsonProperty renamed = component.getAnnotation(JsonProperty.class);
+    if (renamed == null && component.getAccessor() != null) {
+      renamed = component.getAccessor().getAnnotation(JsonProperty.class);
+    }
+    return renamed != null && !renamed.value().isEmpty() ? renamed.value() : component.getName();
+  }
+
   private static Schema<?> nullSchema() {
     Schema<Object> schema = new Schema<>();
     schema.setTypes(Set.of(NULL_TYPE));
@@ -178,7 +212,10 @@ public class ResponseSchemaCustomizer implements OpenApiCustomizer {
         String className = candidate.getBeanClassName();
         if (className != null) {
           Class<?> type = ClassUtils.resolveClassName(className, classLoader);
-          types.put(type.getSimpleName(), type);
+          io.swagger.v3.oas.annotations.media.Schema named =
+              type.getAnnotation(io.swagger.v3.oas.annotations.media.Schema.class);
+          types.put(
+              named != null && !named.name().isBlank() ? named.name() : type.getSimpleName(), type);
         }
       }
     }

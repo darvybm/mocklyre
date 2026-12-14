@@ -78,6 +78,9 @@ public class StreamHub {
   private final Map<String, UUID> publicIds = new ConcurrentHashMap<>();
   private final Map<UUID, Set<MonitorSession>> projectMonitors = new ConcurrentHashMap<>();
 
+  /** What hears each stream's events besides its clients, such as webhooks, by stream and key. */
+  private final Map<UUID, Map<UUID, StreamTap>> taps = new ConcurrentHashMap<>();
+
   private record Routes(String publicId, Map<String, LiveStream> byPath) {}
 
   public StreamHub(
@@ -236,6 +239,41 @@ public class StreamHub {
       tick.cancel(false);
     }
     stream.stop(reason);
+  }
+
+  // ------------------------------------------------------------------ taps
+
+  /** Lets a tap hear a stream's events, under a key to take it away with. */
+  public void tap(UUID streamId, UUID key, StreamTap tap) {
+    taps.computeIfAbsent(streamId, id -> new ConcurrentHashMap<>()).put(key, tap);
+  }
+
+  public void untap(UUID streamId, UUID key) {
+    taps.computeIfPresent(
+        streamId,
+        (id, own) -> {
+          own.remove(key);
+          return own.isEmpty() ? null : own;
+        });
+  }
+
+  boolean tapped(UUID streamId) {
+    return taps.containsKey(streamId);
+  }
+
+  /** Hands an event to the stream's taps; one that fails does not keep it from the others. */
+  void toTaps(UUID streamId, Map<String, Object> event, @Nullable String type) {
+    Map<UUID, StreamTap> own = taps.get(streamId);
+    if (own == null) {
+      return;
+    }
+    for (StreamTap tap : own.values()) {
+      try {
+        tap.sent(event, type);
+      } catch (RuntimeException e) {
+        log.warn("A tap of stream {} failed", streamId, e);
+      }
+    }
   }
 
   // ------------------------------------------------------------------ finding streams

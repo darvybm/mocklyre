@@ -166,6 +166,8 @@ export function useWebhookDelivery(projectId: string, id: string, deliveryId: st
           params: { path: { projectId, id, deliveryId: deliveryId ?? "" } },
         }),
       ),
+    // An attempt waiting to be retried ends once the next one is made.
+    refetchInterval: (query) => (query.state.data?.outcome === "RETRYING" ? 3000 : false),
   });
 }
 

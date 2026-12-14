@@ -396,12 +396,17 @@ function ResourceEditor({ resource, projectId }: { resource: ResourceDetail; pro
                     },
                     onError: (failure) => {
                       setConfirming(false);
+                      const streams = failure instanceof ApiError ? failure.readers.join(", ") : "";
+                      const webhooks =
+                        failure instanceof ApiError ? failure.listeners.join(", ") : "";
                       toast.error(
-                        failure instanceof ApiError && failure.readers.length > 0
-                          ? t("resources.detail.readByStreams", {
-                              streams: failure.readers.join(", "),
-                            })
-                          : t("errors.unexpected"),
+                        streams && webhooks
+                          ? t("resources.detail.readByStreamsAndWebhooks", { streams, webhooks })
+                          : streams
+                            ? t("resources.detail.readByStreams", { streams })
+                            : webhooks
+                              ? t("resources.detail.usedByWebhooks", { webhooks })
+                              : t("errors.unexpected"),
                       );
                     },
                   })
