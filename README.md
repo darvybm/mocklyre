@@ -6,14 +6,14 @@
 </p>
 
 <p align="center">
-  Open source platform to build mock REST APIs: realistic data, response rules and a contract that
-  looks like your real backend, ready while the real one is being built.
+  Self-hosted platform to simulate the flow of your data: mock REST APIs with realistic records,
+  live streams, webhooks and whole scenarios, ready while the real backend is being built.
 </p>
 
 <p align="center">
   <a href="https://github.com/darvybm/mocklyre/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/darvybm/mocklyre/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0E1116" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-E66933?style=flat-square&labelColor=0E1116" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/status-rebuilding-E66933?style=flat-square&labelColor=0E1116" alt="Status: rebuilding">
+  <img src="https://img.shields.io/badge/status-MVP-E66933?style=flat-square&labelColor=0E1116" alt="Status: MVP">
 </p>
 
 <p align="center">
@@ -24,10 +24,6 @@
   <img src="https://img.shields.io/badge/TypeScript-0E1116?style=for-the-badge&logo=typescript&logoColor=3178C6" alt="TypeScript">
   <img src="https://img.shields.io/badge/Tailwind_CSS-0E1116?style=for-the-badge&logo=tailwindcss&logoColor=06B6D4" alt="Tailwind CSS">
 </p>
-
-> [!NOTE]
-> Mocklyre is being rebuilt. The backend described here is complete; the new interface is under
-> active development and the screenshots will be added once it is ready.
 
 ## Table of contents
 
@@ -43,19 +39,44 @@
 
 ## What it does
 
-Create a project, define its endpoints, and call them right away at a public base URL such as
-`https://your-host/m/k3x9q2/books`. Any client can use them: a web or mobile app, Postman, a script
-or another backend.
+Create a project and call its API right away at a base URL such as
+`https://your-host/m/k3x9q2/books`. Any client can use it: a web or mobile app, Postman, a test
+suite, a script or another backend. When the real service is ready, only the base URL changes.
 
-- **Endpoints with any route**, including path parameters (`/books/{id}`), for every HTTP method.
-- **Several responses per endpoint**, chosen by rules on headers, query parameters, path
-  parameters or JSON body fields, with priorities and a default response.
-- **Response templates** that echo data from the request.
-- **Latency and failure simulation**: random delays and a configurable error rate.
-- **Per-project authentication** for the mocks: API key, Bearer JWT or Basic.
-- **CORS** configurable per project.
-- **Accounts and roles**: users sign in to manage their own projects; administrators manage users.
-- **Management API** documented with OpenAPI, with errors in the RFC 9457 problem details format.
+**APIs**
+
+- **Resources**: describe the data once (or paste a JSON example) and get a full CRUD with
+  pagination, filters, sorting, relations with `_expand`, and realistic records from a data
+  generator in Spanish, English or Portuguese.
+- **p-endpoints**: any route and method, with several responses chosen by rules on headers, query,
+  path or body, response templates with request variables, and responses that read or write a
+  resource's records.
+- **For your tests**: HMAC signature checks, failing the first N calls, and a control API to see
+  what each endpoint received and reset it.
+- **Behavior**: simulated latency and failures, per-project authentication (API key, Bearer JWT or
+  Basic), CORS, and a configurable contract (pagination style, envelope, naming, error format).
+
+**Beyond request and response**
+
+- **Streams** over Server-Sent Events and WebSocket, with sources, event types, rhythm, recording
+  and replay, and chaos on the connection and the data.
+- **Webhooks** sent to your app when a record changes, a stream emits, on a schedule or by hand,
+  signed, with retries and chaos such as duplicates, delays and broken payloads.
+- **Scenarios** that switch the whole project at once (slow network, flaky server, empty data,
+  expired session) and sequences that change them over time.
+- **Connectors** that also deliver events to HTTP, Kafka, RabbitMQ, NATS, Redis, MQTT and
+  PostgreSQL.
+
+**Around the project**
+
+- **Templates** to start a project or add ready-made resources, services and webhooks, such as a
+  store, a JWT login or a payment gateway.
+- **Import and export**: OpenAPI, Swagger, Postman and cURL in; whole projects or single pieces as
+  JSON or YAML, with or without records, in and out.
+- **Live inspector**, an in-app **console**, **snapshots** of the data, and **documentation** of
+  each project that can be shared by a public link, plus a documentation portal at `/docs`.
+- **Accounts and roles**: users manage their own projects, administrators manage users, and
+  personal access tokens work in `Authorization: Bearer`.
 
 ## Architecture
 
@@ -67,18 +88,20 @@ and the console under `/app`, where users manage their projects. It has no data 
 screen reads and writes through the management API.
 
 The **server** is a Spring Boot application with two public faces. The **management API**
-(`/api/...`) is what the web app uses to sign in and to manage projects, endpoints and users; it
-keeps the session in a cookie and protects every change with a CSRF token. The **mock engine**
-(`/m/{projectId}/...`) answers the mock APIs themselves: it finds the endpoint that matches each
-incoming request, checks the project's authentication, evaluates the response rules, applies the
-simulated latency and failures, and returns the response. Mock routes are stateless and open to any
+(`/api/...`) is what the web app uses to sign in and to manage everything in a project; it keeps
+the session in a cookie and protects every change with a CSRF token, or takes a personal access
+token instead. The **mock engine** (`/m/{publicId}/...`) answers the mock APIs themselves: it finds
+the resource route or p-endpoint that matches each request, applies the active scenario, checks the
+project's authentication, evaluates the response rules, reads or writes records, applies the
+simulated latency and failures, and returns the response. Streams and webhooks run in the same
+process. Mock routes are stateless and open to any
 client, so they can be called from a browser, a mobile app or another service. Both faces work on
 the same **PostgreSQL** database.
 
 | Part | Stack |
 |---|---|
-| **Server** (`mocklyre-server`) | Java 21, Spring Boot 4, Spring Security (session and CSRF cookie), Spring Data JPA, Flyway, PostgreSQL, springdoc-openapi |
-| **Web app** (`mocklyre-app`) | React 19, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, React Hook Form with Zod, i18next |
+| **Server** (`mocklyre-server`) | Java 21, Spring Boot 4, Spring Security (session and CSRF cookie), Spring Data JPA, Flyway, PostgreSQL, springdoc-openapi, Datafaker |
+| **Web app** (`mocklyre-app`) | React 19, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, React Hook Form with Zod, i18next, CodeMirror, MDX |
 | **Quality** | JUnit 5 and Testcontainers, Vitest with Testing Library and MSW, Spotless, Oxlint, Prettier, GitHub Actions |
 
 Both applications share an origin: in development the Vite server forwards `/api`, `/m` and the API
@@ -125,7 +148,7 @@ cd mocklyre-server
 ```
 
 Spring Boot starts PostgreSQL from `compose.yaml` on its own, applies the database migrations and
-loads two sample projects. The server listens on `http://localhost:8080`.
+loads sample projects. The server listens on `http://localhost:8080`.
 
 In development you can sign in with:
 
@@ -153,6 +176,7 @@ implements a growing part of them (see [The API contract](#the-api-contract)).
 
 ### 3. Explore the API
 
+- Product documentation: `http://localhost:5173/docs`
 - Interactive API docs: `http://localhost:8080/swagger-ui.html`
 - OpenAPI document: `http://localhost:8080/v3/api-docs`
 
@@ -161,23 +185,34 @@ implements a growing part of them (see [The API contract](#the-api-contract)).
 ```
 mocklyre/
 ├── mocklyre-server/          Spring Boot server
-│   └── src/main/java/.../
-│       ├── config/             security, OpenAPI, JPA auditing
-│       ├── controller/         management API (api/) and mock engine (engine/)
-│       ├── engine/             route matching, rules, auth, latency and failures
-│       ├── service/            business logic
-│       ├── model/              entities and enums
-│       ├── dto/, mapper/       request and response models
-│       ├── validation/         custom constraints
-│       └── exception/          RFC 9457 error handling
+│   └── src/main/
+│       ├── java/.../
+│       │   ├── controller/     management API (api/) and mock engine (engine/)
+│       │   ├── engine/         route matching, rules, auth, resources, latency and failures
+│       │   ├── datagen/        realistic data generator
+│       │   ├── stream/         SSE and WebSocket streams
+│       │   ├── webhook/        webhook delivery, signing and chaos
+│       │   ├── scenario/       scenarios and sequences
+│       │   ├── connector/      delivery to external systems
+│       │   ├── portability/    import and export (Mocklyre, OpenAPI, Postman, cURL)
+│       │   ├── template/       bundled templates
+│       │   ├── service/        business logic
+│       │   ├── security/, config/
+│       │   └── model/, dto/, mapper/, validation/, exception/
+│       └── resources/
+│           ├── db/migration/   Flyway migrations
+│           └── templates/      template documents (YAML)
 ├── mocklyre-app/             React web app
 │   └── src/
 │       ├── app/                providers and routes
-│       ├── features/           one folder per feature (auth, projects, ...)
-│       ├── components/         shared UI
-│       ├── lib/api/            typed API client and generated types
+│       ├── features/           one folder per feature (resources, endpoints, streams, ...)
+│       ├── components/         shared UI and icons
+│       ├── docs/               documentation portal pages (MDX)
+│       ├── lib/api/            typed API client and the contract
+│       ├── mocks/              in-browser mocks (MSW)
 │       └── i18n/               interface texts
-└── docs/                       documentation assets
+├── docs/                       design notes and brand assets
+├── Dockerfile, compose.yaml    self-hosting
 ```
 
 ## Development
@@ -211,16 +246,12 @@ CI runs the same check after the server build.
 
 ## Roadmap
 
-- New interface for every screen, with light and dark themes
-- Resources with state: a schema, realistic generated data and a full CRUD with pagination,
-  filters, relations and snapshots
-- A powerful fake data generator with locales, related fields, relations and reproducible seeds
-- Configurable contract per project: pagination style, response envelope, naming convention and
-  error format
-- Live request inspector and an in-app console
-- Import from OpenAPI and cURL; export and import projects as JSON
-- Webhook simulation and real-time data streams (Server-Sent Events and WebSocket)
-- Optional AI-assisted data generation with your own model provider
+- Identity simulation: a fake OAuth 2.0 / OpenID Connect provider, then LDAP on the same users
+- Kafka and RabbitMQ as simulated brokers, and streams over MQTT
+- Saving your own templates, and templates for streams and scenarios in the same gallery
+- GraphQL over the same resources
+- A command line tool and easier installation
+- More connectors, each one verified against the real service before it is offered
 
 ## Contributing
 
