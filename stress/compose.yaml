@@ -21,7 +21,7 @@ services:
       postgres:
         condition: service_healthy
     cpus: 4
-    mem_limit: 1536m
+    mem_limit: 1g
 
   postgres:
     image: postgres:18-alpine

@@ -12,6 +12,9 @@ Después de los arreglos, el mismo día: pasan 22 de los 23 escenarios que se re
 normal (`webhook-burst` no, porque el fallo 5 está pospuesto). El que no pasa es `large-list`, por
 el fallo 7.
 
+Tras las optimizaciones (rutas en memoria, Java recortado y tope de memoria), la app corre con 1 GB:
+pasan 22 de los 24. Los otros dos son `large-list` (fallo 7) y `webhook-burst` (fallo 5).
+
 ## Resumen
 
 | # | Fallo | Gravedad | Escenario | Estado |
@@ -265,8 +268,9 @@ lista para ellos solos mientras duran; las demás escrituras esperan (`RecordLoc
 
 - **Capacidad.** Entre 300 y 415 peticiones por segundo. Con más clientes nadie queda sin respuesta,
   pero esperan más: con 2000, la respuesta típica tarda 4.4 s.
-- **Memoria.** 200 clientes enviando casi 1 MB llevaron la app a 1451 de 1536 MB. `compose.yaml` no
-  pone tope, así que Java puede llegar a usar el 75 % de la memoria de la máquina.
+- **Memoria.** 200 clientes enviando casi 1 MB llevan la app a 970 MB. `compose.yaml` le pone un tope
+  de 1 GB (`MOCKLYRE_MEMORY`) y Java usa el 60 % para datos: con el 75 % de antes llegaba justo al
+  tope, porque el resto de Java ocupa unos 300 MB más.
 - **Importaciones grandes.** Mientras entran 6 proyectos de 30 000 registros a la vez (15 segundos),
   los mocks tardan entre 1 y 2 s (p95). Antes pasaba lo mismo con solo 2 de las 6.
 - **WebSocket.** Con 300 clientes a 200 eventos por segundo (60 000 mensajes por segundo) llegan

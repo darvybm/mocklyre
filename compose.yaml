@@ -16,6 +16,8 @@ services:
       MOCKLYRE_ADMIN_PASSWORD: ${MOCKLYRE_ADMIN_PASSWORD:-}
       MOCKLYRE_SECRET_KEY: ${MOCKLYRE_SECRET_KEY:-}
       MOCKLYRE_RESOURCES_MAX_RECORDS: ${MOCKLYRE_RESOURCES_MAX_RECORDS:-100000}
+    # Java takes its share of this, and no more; without a limit it would take it of the whole host
+    mem_limit: ${MOCKLYRE_MEMORY:-1g}
     volumes:
       - mocklyre-data:/app/data
     depends_on:

@@ -134,9 +134,10 @@ generated password is written once to the log (`docker compose logs mocklyre`).
 | `POSTGRES_PASSWORD` | `mocklyre` | Password of the bundled database |
 | `MOCKLYRE_SECRET_KEY` | kept in a volume | Key that encrypts the connections' secrets |
 | `MOCKLYRE_RESOURCES_MAX_RECORDS` | `100000` | Records each resource keeps at most |
+| `MOCKLYRE_MEMORY` | `1g` | Memory the server takes at most (the database is apart) |
 
 To build the same single jar without Docker, build the web app and pass its folder to Gradle:
-`pnpm build` in `mocklyre-app`, then `./gradlew bootJar -PappDist=../mocklyre-app/dist` in
+`pnpm build && pnpm compress` in `mocklyre-app`, then `./gradlew bootJar -PappDist=../mocklyre-app/dist` in
 `mocklyre-server`. Run it with `SPRING_PROFILES_ACTIVE=prod` and a PostgreSQL datasource.
 
 ## Getting started
