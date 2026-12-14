@@ -102,6 +102,7 @@ function docsOf(project: StoredProject): Docs {
                 ? null
                 : projectAuth,
         responses: endpoint.responses,
+        collection: endpoint.collection ?? null,
       })),
     streams: mine(db.state.streams).map((stream) => ({
       id: stream.id,

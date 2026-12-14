@@ -77,6 +77,7 @@ describe("endpoint form", () => {
       enabled: true,
       expiresAt: null,
       authMode: "INHERIT",
+      collection: null,
       createdAt: "",
       updatedAt: "",
       responses: [

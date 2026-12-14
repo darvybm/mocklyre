@@ -33,6 +33,7 @@ export const operatorNeedsValue = (operator: RuleOperator) =>
 export const LIMITS = {
   name: 100,
   description: 1000,
+  collection: 100,
   path: 255,
   responses: 20,
   rules: 20,
@@ -251,6 +252,8 @@ export const endpointFormSchema = z
       .refine(isValidPathTemplate, "endpoints.create.invalidPath"),
     name: z.string().trim().min(1, "errors.required").max(LIMITS.name, "errors.maxLength"),
     description: z.string().max(LIMITS.description, "errors.maxLength"),
+    /** Collection that groups it in the list; empty for none. */
+    collection: z.string().max(LIMITS.collection, "errors.maxLength"),
     enabled: z.boolean(),
     authMode: z.enum(AUTH_MODES),
     /** The endpoint's own scheme and credentials, used when the mode is "CUSTOM". */
@@ -300,6 +303,7 @@ export function emptyEndpoint(defaultResponseName: string): EndpointFormValues {
     pathTemplate: "/",
     name: "",
     description: "",
+    collection: "",
     enabled: true,
     authMode: "INHERIT",
     auth: authDraftOf(null, "API_KEY"),
@@ -389,6 +393,7 @@ export function fromDetail(detail: EndpointDetail): EndpointFormValues {
     pathTemplate: detail.pathTemplate,
     name: detail.name,
     description: detail.description ?? "",
+    collection: detail.collection ?? "",
     enabled: detail.enabled,
     authMode: detail.authMode,
     auth: authDraftOf(detail.auth, detail.auth?.type ?? "API_KEY"),
@@ -421,6 +426,7 @@ export function toRequest(values: EndpointFormValues): Schemas["EndpointRequest"
     authMode: values.authMode,
     ...(values.authMode === "CUSTOM" && { auth: toAuthRequest(values.auth) }),
     ...(values.description.trim() && { description: values.description.trim() }),
+    collection: values.collection.trim() || null,
     ...(values.expiresAt && { expiresAt: values.expiresAt }),
     responses: values.responses.map((response) => {
       if (!response.defaultResponse) {

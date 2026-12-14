@@ -638,7 +638,33 @@
       "noDataHelp": "El servidor todavía no registra el uso de los mocks. Las estadísticas aparecerán cuando lo haga; en modo mock se muestran datos de ejemplo."
     },
     "helpLabel": "Qué es un p-endpoint",
-    "help": "Un p-endpoint es un endpoint personalizado (programmable endpoint): una ruta hecha a mano, con sus respuestas, reglas, escenarios y latencia. Los recursos, en cambio, generan sus endpoints CRUD solos."
+    "help": "Un p-endpoint es un endpoint personalizado (programmable endpoint): una ruta hecha a mano, con sus respuestas, reglas, escenarios y latencia. Los recursos, en cambio, generan sus endpoints CRUD solos.",
+    "collections": {
+      "label": "Colección",
+      "filter": "Filtrar por colección",
+      "all": "Todas las colecciones",
+      "none": "Sin colección",
+      "new": "Nueva colección…",
+      "name": "Nombre de la colección",
+      "namePlaceholder": "Pagos",
+      "inCollection": "En {{name}}",
+      "actions": "Acciones de la colección {{name}}",
+      "moveAction": "Mover a colección",
+      "moveTitle": "Mover a una colección",
+      "moveDescription": "Agrupa {{endpoint}} en la lista. Su ruta no cambia.",
+      "move": "Mover",
+      "moved": "Movido a {{name}}",
+      "movedOut": "Ya no está en ninguna colección",
+      "rename": "Renombrar",
+      "renameTitle": "Renombrar colección",
+      "renamed": "Colección renombrada a {{name}}",
+      "join": "Unir",
+      "joinHint": "Ya existe una colección {{name}}: se unirán en una.",
+      "remove": "Quitar colección",
+      "removed": "Colección {{name}} quitada",
+      "removedDescription": "Sus p-endpoints siguen ahí, sin colección.",
+      "failed": "No se pudo cambiar la colección"
+    }
   },
   "editor": {
     "newTitle": "Nuevo p-endpoint",
@@ -4006,7 +4032,8 @@
       "madeWith": "Hecha con Mocklyre",
       "notFoundTitle": "Esta documentación no está disponible",
       "notFoundDescription": "El enlace no existe o ya no se comparte."
-    }
+    },
+    "ungrouped": "Sin colección"
   },
   "overview": {
     "live": "En vivo",

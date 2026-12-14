@@ -4,6 +4,10 @@ import { useParams, useSearchParams } from "react-router";
 
 import {
   IconChevronDown,
+  IconCollection,
+  IconCollectionRemove,
+  IconEdit,
+  IconMore,
   IconPlus,
   IconSort,
   IconStartImport,
@@ -28,12 +32,22 @@ import { FilterPills } from "@/components/ui/FilterPills";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { toast } from "@/components/ui/toast";
 import { InDevelopment } from "@/features/landing/InDevelopment";
 import { ImportDialog } from "@/features/portability/ImportDialog";
 import { mockBaseUrl, useProject } from "@/features/projects/api";
 import { ScenarioNotice } from "@/features/scenarios/ScenarioNotice";
+import { cn } from "@/lib/cn";
 
-import { HTTP_METHODS, useEndpoints, type EndpointSummary, type HttpMethod } from "./api";
+import {
+  HTTP_METHODS,
+  useEndpoints,
+  useRemoveCollection,
+  type EndpointSummary,
+  type HttpMethod,
+} from "./api";
+import { RenameCollectionDialog } from "./CollectionDialogs";
+import { collectionsOf, groupEndpoints, type EndpointGroup } from "./collections";
 import { MethodFilter } from "./MethodFilter";
 import { EndpointRow } from "./EndpointRow";
 import { useProjectUsage } from "./usage";
@@ -55,8 +69,13 @@ const normalize = (text: string) =>
     .replaceAll(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
-/** "/pokemon/{id}/evolutions" belongs to the "/pokemon" resource. */
-const resourceOf = (path: string) => `/${path.split("/")[1] ?? ""}`;
+/** What remembers whether a group is folded: its kind and name. */
+const keyOf = (group: EndpointGroup) =>
+  group.kind === "all" ? "all" : `${group.kind}:${group.name}`;
+
+/** Values of the collection filter that are not collection names. */
+const ALL_COLLECTIONS = "__all__";
+const NO_COLLECTION = "__none__";
 
 const COMPARE: Record<Sort, (a: EndpointSummary, b: EndpointSummary) => number> = {
   path: (a, b) => a.pathTemplate.localeCompare(b.pathTemplate) || a.method.localeCompare(b.method),
@@ -65,8 +84,9 @@ const COMPARE: Record<Sort, (a: EndpointSummary, b: EndpointSummary) => number> 
 };
 
 /**
- * A project's endpoints: create or import, search, filter by status and method, and quick
- * actions on each one. Endpoints are grouped by resource (their first path segment).
+ * A project's endpoints: create or import, search, filter by collection, status and method, and
+ * quick actions on each one. Endpoints are grouped by collection, the rest by resource (their
+ * first path segment).
  */
 export function EndpointsPage() {
   const { t } = useTranslation();
@@ -82,6 +102,11 @@ export function EndpointsPage() {
   const [now] = useState(() => Date.now());
 
   const status = pick(STATUSES, params.get("status"), "all");
+  const collectionFilter = params.get("collection") ?? ALL_COLLECTIONS;
+  // Folded groups, by their key; a group starts unfolded.
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const removeCollection = useRemoveCollection(projectId);
   const sort = pick(SORTS, params.get("sort"), "path");
   const methods = (params.get("method") ?? "")
     .split(",")
@@ -120,8 +145,16 @@ export function EndpointsPage() {
         : !endpoint.enabled);
 
   const all = endpoints.data?.content ?? [];
+  const collections = collectionsOf(all);
+  const collectionNames = collections.map((collection) => collection.name);
+  const matchesCollection = (endpoint: EndpointSummary) =>
+    collectionFilter === ALL_COLLECTIONS ||
+    (collectionFilter === NO_COLLECTION
+      ? !endpoint.collection
+      : endpoint.collection === collectionFilter);
   const term = normalize(search.trim());
   const visible = all
+    .filter(matchesCollection)
     .filter((endpoint) => matchesStatus(endpoint, status))
     .filter((endpoint) => methods.length === 0 || methods.includes(endpoint.method))
     .filter((endpoint) => normalize(`${endpoint.pathTemplate} ${endpoint.name}`).includes(term))
@@ -130,6 +163,7 @@ export function EndpointsPage() {
   const methodCounts: Record<HttpMethod, number> = { GET: 0, POST: 0, PUT: 0, PATCH: 0, DELETE: 0 };
   for (const endpoint of all) {
     if (
+      matchesCollection(endpoint) &&
       matchesStatus(endpoint, status) &&
       normalize(`${endpoint.pathTemplate} ${endpoint.name}`).includes(term)
     ) {
@@ -137,21 +171,15 @@ export function EndpointsPage() {
     }
   }
 
-  // Grouped by resource when sorted by path; other orders read better as one list.
-  const groups: Array<[resource: string, items: EndpointSummary[]]> = [];
-  if (sort === "path") {
-    for (const endpoint of visible) {
-      const resource = resourceOf(endpoint.pathTemplate);
-      const group = groups.find(([name]) => name === resource);
-      if (group) {
-        group[1].push(endpoint);
-      } else {
-        groups.push([resource, [endpoint]]);
-      }
-    }
-  } else {
-    groups.push(["", visible]);
-  }
+  // By collection, then the rest by resource, when sorted by path; other orders read as one list.
+  const groups = groupEndpoints(visible, sort === "path");
+  const toggleFolded = (key: string) =>
+    setFolded((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const publicId = project.data?.publicId ?? "";
   const newButton = (
@@ -282,6 +310,29 @@ export function EndpointsPage() {
               label={t("endpoints.search")}
               className="min-w-0 flex-1 md:w-64 md:flex-none"
             />
+            {collections.length > 0 && (
+              <Select
+                aria-label={t("endpoints.collections.filter")}
+                value={
+                  collectionFilter === ALL_COLLECTIONS ||
+                  collectionFilter === NO_COLLECTION ||
+                  collectionNames.includes(collectionFilter)
+                    ? collectionFilter
+                    : ALL_COLLECTIONS
+                }
+                onValueChange={(value) => setParam("collection", value, ALL_COLLECTIONS)}
+                options={[
+                  { value: ALL_COLLECTIONS, label: t("endpoints.collections.all") },
+                  ...collections.map((collection) => ({
+                    value: collection.name,
+                    label: collection.name,
+                  })),
+                  { value: NO_COLLECTION, label: t("endpoints.collections.none") },
+                ]}
+                variant="ghost"
+                leadingIcon={<IconCollection className="size-[18px]" aria-hidden />}
+              />
+            )}
             <MethodFilter
               legend={t("endpoints.filters.methods")}
               selected={methods}
@@ -310,35 +361,105 @@ export function EndpointsPage() {
             />
           ) : (
             <div className="flex flex-col gap-7">
-              {groups.map(([resource, items]) => (
-                <section key={resource || "all"} className="flex flex-col gap-3">
-                  {resource && (
-                    <h2 className="flex items-baseline gap-2.5 px-1">
-                      <span className="font-mono text-lg font-semibold tracking-tight text-fg">
-                        {resource}
-                      </span>
-                      <span className="text-sm text-fg-subtle">
-                        {t("endpoints.groupCount", { count: items.length })}
-                      </span>
-                    </h2>
-                  )}
-                  <ul className="flex flex-col gap-2">
-                    {items.map((endpoint) => (
-                      <li key={endpoint.id}>
-                        <EndpointRow
-                          endpoint={endpoint}
-                          projectId={projectId}
-                          publicId={publicId}
-                          auth={project.data?.auth}
-                          usage={usage.data?.byEndpoint.get(endpoint.id)}
-                          usageDays={usage.data?.days ?? []}
-                          expired={isExpired(endpoint)}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
+              {groups.map((group) => {
+                const key = keyOf(group);
+                const isFolded = folded.has(key);
+                const listId = `endpoint-group-${key}`;
+                return (
+                  <section key={key} className="flex flex-col gap-3">
+                    {group.kind !== "all" && (
+                      <div className="flex items-center gap-1">
+                        <h2 className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => toggleFolded(key)}
+                            aria-expanded={!isFolded}
+                            aria-controls={listId}
+                            className="flex min-w-0 items-center gap-2.5 rounded-lg px-1 py-0.5 text-left transition-colors hover:text-brand-text"
+                          >
+                            <IconChevronDown
+                              className={cn(
+                                "size-4 shrink-0 text-fg-subtle transition-transform duration-200",
+                                isFolded && "-rotate-90",
+                              )}
+                              aria-hidden
+                            />
+                            {group.kind === "collection" ? (
+                              <>
+                                <IconCollection
+                                  className="size-[18px] shrink-0 text-fg-muted"
+                                  aria-hidden
+                                />
+                                <span className="truncate text-lg font-semibold tracking-tight text-fg">
+                                  {group.name}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="truncate font-mono text-lg font-semibold tracking-tight text-fg">
+                                {group.name}
+                              </span>
+                            )}
+                            <span className="shrink-0 text-sm text-fg-subtle">
+                              {t("endpoints.groupCount", { count: group.items.length })}
+                            </span>
+                          </button>
+                        </h2>
+                        {group.kind === "collection" && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              aria-label={t("endpoints.collections.actions", { name: group.name })}
+                              className="grid size-8 shrink-0 place-items-center rounded-lg text-fg-subtle transition-colors hover:bg-subtle hover:text-fg data-[state=open]:bg-subtle data-[state=open]:text-fg"
+                            >
+                              <IconMore className="size-5" aria-hidden />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start">
+                              <DropdownMenuItem
+                                icon={<IconEdit />}
+                                onSelect={() => setRenaming(group.name)}
+                              >
+                                {t("endpoints.collections.rename")}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                icon={<IconCollectionRemove />}
+                                onSelect={() =>
+                                  removeCollection.mutate(group.name, {
+                                    onSuccess: () =>
+                                      toast.success(
+                                        t("endpoints.collections.removed", { name: group.name }),
+                                        t("endpoints.collections.removedDescription"),
+                                      ),
+                                    onError: () => toast.error(t("endpoints.collections.failed")),
+                                  })
+                                }
+                              >
+                                {t("endpoints.collections.remove")}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                      </div>
+                    )}
+                    {!isFolded && (
+                      <ul id={listId} className="flex flex-col gap-2">
+                        {group.items.map((endpoint) => (
+                          <li key={endpoint.id}>
+                            <EndpointRow
+                              endpoint={endpoint}
+                              projectId={projectId}
+                              publicId={publicId}
+                              auth={project.data?.auth}
+                              usage={usage.data?.byEndpoint.get(endpoint.id)}
+                              usageDays={usage.data?.days ?? []}
+                              expired={isExpired(endpoint)}
+                              collections={collectionNames}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })}
             </div>
           )}
         </>
@@ -353,6 +474,16 @@ export function EndpointsPage() {
         )}
       </Dialog>
       <ImportDialog projectId={projectId} open={importing} onOpenChange={setImporting} />
+      <Dialog open={renaming !== null} onOpenChange={(open) => !open && setRenaming(null)}>
+        {renaming !== null && (
+          <RenameCollectionDialog
+            projectId={projectId}
+            name={renaming}
+            collections={collectionNames}
+            onDone={() => setRenaming(null)}
+          />
+        )}
+      </Dialog>
     </div>
   );
 }

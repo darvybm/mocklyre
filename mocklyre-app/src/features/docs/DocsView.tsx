@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { IconPlay, NavEndpoints, NavResources, NavStreams, NavWebhooks } from "@/components/icons";
@@ -637,8 +637,13 @@ function DocsIndex({ sections }: { sections: DocSection[] }) {
                 {t(`docs.sections.${section.key}`)}
               </a>
               <ul className="flex flex-col gap-1 border-l border-line pl-3">
-                {section.items.map((item) => (
-                  <li key={item.id}>
+                {section.items.map((item, index) => (
+                  <li key={item.id} className="flex flex-col gap-1">
+                    {startsGroup(section.items, index) && (
+                      <span className="mt-1 truncate text-xs font-medium text-fg-subtle">
+                        {item.group ?? t("docs.ungrouped")}
+                      </span>
+                    )}
                     <a href={`#${item.id}`} className="block truncate text-fg-muted hover:text-fg">
                       {item.title}
                     </a>
@@ -651,6 +656,15 @@ function DocsIndex({ sections }: { sections: DocSection[] }) {
       </ul>
     </nav>
   );
+}
+
+/**
+ * Whether the item opens a group of p-endpoints: only when the section has collections, at the
+ * first item of each one and at the first of those in none.
+ */
+function startsGroup(items: readonly DocItem[], index: number): boolean {
+  if (!items.some((item) => item.group)) return false;
+  return index === 0 || items[index - 1]?.group !== items[index]?.group;
 }
 
 /**
@@ -716,15 +730,21 @@ export function DocsView({ docs, baseUrl }: { docs: Docs; baseUrl: string }) {
                 <Icon className="size-6 text-fg-subtle" aria-hidden />
                 {t(`docs.sections.${section.key}`)}
               </h2>
-              {section.items.map((item) => (
-                <ItemSection
-                  key={item.id}
-                  item={item}
-                  docs={docs}
-                  baseUrl={baseUrl}
-                  language={language}
-                  onLanguage={pick}
-                />
+              {section.items.map((item, index) => (
+                <Fragment key={item.id}>
+                  {startsGroup(section.items, index) && (
+                    <h3 className="-mb-4 flex items-center gap-2 text-lg font-semibold tracking-tight text-fg-muted">
+                      {item.group ?? t("docs.ungrouped")}
+                    </h3>
+                  )}
+                  <ItemSection
+                    item={item}
+                    docs={docs}
+                    baseUrl={baseUrl}
+                    language={language}
+                    onLanguage={pick}
+                  />
+                </Fragment>
               ))}
             </section>
           );

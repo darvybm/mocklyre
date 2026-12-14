@@ -148,3 +148,52 @@ export function useDeleteEndpoint(projectId: string) {
     onSuccess: refresh,
   });
 }
+
+/** Moves an endpoint into a collection, or out of any with null. Its route does not change. */
+export function useMoveToCollection(projectId: string) {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshAfter(projectId);
+  return useMutation({
+    mutationFn: ({ id, collection }: { id: string; collection: string | null }) =>
+      request(
+        api.PUT("/api/projects/{projectId}/endpoints/{id}/collection", {
+          params: { path: { projectId, id } },
+          body: { collection },
+        }),
+      ),
+    onSuccess: (endpoint) => {
+      queryClient.setQueryData(endpointKeys.detail(projectId, endpoint.id), endpoint);
+      refresh();
+    },
+  });
+}
+
+/** Renames a collection; into the name of another one, both become one. */
+export function useRenameCollection(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["CollectionRenameRequest"]) =>
+      request(
+        api.PUT("/api/projects/{projectId}/endpoint-collections", {
+          params: { path: { projectId } },
+          body,
+        }),
+      ),
+    // Every endpoint of the collection changed: the list and any open endpoint.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: endpointKeys.list(projectId) }),
+  });
+}
+
+/** Removes a collection: its endpoints stay, in no collection. */
+export function useRemoveCollection(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) =>
+      request(
+        api.DELETE("/api/projects/{projectId}/endpoint-collections", {
+          params: { path: { projectId }, query: { name } },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: endpointKeys.list(projectId) }),
+  });
+}

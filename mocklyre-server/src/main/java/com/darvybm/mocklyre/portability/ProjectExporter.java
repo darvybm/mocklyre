@@ -331,6 +331,9 @@ public class ProjectExporter {
     if (endpoint.description() != null && !endpoint.description().isEmpty()) {
       spec.put("description", endpoint.description());
     }
+    if (endpoint.collection() != null) {
+      spec.put("collection", endpoint.collection());
+    }
     spec.put("method", endpoint.method().name());
     spec.put("pathTemplate", endpoint.pathTemplate());
     spec.put("enabled", endpoint.enabled());

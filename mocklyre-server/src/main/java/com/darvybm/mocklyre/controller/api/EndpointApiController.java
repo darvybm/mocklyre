@@ -1,5 +1,6 @@
 package com.darvybm.mocklyre.controller.api;
 
+import com.darvybm.mocklyre.dto.request.EndpointCollectionRequest;
 import com.darvybm.mocklyre.dto.request.EndpointRequest;
 import com.darvybm.mocklyre.dto.request.EndpointStatusRequest;
 import com.darvybm.mocklyre.dto.response.EndpointDetailResponse;
@@ -93,6 +94,19 @@ public class EndpointApiController {
       @Valid @RequestBody EndpointStatusRequest request) {
     return endpointService.setEnabled(
         projectId, id, request.enabled(), currentUser.getCurrentUser());
+  }
+
+  @Operation(
+      summary = "Move an endpoint to a collection",
+      description = "A null or blank collection takes it out of any. Its route does not change.")
+  @ProblemResponses({400, 403, 404})
+  @PutMapping("/{id}/collection")
+  public EndpointDetailResponse moveEndpointToCollection(
+      @PathVariable UUID projectId,
+      @PathVariable UUID id,
+      @Valid @RequestBody EndpointCollectionRequest request) {
+    return endpointService.setCollection(
+        projectId, id, request.collection(), currentUser.getCurrentUser());
   }
 
   @Operation(

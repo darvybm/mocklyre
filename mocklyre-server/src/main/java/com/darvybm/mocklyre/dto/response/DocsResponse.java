@@ -70,7 +70,11 @@ public record DocsResponse(
               description =
                   "What a request needs to get in: the project's, its own, or null for nothing.")
           @Nullable DocsAuth auth,
-      List<EndpointResponseDto> responses) {}
+      List<EndpointResponseDto> responses,
+      @Schema(
+              requiredMode = RequiredMode.REQUIRED,
+              description = "Collection that groups it; null when it is in none.")
+          @Nullable String collection) {}
 
   public record DocsStream(
       UUID id,

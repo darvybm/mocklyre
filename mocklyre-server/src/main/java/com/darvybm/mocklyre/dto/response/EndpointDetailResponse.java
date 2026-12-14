@@ -21,5 +21,7 @@ public record EndpointDetailResponse(
     /** The endpoint's own authentication, without secrets; present only when it is custom. */
     @Nullable AuthSettingsResponse auth,
     List<EndpointResponseDto> responses,
+    /** Collection that groups it; null when it is in none. */
+    @Nullable String collection,
     Instant createdAt,
     Instant updatedAt) {}

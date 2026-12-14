@@ -14,4 +14,6 @@ public record EndpointSummaryResponse(
     boolean enabled,
     @Nullable Instant expiresAt,
     int responseCount,
+    /** Collection that groups it; null when it is in none. */
+    @Nullable String collection,
     Instant updatedAt) {}

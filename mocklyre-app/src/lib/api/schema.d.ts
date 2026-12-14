@@ -4,6 +4,51 @@
  */
 
 export interface paths {
+    "/api/projects/{projectId}/endpoints/{id}/collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Move an endpoint to a collection
+         * @description A null or blank collection takes it out of any. Its route does not change.
+         */
+        put: operations["moveEndpointToCollection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/endpoint-collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the collections of a project, with how many endpoints each groups */
+        get: operations["listCollections"];
+        /**
+         * Rename a collection
+         * @description Into a name another collection has, both become one.
+         */
+        put: operations["renameCollection"];
+        post?: never;
+        /**
+         * Remove a collection
+         * @description Its endpoints stay, in no collection.
+         */
+        delete: operations["removeCollection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/endpoints/{id}": {
         parameters: {
             query?: never;
@@ -2357,6 +2402,18 @@ export interface components {
              */
             traceId?: string;
         };
+        EndpointCollectionRequest: {
+            collection?: string | null;
+        };
+        CollectionRenameRequest: {
+            name: string;
+            newName: string;
+        };
+        EndpointCollectionResponse: {
+            name: string;
+            /** Format: int64 */
+            endpointCount: number;
+        };
         EndpointRequest: {
             name: string;
             description?: string;
@@ -2370,6 +2427,8 @@ export interface components {
             authMode?: "INHERIT" | "NONE" | "CUSTOM";
             auth?: components["schemas"]["AuthSettingsRequest"] | null;
             responses: components["schemas"]["ResponseRequest"][];
+            /** Collection that groups it in the panel; null or blank for none. */
+            collection?: string | null;
         };
         ResponseRequest: {
             name: string;
@@ -2424,6 +2483,8 @@ export interface components {
             /** @description The endpoint's own authentication, without secrets; present only when it is custom. */
             auth?: components["schemas"]["AuthSettingsResponse"] | null;
             responses: components["schemas"]["EndpointResponseDto"][];
+            /** Collection that groups it; null when it is in none. */
+            collection: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -2677,6 +2738,8 @@ export interface components {
             expiresAt: string | null;
             /** Format: int32 */
             responseCount: number;
+            /** Collection that groups it; null when it is in none. */
+            collection: string | null;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -2972,6 +3035,8 @@ export interface components {
             /** @description What a request needs to get in: the project's, its own, or null for nothing. */
             auth: components["schemas"]["DocsAuth"] | null;
             responses: components["schemas"]["EndpointResponseDto"][];
+            /** @description Collection that groups it; null when it is in none. */
+            collection: string | null;
         };
         DocsStream: {
             /** Format: uuid */
@@ -7741,6 +7806,240 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookDetailResponse"];
+                };
+            };
+        };
+    };
+    listCollections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointCollectionResponse"][];
+                };
+            };
+            /** @description Invalid request: malformed body, invalid fields or parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not found, or owned by another user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    renameCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionRenameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointCollectionResponse"][];
+                };
+            };
+            /** @description Invalid request: malformed body, invalid fields or parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not allowed, or missing CSRF token on an unsafe request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not found, or owned by another user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    removeCollection: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointCollectionResponse"][];
+                };
+            };
+            /** @description Invalid request: malformed body, invalid fields or parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not allowed, or missing CSRF token on an unsafe request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not found, or owned by another user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    moveEndpointToCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndpointCollectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointDetailResponse"];
+                };
+            };
+            /** @description Invalid request: malformed body, invalid fields or parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not allowed, or missing CSRF token on an unsafe request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not found, or owned by another user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

@@ -22,9 +22,9 @@ export function EndpointSettings({
 }) {
   const { t, i18n } = useTranslation();
   const { control } = useFormContext<EndpointFormValues>();
-  const [name, authMode, auth, expiresAt, path] = useWatch({
+  const [name, authMode, auth, expiresAt, path, collection] = useWatch({
     control,
-    name: ["name", "authMode", "auth", "expiresAt", "pathTemplate"],
+    name: ["name", "authMode", "auth", "expiresAt", "pathTemplate", "collection"],
   });
   const { errors } = useFormState({ control, name: "auth" });
   const [open, setOpen] = useState(false);
@@ -44,6 +44,9 @@ export function EndpointSettings({
     expiresAt
       ? t("endpoints.expires", { time: relativeTime(expiresAt, i18n.language) })
       : t("editor.expiry.none"),
+    ...(collection.trim()
+      ? [t("endpoints.collections.inCollection", { name: collection.trim() })]
+      : []),
   ];
 
   return (

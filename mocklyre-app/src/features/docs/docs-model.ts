@@ -85,6 +85,8 @@ export interface DocItem {
   /** The fields of what it handles, shown as a table before its operations. */
   fields: ResourceField[];
   operations: DocOperation[];
+  /** The collection it belongs to, for p-endpoints grouped in one; null otherwise. */
+  group?: string | null;
 }
 
 export interface DocSection {
@@ -263,7 +265,14 @@ function endpointItem(endpoint: Docs["endpoints"][number], docs: Docs, t: TFunct
       return doc;
     }),
   };
-  return { id, title: endpoint.name, icon: null, fields: [], operations: [operation] };
+  return {
+    id,
+    title: endpoint.name,
+    icon: null,
+    fields: [],
+    operations: [operation],
+    group: endpoint.collection,
+  };
 }
 
 function streamItem(stream: Docs["streams"][number], t: TFunction): DocItem {
@@ -322,7 +331,17 @@ export function sectionsOf(docs: Docs, t: TFunction): DocSection[] {
         .filter((resource) => resource.operations.length > 0)
         .map((resource) => resourceItem(resource, docs, t)),
     },
-    { key: "endpoints", items: docs.endpoints.map((endpoint) => endpointItem(endpoint, docs, t)) },
+    {
+      key: "endpoints",
+      // Grouped by collection, by name, and the ones in none after them, in their order.
+      items: docs.endpoints
+        .toSorted((a, b) =>
+          a.collection && b.collection
+            ? a.collection.localeCompare(b.collection, "es", { sensitivity: "base" })
+            : Number(!a.collection) - Number(!b.collection),
+        )
+        .map((endpoint) => endpointItem(endpoint, docs, t)),
+    },
     { key: "streams", items: docs.streams.map((stream) => streamItem(stream, t)) },
     {
       key: "webhooks",

@@ -145,7 +145,8 @@ public class DocsService {
               endpoint.method(),
               endpoint.pathTemplate(),
               endpointAuth(endpoint, projectAuth),
-              endpoint.responses());
+              endpoint.responses(),
+              endpoint.collection());
         })
         .toList();
   }

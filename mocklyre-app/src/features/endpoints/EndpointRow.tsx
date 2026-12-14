@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import {
   IconCode,
+  IconCollectionMove,
   IconCopy,
   IconDelete,
   IconDownload,
@@ -37,6 +38,7 @@ import {
 import { METHOD_SOFT } from "./endpoint-styles";
 import { PathTemplate } from "./PathTemplate";
 import { buildRequest, type SnippetAuth } from "./request-snippet";
+import { MoveToCollectionDialog } from "./CollectionDialogs";
 import { useCopySnippet } from "./use-copy-snippet";
 import type { EndpointUsage } from "./usage";
 import { UsageTrend } from "./UsageTrend";
@@ -53,6 +55,7 @@ export function EndpointRow({
   usage,
   usageDays,
   expired,
+  collections,
 }: {
   endpoint: EndpointSummary;
   projectId: string;
@@ -63,6 +66,8 @@ export function EndpointRow({
   /** Requests over the last days, when there is a report. */
   usage?: EndpointUsage;
   usageDays: string[];
+  /** Names of the project's collections, to move it into one. */
+  collections: readonly string[];
 }) {
   const { t, i18n } = useTranslation();
   const setEnabled = useSetEndpointEnabled(projectId);
@@ -71,6 +76,7 @@ export function EndpointRow({
   const copySnippet = useCopySnippet();
   const [confirming, setConfirming] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [moving, setMoving] = useState(false);
   const route = `${endpoint.method} ${endpoint.pathTemplate}`;
   const off = !endpoint.enabled || expired;
 
@@ -206,6 +212,9 @@ export function EndpointRow({
           >
             {t("endpoints.duplicate")}
           </DropdownMenuItem>
+          <DropdownMenuItem icon={<IconCollectionMove />} onSelect={() => setMoving(true)}>
+            {t("endpoints.collections.moveAction")}
+          </DropdownMenuItem>
           <DropdownMenuItem icon={<IconDownload />} onSelect={() => setExporting(true)}>
             {t("portability.menuExport")}
           </DropdownMenuItem>
@@ -227,6 +236,17 @@ export function EndpointRow({
         title={t("portability.export.title", { name: route })}
         items={[{ kind: "endpoint", id: endpoint.id }]}
       />
+
+      <Dialog open={moving} onOpenChange={setMoving}>
+        {moving && (
+          <MoveToCollectionDialog
+            projectId={projectId}
+            endpoint={endpoint}
+            collections={collections}
+            onDone={() => setMoving(false)}
+          />
+        )}
+      </Dialog>
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent

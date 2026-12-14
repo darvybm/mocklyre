@@ -1,15 +1,19 @@
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { useParams } from "react-router";
 
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
+import { useEndpoints } from "@/features/endpoints/api";
+import { CollectionField } from "@/features/endpoints/CollectionField";
+import { collectionsOf } from "@/features/endpoints/collections";
 
 import { CustomAuthFields } from "./CustomAuthFields";
 import { pathParams, type EndpointFormValues } from "./endpoint-form";
 import { AuthModeSelect, ExpiryField, type ProjectAuthType } from "./endpoint-fields";
 
-/** Name, authentication, expiry, detected parameters and description of the endpoint. */
+/** Name, authentication, expiry, detected parameters, collection and description of the endpoint. */
 export function EndpointMeta({
   projectAuthType,
   fieldError,
@@ -21,6 +25,9 @@ export function EndpointMeta({
   const { control, register } = useFormContext<EndpointFormValues>();
   const [path, authMode] = useWatch({ control, name: ["pathTemplate", "authMode"] });
   const params = pathParams(path);
+  const { projectId = "" } = useParams();
+  const endpoints = useEndpoints(projectId);
+  const collections = collectionsOf(endpoints.data?.content ?? []).map(({ name }) => name);
 
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -90,7 +97,24 @@ export function EndpointMeta({
         </div>
       )}
 
-      <div className="md:col-span-2 xl:col-span-4">
+      <Field label={t("endpoints.collections.label")}>
+        {(fieldControl) => (
+          <Controller
+            control={control}
+            name="collection"
+            render={({ field }) => (
+              <CollectionField
+                id={fieldControl.id}
+                value={field.value}
+                onChange={field.onChange}
+                collections={collections}
+              />
+            )}
+          />
+        )}
+      </Field>
+
+      <div className="xl:col-span-3">
         <Field label={t("editor.description")} error={fieldError("description")}>
           {(fieldControl) => (
             <Textarea
