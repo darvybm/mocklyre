@@ -1,9 +1,20 @@
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Link, useLocation } from "react-router";
 
-import { IconPlay, NavEndpoints, NavResources, NavStreams, NavWebhooks } from "@/components/icons";
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconChevronDown,
+  IconPlay,
+  NavEndpoints,
+  NavResources,
+  NavStreams,
+  NavWebhooks,
+} from "@/components/icons";
 import { ICONS, isIconKey } from "@/components/icons/catalog";
 import { CopyButton } from "@/components/ui/CopyButton";
+import { SearchInput } from "@/components/ui/SearchInput";
 import { CodeViewer } from "@/features/endpoints/editor/CodeEditor";
 import { METHOD_SOFT } from "@/features/endpoints/endpoint-styles";
 import type { SnippetRequest } from "@/features/endpoints/request-snippet";
@@ -611,50 +622,186 @@ function ItemSection({
   );
 }
 
-/** The index on the left: each section and its pieces, jumping to them. */
-function DocsIndex({ sections }: { sections: DocSection[] }) {
-  const { t } = useTranslation();
-  return (
-    <nav
-      aria-label={t("docs.index")}
-      className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] overflow-y-auto pr-2 lg:block"
-    >
-      <ul className="flex flex-col gap-5 text-sm">
-        <li>
-          <a href="#overview" className="font-medium text-fg hover:text-brand-text">
-            {t("docs.overview")}
-          </a>
-        </li>
-        {sections.map((section) => {
-          const Icon = SECTION_ICONS[section.key];
-          return (
-            <li key={section.key} className="flex flex-col gap-1.5">
-              <a
-                href={`#${section.key}`}
-                className="flex items-center gap-2 font-medium text-fg hover:text-brand-text"
-              >
-                <Icon className="size-4 text-fg-subtle" aria-hidden />
-                {t(`docs.sections.${section.key}`)}
-              </a>
-              <ul className="flex flex-col gap-1 border-l border-line pl-3">
-                {section.items.map((item, index) => (
-                  <li key={item.id} className="flex flex-col gap-1">
-                    {startsGroup(section.items, index) && (
-                      <span className="mt-1 truncate text-xs font-medium text-fg-subtle">
-                        {item.group ?? t("docs.ungrouped")}
-                      </span>
-                    )}
-                    <a href={`#${item.id}`} className="block truncate text-fg-muted hover:text-fg">
-                      {item.title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </li>
+/** Where the docs are: the introduction, or one item of a section. */
+interface Place {
+  section: DocSection;
+  item: DocItem;
+  index: number;
+}
+
+/**
+ * The item a hash names: by its id, by one of its operations' or by its section's (its first
+ * item); null for the introduction.
+ */
+function placeOf(sections: DocSection[], hash: string): Place | null {
+  for (const section of sections) {
+    const index =
+      hash === section.key
+        ? 0
+        : section.items.findIndex(
+            (item) =>
+              item.id === hash || item.operations.some((operation) => operation.id === hash),
           );
-        })}
-      </ul>
-    </nav>
+    const item = section.items[index];
+    if (item) return { section, item, index };
+  }
+  return null;
+}
+
+const normalize = (text: string) =>
+  text
+    .normalize("NFD")
+    .replaceAll(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+/** The sections with only the items whose name, collection or route has the text. */
+function filterSections(sections: DocSection[], query: string): DocSection[] {
+  const term = normalize(query.trim());
+  if (!term) return sections;
+  const matches = (item: DocItem) =>
+    [
+      item.title,
+      item.group ?? "",
+      ...item.operations.map((operation) =>
+        operation.kind === "webhook" ? operation.eventType : operation.path,
+      ),
+    ].some((text) => normalize(text).includes(term));
+  return sections
+    .map((section) => ({ ...section, items: section.items.filter(matches) }))
+    .filter((section) => section.items.length > 0);
+}
+
+const indexLink = (current: boolean) =>
+  cn(
+    "block truncate rounded-md px-2 py-1 transition-colors",
+    current ? "bg-subtle font-medium text-fg" : "text-fg-muted hover:text-fg",
+  );
+
+/** The index: each section and its pieces; picking one shows it alone. */
+function IndexList({
+  sections,
+  current,
+  onPick,
+}: {
+  sections: DocSection[];
+  current: DocItem | null;
+  onPick?: () => void;
+}) {
+  const { t } = useTranslation();
+  if (sections.length === 0) {
+    return <p className="px-2 py-4 text-sm text-fg-muted">{t("docs.noMatches")}</p>;
+  }
+  return (
+    <ul className="flex flex-col gap-5 text-sm">
+      <li>
+        <Link
+          to={{ hash: "" }}
+          onClick={onPick}
+          aria-current={current === null ? "page" : undefined}
+          data-item=""
+          className={cn(indexLink(current === null), "font-medium text-fg")}
+        >
+          {t("docs.overview")}
+        </Link>
+      </li>
+      {sections.map((section) => {
+        const Icon = SECTION_ICONS[section.key];
+        return (
+          <li key={section.key} className="flex flex-col gap-1.5">
+            <span className="flex items-center gap-2 px-2 font-medium text-fg">
+              <Icon className="size-4 text-fg-subtle" aria-hidden />
+              {t(`docs.sections.${section.key}`)}
+            </span>
+            <ul className="ml-2 flex flex-col gap-0.5 border-l border-line pl-2">
+              {section.items.map((item, index) => (
+                <li key={item.id} className="flex flex-col gap-0.5">
+                  {startsGroup(section.items, index) && (
+                    <span className="mt-1 truncate px-2 text-xs font-medium text-fg-subtle">
+                      {item.group ?? t("docs.ungrouped")}
+                    </span>
+                  )}
+                  <Link
+                    to={{ hash: item.id }}
+                    onClick={onPick}
+                    aria-current={item === current ? "page" : undefined}
+                    data-item={item.id}
+                    className={indexLink(item === current)}
+                  >
+                    {item.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The index on the left, and above the page on small screens, where it opens as a list. */
+function DocsIndex({ sections, current }: { sections: DocSection[]; current: DocItem | null }) {
+  const { t } = useTranslation();
+  const nav = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const shown = useMemo(() => filterSections(sections, query), [sections, query]);
+  const search = (
+    <SearchInput value={query} onChange={setQuery} label={t("docs.search")} size="sm" />
+  );
+
+  // The item shown stays in sight in the index, as when it was reached by a link.
+  useEffect(() => {
+    const list = nav.current;
+    const link = list?.querySelector<HTMLElement>(`[data-item="${CSS.escape(current?.id ?? "")}"]`);
+    if (!list || !link) return;
+    // Clear of the fades at both ends of the list.
+    const margin = 32;
+    const top = link.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (top < margin || top + link.offsetHeight > list.clientHeight - margin) {
+      list.scrollTop += top - list.clientHeight / 3;
+    }
+  }, [current]);
+
+  return (
+    <>
+      <div className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] flex-col gap-2 self-start lg:flex">
+        {search}
+        <nav
+          ref={nav}
+          aria-label={t("docs.index")}
+          className="scrollbar-none min-h-0 flex-1 overflow-y-auto mask-[linear-gradient(transparent,#000_12px,#000_calc(100%-28px),transparent)] pt-2 pb-8"
+        >
+          <IndexList sections={shown} current={current} />
+        </nav>
+      </div>
+      <div className="rounded-xl border border-line bg-surface lg:hidden">
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          className="flex h-11 w-full items-center justify-between gap-3 px-4 text-left text-sm font-medium"
+        >
+          <span className="truncate">{current?.title ?? t("docs.overview")}</span>
+          <IconChevronDown
+            className={cn(
+              "size-4 shrink-0 text-fg-subtle transition-transform",
+              open && "rotate-180",
+            )}
+            aria-hidden
+          />
+        </button>
+        {open && (
+          <nav
+            aria-label={t("docs.index")}
+            className="flex max-h-[60dvh] flex-col gap-2 overflow-y-auto border-t border-line p-2"
+          >
+            {search}
+            <IndexList sections={shown} current={current} onPick={() => setOpen(false)} />
+          </nav>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -665,6 +812,38 @@ function DocsIndex({ sections }: { sections: DocSection[] }) {
 function startsGroup(items: readonly DocItem[], index: number): boolean {
   if (!items.some((item) => item.group)) return false;
   return index === 0 || items[index - 1]?.group !== items[index]?.group;
+}
+
+/** A link to the item before or after the one shown, with its name. */
+function PagerLink({
+  hash,
+  title,
+  direction,
+}: {
+  hash: string;
+  title: string;
+  direction: "previous" | "next";
+}) {
+  const { t } = useTranslation();
+  const next = direction === "next";
+  return (
+    <Link
+      to={{ hash }}
+      className={cn(
+        "group flex min-w-0 flex-col gap-1.5",
+        next && "items-end text-right sm:col-start-2",
+      )}
+    >
+      <span className="flex items-center gap-1.5 text-[13px] text-fg-subtle">
+        {!next && <IconArrowLeft className="size-3.5" aria-hidden />}
+        {t(`docs.${direction}`)}
+        {next && <IconArrowRight className="size-3.5" aria-hidden />}
+      </span>
+      <span className="max-w-full truncate text-lg font-semibold tracking-[-0.01em] text-fg transition-colors group-hover:text-brand-text">
+        {title}
+      </span>
+    </Link>
+  );
 }
 
 /**
@@ -681,74 +860,106 @@ export function DocsView({ docs, baseUrl }: { docs: Docs; baseUrl: string }) {
     saveLanguage(next);
   };
   const auth = docs.project.auth;
+  // Only what the index points to is on the page: a project with many routes stays light.
+  const hash = decodeURIComponent(useLocation().hash.slice(1));
+  const place = placeOf(sections, hash);
+  const content = useRef<HTMLDivElement>(null);
+  const SectionIcon = place ? SECTION_ICONS[place.section.key] : null;
+  // The pages in reading order: the introduction, then every item of every section.
+  const pages = useMemo(
+    () => [
+      { hash: "", title: t("docs.overview"), item: null as DocItem | null },
+      ...sections.flatMap((section) =>
+        section.items.map((item) => ({ hash: item.id, title: item.title, item })),
+      ),
+    ],
+    [sections, t],
+  );
+  const at = place ? pages.findIndex((page) => page.item === place.item) : 0;
+  const previous = pages[at - 1];
+  const next = pages[at + 1];
+
+  // A new item starts at its top, or at the operation the link named.
+  useEffect(() => {
+    const operation = hash ? document.getElementById(hash) : null;
+    if (operation && operation.tagName === "ARTICLE") {
+      operation.scrollIntoView({ block: "start" });
+      return;
+    }
+    const top = content.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) content.current?.scrollIntoView({ block: "start" });
+  }, [hash]);
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[13rem_minmax(0,1fr)]">
-      <DocsIndex sections={sections} />
-      <div className="flex min-w-0 flex-col gap-14">
-        <section
-          id="overview"
-          aria-labelledby="overview-title"
-          className="flex scroll-mt-20 flex-col gap-4"
-        >
-          <h2 id="overview-title" className="text-2xl font-bold tracking-tight">
-            {t("docs.overview")}
-          </h2>
-          {docs.project.description && (
-            <p className="max-w-2xl leading-relaxed text-fg-muted">{docs.project.description}</p>
-          )}
-          <div className="grid max-w-3xl gap-3 sm:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-line bg-surface p-4">
-              <span className="text-sm font-medium">{t("docs.baseUrl")}</span>
-              <span className="flex min-w-0 items-center gap-1">
-                <code className="truncate font-mono text-sm text-fg-muted">{baseUrl}</code>
-                <CopyButton value={baseUrl} label={t("docs.baseUrl")} />
-              </span>
-            </div>
-            <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-4">
-              <span className="text-sm font-medium">{t("docs.authTitle")}</span>
-              <span className="text-sm text-fg-muted">
-                {t(`docs.auth.${auth.type}`, { header: auth.apiKeyHeader ?? "X-API-Key" })}
-              </span>
-            </div>
-          </div>
-        </section>
-
-        {sections.map((section) => {
-          const Icon = SECTION_ICONS[section.key];
-          return (
-            <section
-              key={section.key}
-              id={section.key}
-              aria-labelledby={`${section.key}-title`}
-              className="flex scroll-mt-20 flex-col gap-10"
+    <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10">
+      <DocsIndex sections={sections} current={place?.item ?? null} />
+      <div ref={content} className="flex min-w-0 scroll-mt-20 flex-col gap-10">
+        {place ? (
+          <section aria-labelledby={`${place.section.key}-title`} className="flex flex-col gap-6">
+            <h2
+              id={`${place.section.key}-title`}
+              className="flex items-center gap-2.5 text-2xl font-bold tracking-tight"
             >
-              <h2
-                id={`${section.key}-title`}
-                className="flex items-center gap-2.5 text-2xl font-bold tracking-tight"
-              >
-                <Icon className="size-6 text-fg-subtle" aria-hidden />
-                {t(`docs.sections.${section.key}`)}
-              </h2>
-              {section.items.map((item, index) => (
-                <Fragment key={item.id}>
-                  {startsGroup(section.items, index) && (
-                    <h3 className="-mb-4 flex items-center gap-2 text-lg font-semibold tracking-tight text-fg-muted">
-                      {item.group ?? t("docs.ungrouped")}
-                    </h3>
-                  )}
-                  <ItemSection
-                    item={item}
-                    docs={docs}
-                    baseUrl={baseUrl}
-                    language={language}
-                    onLanguage={pick}
-                  />
-                </Fragment>
-              ))}
-            </section>
-          );
-        })}
+              {SectionIcon && (
+                <SectionIcon className="size-6 shrink-0 text-fg-subtle" aria-hidden />
+              )}
+              {t(`docs.sections.${place.section.key}`)}
+              {startsGroup(place.section.items, 0) && (
+                <span className="min-w-0 truncate text-lg font-semibold text-fg-muted">
+                  <span aria-hidden className="mr-2.5 text-fg-subtle">
+                    /
+                  </span>
+                  {place.item.group ?? t("docs.ungrouped")}
+                </span>
+              )}
+            </h2>
+            <ItemSection
+              key={place.item.id}
+              item={place.item}
+              docs={docs}
+              baseUrl={baseUrl}
+              language={language}
+              onLanguage={pick}
+            />
+          </section>
+        ) : (
+          <section aria-labelledby="overview-title" className="flex flex-col gap-4">
+            <h2 id="overview-title" className="text-2xl font-bold tracking-tight">
+              {t("docs.overview")}
+            </h2>
+            {docs.project.description && (
+              <p className="max-w-2xl leading-relaxed text-fg-muted">{docs.project.description}</p>
+            )}
+            <div className="grid max-w-3xl gap-3 sm:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-line bg-surface p-4">
+                <span className="text-sm font-medium">{t("docs.baseUrl")}</span>
+                <span className="flex min-w-0 items-center gap-1">
+                  <code className="truncate font-mono text-sm text-fg-muted">{baseUrl}</code>
+                  <CopyButton value={baseUrl} label={t("docs.baseUrl")} />
+                </span>
+              </div>
+              <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-4">
+                <span className="text-sm font-medium">{t("docs.authTitle")}</span>
+                <span className="text-sm text-fg-muted">
+                  {t(`docs.auth.${auth.type}`, { header: auth.apiKeyHeader ?? "X-API-Key" })}
+                </span>
+              </div>
+            </div>
+          </section>
+        )}
+        {(previous ?? next) && (
+          <nav
+            aria-label={t("docs.pages")}
+            className="grid gap-8 border-t border-line pt-8 sm:grid-cols-2"
+          >
+            {previous ? (
+              <PagerLink hash={previous.hash} title={previous.title} direction="previous" />
+            ) : (
+              <span aria-hidden />
+            )}
+            {next && <PagerLink hash={next.hash} title={next.title} direction="next" />}
+          </nav>
+        )}
       </div>
     </div>
   );
