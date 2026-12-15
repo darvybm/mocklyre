@@ -126,6 +126,26 @@ public class RecordService {
     return data.read(row(resource, recordId));
   }
 
+  /** The generated values a new record would start with, without its id; nothing is saved. */
+  public Map<String, Object> draft(UUID projectId, UUID id, User owner) {
+    MockResource resource = resourceService.owned(projectId, id, owner);
+    Project project = projectService.getOwnedProject(projectId, owner);
+    Map<String, Object> record = generated(resource, project);
+    record.remove(resource.getIdField());
+    return record;
+  }
+
+  private Map<String, Object> generated(MockResource resource, Project project) {
+    return new LinkedHashMap<>(
+        generator
+            .generate(
+                data.fields(resource),
+                1,
+                project.getSettings().getDataLocale(),
+                data.idsOf(project.getId()))
+            .getFirst());
+  }
+
   /** A new record, first in the list: generated from the fields, with the body's values on top. */
   @Transactional
   public Map<String, Object> create(UUID projectId, UUID id, Map<String, Object> body, User owner) {
@@ -134,13 +154,8 @@ public class RecordService {
     if (data.isFull(resource, MockRecord.REAL)) {
       throw ResourceData.tooMany(data.maxRecords());
     }
-    List<ResourceFieldDto> fields = data.fields(resource);
-    Map<String, Object> record =
-        new LinkedHashMap<>(
-            generator
-                .generate(fields, 1, project.getSettings().getDataLocale(), data.idsOf(projectId))
-                .getFirst());
-    record.put(resource.getIdField(), nextId(resource, fields));
+    Map<String, Object> record = generated(resource, project);
+    record.put(resource.getIdField(), nextId(resource, data.fields(resource)));
     record.putAll(body);
     String key = checkedKey(resource, record);
     if (data.exists(resource, MockRecord.REAL, key)) {

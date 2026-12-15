@@ -157,6 +157,19 @@ function useRefreshRecords(projectId: string, id: string) {
 
 const recordPath = (projectId: string, id: string) => ({ params: { path: { projectId, id } } });
 
+/** Generated values to start a new record with; nothing is saved until it is created. */
+export function useDraftRecord(projectId: string, id: string) {
+  return useMutation({
+    mutationFn: () =>
+      request(
+        api.POST(
+          "/api/projects/{projectId}/resources/{id}/records/draft",
+          recordPath(projectId, id),
+        ),
+      ),
+  });
+}
+
 export function useCreateRecord(projectId: string, id: string) {
   const refresh = useRefreshRecords(projectId, id);
   return useMutation({

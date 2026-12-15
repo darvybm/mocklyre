@@ -80,6 +80,17 @@ public class RecordApiController {
   }
 
   @Operation(
+      summary = "Draft a record",
+      description =
+          "Values generated from the fields for a new record, without its id. Nothing is saved:"
+              + " send them, changed or not, to create it.")
+  @ProblemResponses({403, 404})
+  @PostMapping("/draft")
+  public Map<String, Object> draftRecord(@PathVariable UUID projectId, @PathVariable UUID id) {
+    return recordService.draft(projectId, id, currentUser.getCurrentUser());
+  }
+
+  @Operation(
       summary = "Replace every record",
       description =
           "As the JSON view and an import send them; each needs a different id. Takes an automatic"

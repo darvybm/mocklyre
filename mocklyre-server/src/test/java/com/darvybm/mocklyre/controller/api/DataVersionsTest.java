@@ -78,6 +78,21 @@ class DataVersionsTest extends ApiTestSupport {
   }
 
   @Test
+  void aDraftIsNotSavedUntilItIsCreated() throws Exception {
+    int before = rows(liveDataset());
+
+    JsonNode draft = body(mockMvc.perform(post(records + "/draft").with(as(ana))));
+    assertThat(draft.has("title")).isTrue();
+    assertThat(draft.has("id")).isFalse();
+    assertThat(rows(liveDataset())).isEqualTo(before);
+
+    JsonNode created = body(mockMvc.perform(json(post(records), draft.toString()).with(as(ana))));
+    assertThat(created.get("id").isNull()).isFalse();
+    assertThat(created.get("title")).isEqualTo(draft.get("title"));
+    assertThat(rows(liveDataset())).isEqualTo(before + 1);
+  }
+
+  @Test
   void regeneratingKeepsTheOldListAsTheSnapshotWithoutCopyingIt() throws Exception {
     UUID before = liveDataset();
     String snapshotId =

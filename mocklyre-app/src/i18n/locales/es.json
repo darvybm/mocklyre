@@ -1551,6 +1551,7 @@
       "select": "Seleccionar {{id}}",
       "open": "Abrir {{id}}",
       "record": "Registro",
+      "newRecord": "Nuevo registro",
       "none": "Sin valor",
       "deleteOne": "Eliminar",
       "deleteTitle_one": "¿Eliminar este registro?",
