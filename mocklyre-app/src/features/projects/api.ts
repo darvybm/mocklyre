@@ -2,6 +2,8 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 
 import { api, request, type Schemas } from "@/lib/api/client";
 
+import { fetchAllEndpoints } from "./all-endpoints";
+
 export type Project = Schemas["ProjectResponse"];
 export type ProjectSummary = Schemas["ProjectSummaryResponse"];
 export type ProjectRequest = Schemas["ProjectRequest"];
@@ -135,12 +137,7 @@ export function useEndpointsPreview(projectId: string, enabled: boolean) {
 export function useEndpointMethods(projectId: string, enabled: boolean) {
   return useQuery({
     queryKey: [...projectKeys.all, "endpoint-methods", projectId] as const,
-    queryFn: () =>
-      request(
-        api.GET("/api/projects/{projectId}/endpoints", {
-          params: { path: { projectId }, query: { size: 100 } },
-        }),
-      ),
+    queryFn: () => fetchAllEndpoints(projectId),
     enabled,
     select: (page) => {
       const counts = new Map<EndpointSummary["method"], number>();
