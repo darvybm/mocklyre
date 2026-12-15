@@ -9,9 +9,9 @@ export const SNIPPET_FORMATS: readonly SnippetFormat[] = ["shell", "javascript",
 export const SHELL_TOOL = { SSE: "curl", WEBSOCKET: "websocat" } as const;
 
 /**
- * Code that connects to a stream and prints each event, in the format asked for. Credentials
- * go as a header with a placeholder; a browser's EventSource cannot send headers, so the
- * JavaScript for SSE reads the stream with fetch when the project asks for them.
+ * Code that connects to a stream and prints each event, in the format asked for. Credentials go
+ * as a header with a placeholder, except in JavaScript: a browser's EventSource and WebSocket
+ * cannot send headers, so they go in the URL.
  */
 export function streamSnippet(
   stream: Pick<StreamSummary, "channel">,
@@ -20,6 +20,9 @@ export function streamSnippet(
   auth: SnippetAuth | undefined,
 ): string {
   const header = authHeader(auth);
+  const browserUrl = header
+    ? `${url}${url.includes("?") ? "&" : "?"}access_token=${header[1].replace(/^(Bearer|Basic) /, "")}`
+    : url;
   if (stream.channel === "SSE") {
     switch (format) {
       case "shell":
@@ -29,27 +32,13 @@ export function streamSnippet(
           `  -H "Accept: text/event-stream"`,
         ].join("\n");
       case "javascript":
-        return header
-          ? [
-              `const response = await fetch("${url}", {`,
-              `  headers: { "${header[0]}": "${header[1]}", Accept: "text/event-stream" },`,
-              `});`,
-              `const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();`,
-              `for (;;) {`,
-              `  const { value, done } = await reader.read();`,
-              `  if (done) break;`,
-              `  for (const line of value.split("\\n")) {`,
-              `    if (line.startsWith("data: ")) console.log(JSON.parse(line.slice(6)));`,
-              `  }`,
-              `}`,
-            ].join("\n")
-          : [
-              `const source = new EventSource("${url}");`,
-              ``,
-              `source.onmessage = (message) => {`,
-              `  console.log(JSON.parse(message.data));`,
-              `};`,
-            ].join("\n");
+        return [
+          `const source = new EventSource("${browserUrl}");`,
+          ``,
+          `source.onmessage = (message) => {`,
+          `  console.log(JSON.parse(message.data));`,
+          `};`,
+        ].join("\n");
       default:
         return [
           `import json`,
@@ -71,12 +60,11 @@ export function streamSnippet(
       return header ? `websocat -H="${header[0]}: ${header[1]}" ${url}` : `websocat ${url}`;
     case "javascript":
       return [
-        `const socket = new WebSocket("${url}");`,
+        `const socket = new WebSocket("${browserUrl}");`,
         ``,
         `socket.onmessage = (message) => {`,
         `  console.log(JSON.parse(message.data));`,
         `};`,
-        ...(header ? [``, `// El navegador no envía headers: en Node, pásalos como opción.`] : []),
       ].join("\n");
     default:
       return [
