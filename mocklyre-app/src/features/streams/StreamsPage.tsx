@@ -112,7 +112,7 @@ export function StreamsPage() {
         value={query}
         onChange={setQuery}
         label={t("streams.search")}
-        className="min-w-0 flex-1 md:w-64 md:flex-none"
+        className="min-w-0 flex-1 md:w-64 md:flex-auto"
       />
     </FilterBar>
   );

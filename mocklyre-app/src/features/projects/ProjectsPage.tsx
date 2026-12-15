@@ -240,7 +240,7 @@ export function ProjectsPage() {
               onChange={setQuery}
               label={t("projects.search")}
               hint={<Kbd>/</Kbd>}
-              className="min-w-0 flex-1 md:w-64 md:flex-none"
+              className="min-w-0 flex-1 md:w-48 md:flex-auto 2xl:w-64"
             />
             <div className="shrink-0">
               <Select
@@ -285,8 +285,11 @@ export function ProjectsPage() {
                 );
               })}
             </fieldset>
-            {importButton}
-            {newButton}
+            {/* Together, so on a narrow screen neither is left alone in a row. */}
+            <div className="flex items-center gap-2">
+              {importButton}
+              {newButton}
+            </div>
           </FilterBar>
 
           {visible.length === 0 ? (

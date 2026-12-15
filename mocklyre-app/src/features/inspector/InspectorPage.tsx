@@ -311,7 +311,7 @@ export function InspectorPage() {
           value={search}
           onChange={setSearch}
           label={t("inspector.search")}
-          className="min-w-0 flex-1 md:w-64 md:flex-none"
+          className="min-w-0 flex-1 md:w-64 md:flex-auto"
         />
         <Select
           value={method}

@@ -160,7 +160,7 @@ export function UsersPage() {
               value={query}
               onChange={setQuery}
               label={t("admin.search")}
-              className="min-w-0 flex-1 md:w-64 md:flex-none"
+              className="min-w-0 flex-1 md:w-64 md:flex-auto"
             />
           </FilterBar>
 

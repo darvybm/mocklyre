@@ -284,7 +284,7 @@ export function EndpointsPage() {
               value={query}
               onChange={setQuery}
               label={t("endpoints.search")}
-              className="min-w-0 flex-1 md:w-64 md:flex-none"
+              className="min-w-0 flex-1 md:w-64 md:flex-auto"
             />
             {collections.length > 0 && (
               <Select
