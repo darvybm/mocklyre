@@ -1,11 +1,13 @@
 package com.darvybm.mocklyre.repository;
 
 import com.darvybm.mocklyre.model.entity.MockRecord;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,6 +20,11 @@ import org.springframework.data.repository.query.Param;
 public interface MockRecordRepository extends JpaRepository<MockRecord, UUID> {
 
   Optional<MockRecord> findByResourceIdAndDatasetAndRecordKey(
+      UUID resourceId, UUID dataset, String recordKey);
+
+  /** The same, to change it: nobody else does until the transaction ends. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  Optional<MockRecord> findLockedByResourceIdAndDatasetAndRecordKey(
       UUID resourceId, UUID dataset, String recordKey);
 
   boolean existsByResourceIdAndDatasetAndRecordKey(UUID resourceId, UUID dataset, String recordKey);

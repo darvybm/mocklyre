@@ -134,9 +134,10 @@ generated password is written once to the log (`docker compose logs mocklyre`).
 | `POSTGRES_PASSWORD` | `mocklyre` | Password of the bundled database |
 | `MOCKLYRE_SECRET_KEY` | kept in a volume | Key that encrypts the connections' secrets |
 | `MOCKLYRE_RESOURCES_MAX_RECORDS` | `100000` | Records each resource keeps at most |
+| `MOCKLYRE_MEMORY` | `1g` | Memory the server takes at most (the database is apart) |
 
 To build the same single jar without Docker, build the web app and pass its folder to Gradle:
-`pnpm build` in `mocklyre-app`, then `./gradlew bootJar -PappDist=../mocklyre-app/dist` in
+`pnpm build && pnpm compress` in `mocklyre-app`, then `./gradlew bootJar -PappDist=../mocklyre-app/dist` in
 `mocklyre-server`. Run it with `SPRING_PROFILES_ACTIVE=prod` and a PostgreSQL datasource.
 
 ## Getting started
@@ -177,10 +178,6 @@ pnpm dev
 Open `http://localhost:5173`. If the server runs on another port, copy `.env.example` to
 `.env.local` and set `API_PROXY_TARGET`.
 
-The web app can also run without the server, on in-browser mocks: set `VITE_USE_MOCKS=true` in
-`.env.local` and sign in with `admin` / `admin123`. The mocks implement every screen; the server
-implements a growing part of them (see [The API contract](#the-api-contract)).
-
 ### 3. Explore the API
 
 - Product documentation: `http://localhost:5173/docs`
@@ -216,7 +213,6 @@ mocklyre/
 │       ├── components/         shared UI and icons
 │       ├── docs/               documentation portal pages (MDX)
 │       ├── lib/api/            typed API client and the contract
-│       ├── mocks/              in-browser mocks (MSW)
 │       └── i18n/               interface texts
 ├── docs/                       design notes and brand assets
 ├── Dockerfile, compose.yaml    self-hosting

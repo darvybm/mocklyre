@@ -38,7 +38,7 @@ import { isRecord } from "@/lib/values";
 
 import {
   useAllRecords,
-  useCreateRecord,
+  useDraftRecord,
   useDeleteRecords,
   useRecord,
   useRecords,
@@ -49,7 +49,7 @@ import {
   type ResourceRecord,
   type ResourceSummary,
 } from "./api";
-import { INPUT_CLASS } from "./field-rules";
+import { holdsManual, INPUT_CLASS } from "./field-rules";
 import { Cell } from "./DataCells";
 import { ColumnPicker } from "./ColumnPicker";
 import { RecordPanel } from "./RecordPanel";
@@ -229,6 +229,8 @@ export function DataTab({
   const [size, setSize] = useState(20);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<ResourceRecord | null>(null);
+  // A new record being filled in; it is not saved yet.
+  const [draft, setDraft] = useState<ResourceRecord | null>(null);
   // A record linked from another resource (?record=…) opens in the panel once it loads.
   const [params, setParams] = useSearchParams();
   const linkedId = params.get("record");
@@ -256,7 +258,7 @@ export function DataTab({
 
   const records = useRecords(projectId, resource.id, { page, size, q });
   const all = useAllRecords(projectId, resource.id, false);
-  const create = useCreateRecord(projectId, resource.id);
+  const newDraft = useDraftRecord(projectId, resource.id);
   const remove = useDeleteRecords(projectId, resource.id);
   const regenerate = useRegenerateRecords(projectId, resource.id);
   const importRecords = useImportRecords(projectId, resource.id);
@@ -290,17 +292,10 @@ export function DataTab({
     });
 
   const addRecord = () =>
-    create.mutate(
-      {},
-      {
-        onSuccess: (record) => {
-          setPage(0);
-          setOpen(record);
-          toast.success(t("resources.data.created"));
-        },
-        onError: (error) => toast.error(errorText(error, t("errors.unexpected"))),
-      },
-    );
+    newDraft.mutate(undefined, {
+      onSuccess: setDraft,
+      onError: (error) => toast.error(errorText(error, t("errors.unexpected"))),
+    });
 
   const exportAll = async () => {
     const result = await all.refetch();
@@ -371,7 +366,7 @@ export function DataTab({
         <button
           type="button"
           onClick={addRecord}
-          disabled={create.isPending}
+          disabled={newDraft.isPending}
           className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-sm font-medium text-fg transition-colors hover:border-line-strong disabled:opacity-60"
         >
           <IconPlus className="size-4" aria-hidden />
@@ -646,8 +641,14 @@ export function DataTab({
         idField={idField}
         fields={resource.fields}
         siblings={siblings}
-        record={shownRecord}
-        onClose={closeRecord}
+        record={draft ?? shownRecord}
+        isNew={draft !== null}
+        onClose={() => (draft ? setDraft(null) : closeRecord())}
+        onCreated={() => {
+          // New records go first in the list.
+          setPage(0);
+          toast.success(t("resources.data.created"));
+        }}
         onDelete={(record) => setConfirmDelete([keyOf(record)])}
       />
 
@@ -703,7 +704,10 @@ export function DataTab({
       <Dialog open={regenerating} onOpenChange={setRegenerating}>
         <DialogContent
           title={t("resources.data.regenerateTitle")}
-          description={t("resources.data.regenerateDescription", { count: resource.recordCount })}
+          description={[
+            t("resources.data.regenerateDescription", { count: resource.recordCount }),
+            ...(resource.fields.some(holdsManual) ? [t("resources.data.regenerateManual")] : []),
+          ].join(" ")}
           footer={
             <>
               <DialogClose asChild>

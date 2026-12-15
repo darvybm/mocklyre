@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 /** Whether the user asked for less motion; live charts and feeds then stay still. */
-export const prefersLessMotion = () =>
+const prefersLessMotion = () =>
   globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 /** An element's width, kept up to date: pass the returned ref to the element. */
@@ -23,7 +23,7 @@ const FASTEST_TICK_MS = 700;
 const SLOWEST_TICK_MS = 60_000;
 
 /** How often the chart takes a new value for a stream sending this many events per minute. */
-export const tickOf = (eventsPerMinute: number) =>
+const tickOf = (eventsPerMinute: number) =>
   Math.min(Math.max(60_000 / Math.max(eventsPerMinute, 1), FASTEST_TICK_MS), SLOWEST_TICK_MS);
 
 /**
@@ -44,32 +44,21 @@ export function nextValue(values: readonly number[]): number {
 
 /**
  * A stream's chart values, moving while it runs: each tick drops the oldest value and adds a new
- * one. It stays still when paused or when the user prefers less motion. A new `from` key starts
- * over from `recent`, such as when the chart follows another entity.
+ * one. It stays still when paused or when the user prefers less motion.
  */
-export function useLiveSeries(
-  recent: number[],
-  running: boolean,
-  eventsPerMinute: number,
-  from: string = "",
-) {
-  const [state, setState] = useState({ from, values: recent });
-  if (state.from !== from) setState({ from, values: recent });
+export function useLiveSeries(recent: number[], running: boolean, eventsPerMinute: number) {
+  const [values, setValues] = useState(recent);
   useEffect(() => {
     if (!running || prefersLessMotion()) {
       return undefined;
     }
     const timer = setInterval(
-      () =>
-        setState((current) => ({
-          ...current,
-          values: [...current.values.slice(1), nextValue(current.values)],
-        })),
+      () => setValues((current) => [...current.slice(1), nextValue(current)]),
       tickOf(eventsPerMinute),
     );
     return () => clearInterval(timer);
   }, [running, eventsPerMinute]);
-  return state.from === from ? state.values : recent;
+  return values;
 }
 
 /**

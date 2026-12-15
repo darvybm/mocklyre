@@ -35,7 +35,7 @@ import {
   showsRules,
 } from "./field-rules";
 import { GeneratorPicker, type LinkOption } from "./GeneratorPicker";
-import { GENERATORS, ONE_OF, type Generator } from "./generators";
+import { GENERATORS, MANUAL, ONE_OF, type Generator } from "./generators";
 import { RulesPanel } from "./RulesPanel";
 import {
   FIELD_TYPES,
@@ -96,6 +96,8 @@ interface ListContext {
   siblings: ResourceSummary[];
   extraGenerators: readonly Generator[];
   links: readonly LinkOption[];
+  /** Whether a person may type a field's values: in records, but not inside a list. */
+  manual: boolean;
   /** Only the fields of the first level whose name has this, lowercase; empty shows all. */
   filter: string;
   showErrors: boolean;
@@ -191,11 +193,13 @@ function FieldRow({
     // A relation survives a change between id types; anything else starts over.
     const keepsRelation = field.references !== null && type !== "OBJECT" && type !== "ARRAY";
     const keepsOneOf = field.generator === ONE_OF && (type === "STRING" || type === "INTEGER");
+    const keepsManual = field.generator === MANUAL && type !== "OBJECT";
     onChange(
       applySource(field, {
         ...emptySource(type),
         ...(keepsRelation && { references: field.references }),
         ...(keepsOneOf && { generator: ONE_OF }),
+        ...(keepsManual && { generator: MANUAL }),
       }),
     );
   };
@@ -283,6 +287,7 @@ function FieldRow({
             siblings={context.siblings}
             disabled={isId}
             label={t("resources.field.values")}
+            manual={context.manual}
             extra={context.extraGenerators}
             links={context.links}
             onPick={(patch, needsRules) => {
@@ -464,7 +469,11 @@ function FieldList({
                   onChange={(next) => onChange(fields.with(index, children.with(next)))}
                   prefix={`${path}.`}
                   idField={null}
-                  context={context}
+                  context={
+                    field.type === "ARRAY" && context.manual
+                      ? { ...context, manual: false }
+                      : context
+                  }
                   depth={depth + 1}
                 />
                 <button
@@ -568,6 +577,7 @@ export function FieldsEditor({
         detail: t("resources.template.plain"),
       })),
       { call: "oneOf(a, b)", detail: t("resources.source.oneOf") },
+      ...(idField === null ? [] : [{ call: MANUAL, detail: t("resources.source.manual") }]),
       ...siblings.map((sibling) => ({
         call: `ref(${sibling.basePath})`,
         detail: t("resources.source.relation", { name: sibling.name }),
@@ -577,7 +587,7 @@ export function FieldsEditor({
         detail: `${t(`resources.generators.${generator.key}`)}  ${generator.example}`,
       })),
     ],
-    [extraGenerators, siblings, t],
+    [extraGenerators, idField, siblings, t],
   );
 
   const switchTo = (next: View) => {
@@ -594,6 +604,7 @@ export function FieldsEditor({
     siblings,
     extraGenerators,
     links,
+    manual: idField !== null,
     filter,
     showErrors,
     focus,

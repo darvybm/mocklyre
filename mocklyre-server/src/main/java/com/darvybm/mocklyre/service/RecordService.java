@@ -126,21 +126,36 @@ public class RecordService {
     return data.read(row(resource, recordId));
   }
 
+  /** The generated values a new record would start with, without its id; nothing is saved. */
+  public Map<String, Object> draft(UUID projectId, UUID id, User owner) {
+    MockResource resource = resourceService.owned(projectId, id, owner);
+    Project project = projectService.getOwnedProject(projectId, owner);
+    Map<String, Object> record = generated(resource, project);
+    record.remove(resource.getIdField());
+    return record;
+  }
+
+  private Map<String, Object> generated(MockResource resource, Project project) {
+    return new LinkedHashMap<>(
+        generator
+            .generate(
+                data.fields(resource),
+                1,
+                project.getSettings().getDataLocale(),
+                data.idsOf(project.getId()))
+            .getFirst());
+  }
+
   /** A new record, first in the list: generated from the fields, with the body's values on top. */
   @Transactional
   public Map<String, Object> create(UUID projectId, UUID id, Map<String, Object> body, User owner) {
-    MockResource resource = resourceService.owned(projectId, id, owner);
+    MockResource resource = resourceService.ownedToChangeOne(projectId, id, owner);
     Project project = projectService.getOwnedProject(projectId, owner);
-    if (data.count(resource) >= data.maxRecords()) {
+    if (data.isFull(resource, MockRecord.REAL)) {
       throw ResourceData.tooMany(data.maxRecords());
     }
-    List<ResourceFieldDto> fields = data.fields(resource);
-    Map<String, Object> record =
-        new LinkedHashMap<>(
-            generator
-                .generate(fields, 1, project.getSettings().getDataLocale(), data.idsOf(projectId))
-                .getFirst());
-    record.put(resource.getIdField(), nextId(resource, fields));
+    Map<String, Object> record = generated(resource, project);
+    record.put(resource.getIdField(), nextId(resource, data.fields(resource)));
     record.putAll(body);
     String key = checkedKey(resource, record);
     if (data.exists(resource, MockRecord.REAL, key)) {
@@ -155,8 +170,8 @@ public class RecordService {
   @Transactional
   public Map<String, Object> replace(
       UUID projectId, UUID id, String recordId, Map<String, Object> body, User owner) {
-    MockResource resource = resourceService.owned(projectId, id, owner);
-    MockRecord row = row(resource, recordId);
+    MockResource resource = resourceService.ownedToChangeOne(projectId, id, owner);
+    MockRecord row = rowToChange(resource, recordId);
     Map<String, Object> record = new LinkedHashMap<>(body);
     if (record.get(resource.getIdField()) == null) {
       record.put(resource.getIdField(), data.read(row).get(resource.getIdField()));
@@ -172,14 +187,14 @@ public class RecordService {
 
   @Transactional
   public void delete(UUID projectId, UUID id, String recordId, User owner) {
-    MockResource resource = resourceService.owned(projectId, id, owner);
-    data.delete(resource, row(resource, recordId));
+    MockResource resource = resourceService.ownedToChangeOne(projectId, id, owner);
+    data.delete(resource, rowToChange(resource, recordId));
     touch(resource);
   }
 
   @Transactional
   public Changed<Void> deleteMany(UUID projectId, UUID id, Collection<?> ids, User owner) {
-    MockResource resource = resourceService.owned(projectId, id, owner);
+    MockResource resource = resourceService.ownedToChangeOne(projectId, id, owner);
     Set<String> keys = ids.stream().map(ResourceData::keyOf).collect(Collectors.toSet());
     if (keys.isEmpty()) {
       return new Changed<>(null, null);
@@ -251,12 +266,13 @@ public class RecordService {
       ImportMode mode,
       Iterator<Map<String, Object>> incoming,
       User owner) {
-    MockResource resource = resourceService.owned(projectId, id, owner);
     if (mode == ImportMode.APPEND) {
+      MockResource resource = resourceService.ownedToChangeAll(projectId, id, owner);
       data.append(resource, incoming);
       touch(resource);
       return new Changed<>(resourceService.detail(resource), null);
     }
+    MockResource resource = resourceService.owned(projectId, id, owner);
     ResourceData.Replaced replaced = data.replace(resource, MockRecord.REAL, incoming);
     return kept(projectId, resource, SnapshotAction.IMPORT, replaced);
   }
@@ -285,6 +301,11 @@ public class RecordService {
         .orElseThrow(() -> ResourceNotFoundException.of("Record", recordId));
   }
 
+  private MockRecord rowToChange(MockResource resource, String recordId) {
+    return data.rowToChange(resource, MockRecord.REAL, recordId)
+        .orElseThrow(() -> ResourceNotFoundException.of("Record", recordId));
+  }
+
   private String checkedKey(MockResource resource, Map<String, Object> record) {
     String key = ResourceData.keyOf(resource, record);
     if (key.isEmpty() || key.length() > 255) {
@@ -305,7 +326,7 @@ public class RecordService {
     if (type != FieldType.INTEGER) {
       return UUID.randomUUID().toString();
     }
-    return data.largestKey(resource, MockRecord.REAL) + 1;
+    return data.nextKey(resource, MockRecord.REAL);
   }
 
   private void touch(MockResource resource) {

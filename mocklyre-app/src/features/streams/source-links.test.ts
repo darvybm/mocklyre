@@ -16,13 +16,25 @@ import {
 } from "./source-links";
 import { fromStateTemplate, toStateTemplate } from "./state-template";
 import {
-  DEFAULT_EMITTER,
   emitterProblems,
   newStateValue,
   startOf,
   stateSeries,
   type StreamEmitter,
 } from "./stream-emitter";
+
+/** A source as a new stream gets it: off, ready with one kind and nothing of its own yet. */
+const DEFAULT_EMITTER: StreamEmitter = {
+  enabled: false,
+  name: "Fuente",
+  icon: null,
+  idPrefix: "item-",
+  traits: [],
+  state: [],
+  states: [],
+  seed: 0,
+  pinned: {},
+};
 
 const emitter: StreamEmitter = {
   ...DEFAULT_EMITTER,

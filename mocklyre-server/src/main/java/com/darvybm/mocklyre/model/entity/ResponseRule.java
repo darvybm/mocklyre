@@ -5,6 +5,7 @@ import com.darvybm.mocklyre.model.enums.RuleSource;
 import com.darvybm.mocklyre.validation.ValidResponseRule;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
@@ -28,6 +29,7 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
+@EntityListeners(RoutesChangeListener.class)
 @Table(
     name = "response_rules",
     indexes = @Index(name = "idx_rules_response", columnList = "response_id"))

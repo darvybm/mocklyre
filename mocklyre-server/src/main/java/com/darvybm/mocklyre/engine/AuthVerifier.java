@@ -7,6 +7,7 @@ import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
@@ -18,6 +19,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class AuthVerifier {
 
+  /** Query parameter that carries a stream's credentials. */
+  private static final String ACCESS_TOKEN = "access_token";
+
   /** A rejected request: the message for the client and an optional WWW-Authenticate challenge. */
   public record Rejection(String message, String challenge) {}
 
@@ -28,6 +32,39 @@ public class AuthVerifier {
       case BEARER -> verifyBearer(auth, request);
       case BASIC -> verifyBasic(auth, request);
     };
+  }
+
+  /**
+   * As {@link #verify}, but the credentials may also come in the URL as {@code ?access_token=}: a
+   * browser's EventSource and WebSocket cannot send headers. It holds what the header would: the
+   * key, the JWT, or the user and password in Base64. A header, when sent, wins.
+   */
+  public Optional<Rejection> verifyStream(AuthSettings auth, IncomingRequest request) {
+    String header =
+        switch (auth.getType()) {
+          case NONE -> null;
+          case API_KEY -> auth.getApiKeyHeader();
+          case BEARER, BASIC -> HttpHeaders.AUTHORIZATION;
+        };
+    List<String> tokens = request.query().get(ACCESS_TOKEN);
+    if (header == null
+        || tokens == null
+        || tokens.isEmpty()
+        || request.headers().getFirst(header) != null) {
+      return verify(auth, request);
+    }
+    String scheme =
+        switch (auth.getType()) {
+          case BEARER -> "Bearer ";
+          case BASIC -> "Basic ";
+          case NONE, API_KEY -> "";
+        };
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(header, scheme + tokens.getFirst());
+    return verify(
+        auth,
+        new IncomingRequest(
+            request.method(), request.path(), headers, request.query(), request.body()));
   }
 
   private static Optional<Rejection> verifyApiKey(AuthSettings auth, IncomingRequest request) {

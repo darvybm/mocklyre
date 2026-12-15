@@ -7,6 +7,8 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface ProjectRepository extends JpaRepository<Project, UUID> {
 
@@ -19,6 +21,16 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
   Optional<Project> findByPublicId(String publicId);
 
   boolean existsByPublicId(String publicId);
+
+  /**
+   * The id, when the project exists and is not being deleted; it then cannot be until the
+   * transaction ends. Whatever refers to a project takes this same hold when it is saved, and would
+   * wait for the delete only to fail.
+   */
+  @Query(
+      value = "SELECT id FROM projects WHERE id = :id FOR KEY SHARE SKIP LOCKED",
+      nativeQuery = true)
+  Optional<UUID> holdId(@Param("id") UUID id);
 
   boolean existsByOwnerIdAndNameIgnoreCase(UUID ownerId, String name);
 

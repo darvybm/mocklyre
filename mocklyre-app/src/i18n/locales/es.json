@@ -15,6 +15,20 @@
     "openMenu": "Abrir menú",
     "moreActions": "Más acciones"
   },
+  "search": {
+    "inProject": "Buscar en este proyecto y en los demás",
+    "everywhere": "Buscar un proyecto o una sección",
+    "empty": "Nada coincide con «{{query}}».",
+    "kinds": {
+      "section": "Sección",
+      "project": "Proyecto",
+      "resource": "Recurso",
+      "endpoint": "p-endpoint",
+      "stream": "Stream",
+      "webhook": "Webhook",
+      "scenario": "Escenario"
+    }
+  },
   "errors": {
     "network": "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
     "unexpected": "Algo salió mal. Inténtalo de nuevo en unos segundos.",
@@ -554,18 +568,6 @@
     "title": "Página no encontrada",
     "description": "La dirección que buscas no existe o se ha movido."
   },
-  "mocks": {
-    "badge": "Modo mock",
-    "description": "La API responde desde el navegador con datos ficticios.",
-    "scenario": "Escenario",
-    "scenarios": {
-      "normal": "Normal",
-      "empty": "Listas vacías",
-      "server-error": "Error del servidor",
-      "slow": "Red lenta"
-    },
-    "reset": "Restablecer datos"
-  },
   "endpoints": {
     "title": "p-endpoints",
     "new": "Nuevo p-endpoint",
@@ -675,7 +677,7 @@
       "shareTitle": "Parte de las peticiones que respondió en los últimos 7 días",
       "noData": "Sin datos de uso todavía",
       "noDataLabel": "Por qué no hay datos",
-      "noDataHelp": "El servidor todavía no registra el uso de los mocks. Las estadísticas aparecerán cuando lo haga; en modo mock se muestran datos de ejemplo."
+      "noDataHelp": "No pudimos leer las estadísticas en este momento. El p-endpoint sigue respondiendo con normalidad."
     },
     "helpLabel": "Qué es un p-endpoint",
     "help": "Un p-endpoint es un endpoint personalizado (programmable endpoint): una ruta hecha a mano, con sus respuestas, reglas, escenarios y latencia. Los recursos, en cambio, generan sus endpoints CRUD solos.",
@@ -1468,6 +1470,8 @@
       "oneOfShort": "uno de",
       "fixed": "Valor fijo",
       "fixedShort": "fijo",
+      "manual": "Manual",
+      "manualExample": "Lo escribes tú",
       "relation": "Relación con {{name}}",
       "ref": "ref",
       "search": "Buscar generador",
@@ -1549,6 +1553,7 @@
       "select": "Seleccionar {{id}}",
       "open": "Abrir {{id}}",
       "record": "Registro",
+      "newRecord": "Nuevo registro",
       "none": "Sin valor",
       "deleteOne": "Eliminar",
       "deleteTitle_one": "¿Eliminar este registro?",
@@ -1560,6 +1565,7 @@
       "created": "Registro creado",
       "regenerateTitle": "Regenerar datos",
       "regenerateDescription": "Los {{count}} registros actuales se reemplazan por nuevos, generados con las reglas de los campos.",
+      "regenerateManual": "Los campos manuales quedan vacíos.",
       "count": "Cantidad de registros",
       "regenerated_one": "{{count}} registro generado",
       "regenerated_other": "{{count}} registros generados",
@@ -4051,6 +4057,11 @@
     "title": "Documentación",
     "help": "La API de este proyecto tal como la usa quien la consume: rutas, parámetros, respuestas, streams y webhooks, con ejemplos. Se genera sola y se actualiza con cada cambio.",
     "index": "Índice de la documentación",
+    "search": "Buscar en la documentación",
+    "noMatches": "Nada coincide con la búsqueda.",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "pages": "Anterior y siguiente",
     "overview": "Introducción",
     "baseUrl": "URL base",
     "authTitle": "Autenticación",

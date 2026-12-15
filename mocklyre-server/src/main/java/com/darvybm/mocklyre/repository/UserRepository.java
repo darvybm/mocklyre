@@ -24,6 +24,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
   long countByRoleAndEnabledTrue(UserRole role);
 
+  /**
+   * Waits for whoever else is naming one of the user's projects, and keeps the turn until the
+   * transaction ends: between looking for a name and using it, nobody else takes it.
+   */
+  @Query(value = "SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
+  Optional<UUID> holdProjectNames(@Param("id") UUID id);
+
   /** Case-insensitive search on name, username and email. */
   @Query(
       """

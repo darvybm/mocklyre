@@ -42,6 +42,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -60,6 +61,9 @@ public class ResourceData {
 
   /** Records read or written at once when going through a whole list. */
   public static final int CHUNK = 1000;
+
+  /** Most decimals, or zeros at the end, a number may have to be looked for as one. */
+  private static final int MAX_DIGITS = 1_000;
 
   /** Most ids a generated reference picks from, spread over the whole list. */
   static final int MAX_IDS = 10_000;
@@ -97,6 +101,7 @@ public class ResourceData {
   private final MockRecordRepository records;
   private final NamedParameterJdbcTemplate jdbc;
   private final ResourceProperties properties;
+  private final RecordNumbers numbers;
   private final ApplicationEventPublisher events;
 
   public List<ResourceFieldDto> fields(MockResource resource) {
@@ -185,6 +190,21 @@ public class ResourceData {
             Boolean.class));
   }
 
+  /**
+   * Whether a dataset has as many records as a resource keeps. Records are numbered as they are
+   * added, so while the first and the last are not that far apart it cannot be full; only then are
+   * they counted, which takes going through them all.
+   */
+  public boolean isFull(MockResource resource, UUID dataset) {
+    Long span =
+        jdbc.queryForObject(
+            "SELECT max(r.position) - min(r.position) + 1 FROM resource_records r"
+                + " WHERE r.resource_id = :resource AND r.dataset = :dataset",
+            of(resource, dataset),
+            Long.class);
+    return span != null && span >= maxRecords() && count(resource, dataset) >= maxRecords();
+  }
+
   /** Real record counts of several resources at once. */
   public Map<UUID, Integer> counts(List<MockResource> list) {
     Map<UUID, Integer> counts = new HashMap<>();
@@ -208,6 +228,12 @@ public class ResourceData {
   /** A record of a dataset, by its key. */
   public Optional<MockRecord> row(MockResource resource, UUID dataset, String key) {
     return records.findByResourceIdAndDatasetAndRecordKey(
+        resource.getId(), stored(resource, dataset), key);
+  }
+
+  /** The same, to change it: nobody else does until the transaction ends. */
+  public Optional<MockRecord> rowToChange(MockResource resource, UUID dataset, String key) {
+    return records.findLockedByResourceIdAndDatasetAndRecordKey(
         resource.getId(), stored(resource, dataset), key);
   }
 
@@ -247,6 +273,26 @@ public class ResourceData {
         .stream()
         .findFirst()
         .map(this::read);
+  }
+
+  /**
+   * The first real record of each of these resources, by resource; those with none are left out.
+   */
+  public Map<UUID, Map<String, Object>> firsts(List<MockResource> list) {
+    Map<UUID, Map<String, Object>> firsts = new HashMap<>();
+    if (list.isEmpty()) {
+      return firsts;
+    }
+    jdbc.query(
+        "SELECT s.id, first.data FROM resources s CROSS JOIN LATERAL"
+            + " (SELECT r.data FROM resource_records r"
+            + " WHERE r.resource_id = s.id AND r.dataset = s.live_dataset"
+            + " ORDER BY r.position LIMIT 1) AS first WHERE s.id IN (:ids)",
+        new MapSqlParameterSource("ids", list.stream().map(MockResource::getId).toList()),
+        row -> {
+          firsts.put(row.getObject(1, UUID.class), read(row.getString(2)));
+        });
+    return firsts;
   }
 
   /** A record of a dataset picked at random, if it has any. */
@@ -289,7 +335,15 @@ public class ResourceData {
     return found;
   }
 
-  /** The largest whole-number key of a dataset, or 0 when it has none. */
+  /** The whole-number key after the largest of a dataset, given to nobody else. */
+  public long nextKey(MockResource resource, UUID dataset) {
+    return numbers.nextKey(stored(resource, dataset), () -> largestKey(resource, dataset));
+  }
+
+  /**
+   * The largest whole-number key of a dataset, or 0 when it has none. The index
+   * ix_resource_records_number has this same condition.
+   */
   public long largestKey(MockResource resource, UUID dataset) {
     Long largest =
         jdbc.queryForObject(
@@ -307,19 +361,12 @@ public class ResourceData {
    */
   public boolean anyOtherHas(
       MockResource resource, UUID dataset, String field, Object value, @Nullable String ownKey) {
-    MapSqlParameterSource params =
-        of(resource, dataset).addValue("field", field).addValue("text", keyOf(value));
+    MapSqlParameterSource params = of(resource, dataset).addValue("field", field);
     StringBuilder sql =
         new StringBuilder(
             "SELECT EXISTS (SELECT 1 FROM resource_records r"
-                + " WHERE r.resource_id = :resource AND r.dataset = :dataset"
-                + " AND (r.data::json ->> CAST(:field AS text) = :text");
-    BigDecimal number = number(keyOf(value));
-    if (number != null) {
-      sql.append(" OR ").append(numberOf(":field")).append(" = :number");
-      params.addValue("number", number);
-    }
-    sql.append(')');
+                + " WHERE r.resource_id = :resource AND r.dataset = :dataset AND ");
+    sql.append(isOneOf("field", sameAs(keyOf(value)), params));
     if (ownKey != null) {
       sql.append(" AND r.record_key <> :own");
       params.addValue("own", ownKey);
@@ -416,7 +463,9 @@ public class ResourceData {
   /** Adds a record of a dataset after all others. */
   public void addLast(MockResource resource, UUID dataset, Map<String, Object> record) {
     UUID target = stored(resource, dataset);
-    long position = records.findLastPosition(resource.getId(), target).orElse(0L) + 1;
+    long position =
+        numbers.nextPosition(
+            target, () -> records.findLastPosition(resource.getId(), target).orElse(0L));
     records.saveAndFlush(
         new MockRecord(resource.getId(), target, keyOf(resource, record), position, write(record)));
     changed(resource, dataset, "created", record);
@@ -589,6 +638,7 @@ public class ResourceData {
       incoming.forEachRemaining(writer::add);
       count = writer.finish();
     }
+    events.publishEvent(new RecordsLoadedEvent(count - before));
     events.publishEvent(
         RecordChangedEvent.many(resource.getProjectId(), resource.getId(), MockRecord.REAL));
     return count;
@@ -690,6 +740,7 @@ public class ResourceData {
       resource.setLiveDataset(target);
       resources.saveAndFlush(resource);
     }
+    events.publishEvent(new RecordsLoadedEvent(count));
     events.publishEvent(
         RecordChangedEvent.many(resource.getProjectId(), resource.getId(), dataset));
     return new Replaced(count, released);
@@ -986,7 +1037,9 @@ public class ResourceData {
       return null;
     }
     try {
-      return new BigDecimal(text.strip());
+      BigDecimal number = new BigDecimal(text.strip());
+      // One such as 1e999999999 takes as many digits once written out; no record has it.
+      return Math.abs(number.scale()) > MAX_DIGITS ? null : number;
     } catch (NumberFormatException e) {
       return null;
     }
@@ -994,14 +1047,65 @@ public class ResourceData {
 
   /** A field's value as a number in SQL, or null when it is not one. */
   private static String numberOf(String field) {
-    return "(CASE WHEN json_typeof(r.data::json -> CAST("
-        + field
-        + " AS text)) = 'number' THEN (r.data::json ->> CAST("
-        + field
-        + " AS text))::numeric END)";
+    String value = "r.fields -> CAST(:" + field + " AS text)";
+    return "(CASE WHEN jsonb_typeof(" + value + ") = 'number' THEN (" + value + ")::numeric END)";
   }
 
-  private static String where(RecordQuery query, MapSqlParameterSource params) {
+  /**
+   * A field's value as lower case text in SQL, with the rules for Unicode Postgres brings: they are
+   * faster than the operating system's and the same everywhere.
+   */
+  private static String textOf(String field) {
+    return "lower((r.fields ->> CAST(:" + field + " AS text)) COLLATE \"pg_c_utf8\")";
+  }
+
+  /**
+   * Whether a field's value is one of these, written in JSON. It takes the value out of each record
+   * only once, which is most of the work in a long list, and compares numbers by their value.
+   */
+  private static String isOneOf(
+      String field, Collection<String> values, MapSqlParameterSource params) {
+    List<String> each = new ArrayList<>();
+    for (String value : values) {
+      String name = field + "_" + each.size();
+      params.addValue(name, value);
+      each.add("CAST(:" + name + " AS jsonb)");
+    }
+    return "r.fields -> CAST(:" + field + " AS text) IN (" + String.join(", ", each) + ")";
+  }
+
+  /** The values in JSON a text stands for: itself and the number or true or false it reads as. */
+  private List<String> sameAs(String text) {
+    List<String> values = new ArrayList<>();
+    values.add(write(withoutNulls(text)));
+    BigDecimal number = number(text);
+    if (number != null) {
+      values.add(number.toString());
+    }
+    if (text.equals("true") || text.equals("false")) {
+      values.add(text);
+    }
+    return values;
+  }
+
+  /** The list or object a text writes in JSON, or null when it writes neither. */
+  private @Nullable String structured(String text) {
+    if ((!text.startsWith("[") && !text.startsWith("{")) || text.contains("\\u0000")) {
+      return null;
+    }
+    try {
+      return write(jsonMapper.readValue(text, Object.class));
+    } catch (JacksonException e) {
+      return null;
+    }
+  }
+
+  /** The text without null characters, which Postgres takes nowhere (see record_fields there). */
+  private static String withoutNulls(String text) {
+    return text.replace("\u0000", "");
+  }
+
+  private String where(RecordQuery query, MapSqlParameterSource params) {
     StringBuilder where = new StringBuilder("r.resource_id = :resource AND r.dataset = :dataset");
     if (query.text() != null && !query.text().isEmpty()) {
       where.append(" AND strpos(").append(SEARCHABLE).append(", :text) > 0");
@@ -1023,35 +1127,42 @@ public class ResourceData {
         index++;
         continue;
       }
-      String field = ":filter" + index;
-      params.addValue("filter" + index, filter.field());
+      String field = "filter" + index;
+      params.addValue(field, filter.field());
+      List<String> exact = new ArrayList<>();
       List<String> texts = new ArrayList<>();
-      List<BigDecimal> numbers = new ArrayList<>();
       boolean empty = false;
-      for (String value : filter.values()) {
-        texts.add(value.toLowerCase(Locale.ROOT));
+      for (String sent : filter.values()) {
+        String value = withoutNulls(sent);
+        String lower = value.toLowerCase(Locale.ROOT);
         BigDecimal number = number(value);
-        if (number != null) {
-          numbers.add(number);
+        String structure = structured(value);
+        if (lower.equals(value.toUpperCase(Locale.ROOT))) {
+          exact.addAll(sameAs(value));
+        } else {
+          texts.add(lower);
+          if (number != null) {
+            exact.add(number.toString());
+          }
+        }
+        if (structure != null) {
+          exact.add(structure);
         }
         empty |= value.isEmpty();
       }
-      where
-          .append(" AND (lower(r.data::json ->> CAST(")
-          .append(field)
-          .append(" AS text)) IN (:texts");
-      where.append(index).append(')');
-      params.addValue("texts" + index, texts);
-      if (!numbers.isEmpty()) {
-        where.append(" OR ").append(numberOf(field)).append(" IN (:numbers").append(index);
-        where.append(')');
-        params.addValue("numbers" + index, numbers);
+      List<String> any = new ArrayList<>();
+      if (!exact.isEmpty()) {
+        any.add(isOneOf(field, exact, params));
+      }
+      if (!texts.isEmpty()) {
+        any.add(textOf(field) + " IN (:texts" + index + ")");
+        params.addValue("texts" + index, texts);
       }
       if (empty) {
-        where.append(" OR coalesce(json_typeof(r.data::json -> CAST(").append(field);
-        where.append(" AS text)), 'null') = 'null'");
+        any.add(
+            "coalesce(jsonb_typeof(r.fields -> CAST(:" + field + " AS text)), 'null') = 'null'");
       }
-      where.append(')');
+      where.append(" AND (").append(String.join(" OR ", any)).append(')');
       index++;
     }
     return where.toString();
@@ -1065,18 +1176,18 @@ public class ResourceData {
     }
     int index = 0;
     for (RecordQuery.Sort sort : query.sorts()) {
-      String field = ":sort" + index;
-      params.addValue("sort" + index, sort.field());
+      String field = "sort" + index;
+      params.addValue(field, sort.field());
       String value =
           switch (sort.type()) {
             case INTEGER, NUMBER -> numberOf(field);
             case BOOLEAN ->
-                "(CASE WHEN json_typeof(r.data::json -> CAST("
+                "(CASE WHEN jsonb_typeof(r.fields -> CAST(:"
                     + field
-                    + " AS text)) = 'boolean' THEN (r.data::json ->> CAST("
+                    + " AS text)) = 'boolean' THEN (r.fields -> CAST(:"
                     + field
                     + " AS text))::boolean END)";
-            default -> "lower(r.data::json ->> CAST(" + field + " AS text)) COLLATE \"C\"";
+            default -> textOf(field) + " COLLATE \"C\"";
           };
       // Ascending puts empty values last and descending first, as reversing the order does.
       parts.add(value + (sort.descending() ? " DESC NULLS FIRST" : " ASC NULLS LAST"));

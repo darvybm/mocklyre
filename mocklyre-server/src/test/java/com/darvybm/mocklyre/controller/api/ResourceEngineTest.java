@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.darvybm.mocklyre.model.entity.User;
 import com.darvybm.mocklyre.model.enums.UserRole;
+import java.net.URI;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -95,6 +96,66 @@ class ResourceEngineTest extends ApiTestSupport {
         .perform(get(mock + "/pokemon?sort=color"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.detail").value("Cannot sort by 'color': it is not a field"));
+  }
+
+  @Test
+  void filtersAndSortsValuesOfEveryKind() throws Exception {
+    mockMvc
+        .perform(
+            json(
+                    post(project + "/resources"),
+                    """
+                    {"name": "Cosas", "icon": null, "basePath": "/things", "operations": ["LIST"],
+                     "fields": [
+                       {"name": "id", "type": "INTEGER", "generator": null, "args": [],
+                        "required": true, "unique": true, "references": null},
+                       {"name": "text", "type": "STRING", "generator": null, "args": [],
+                        "required": false, "unique": false, "references": null},
+                       {"name": "price", "type": "NUMBER", "generator": null, "args": [],
+                        "required": false, "unique": false, "references": null},
+                       {"name": "tags", "type": "ARRAY", "generator": null, "args": [],
+                        "required": false, "unique": false, "references": null}
+                     ],
+                     "records": [
+                       {"tags": ["b", "a"], "price": 10.50, "text": "Uno\\u0000", "id": 1},
+                       {"tags": [], "price": 9, "text": "barra \\\\u0000", "id": 2},
+                       {"id": 3, "text": "dos"}
+                     ]}
+                    """)
+                .with(as(ana)))
+        .andExpect(status().isCreated());
+    String things = mock + "/things";
+
+    // A null character in one record breaks neither the others nor the list.
+    mockMvc.perform(get(things + "?text=uno")).andExpect(jsonPath("$[0].id").value(1));
+    mockMvc.perform(get(things + "?text=DOS")).andExpect(jsonPath("$[0].id").value(3));
+    mockMvc
+        .perform(get(things).queryParam("text", "barra \\u0000"))
+        .andExpect(jsonPath("$[0].id").value(2));
+    mockMvc
+        .perform(get(URI.create(things + "?text=uno%00")))
+        .andExpect(jsonPath("$[0].id").value(1));
+    mockMvc
+        .perform(get(things).queryParam("tags", "[\"\\u0000\"]"))
+        .andExpect(jsonPath("$").isEmpty());
+    // Numbers and lists by their value, empty for those without a value.
+    mockMvc.perform(get(things + "?price=10.5")).andExpect(jsonPath("$[0].id").value(1));
+    mockMvc
+        .perform(get(things).queryParam("tags", "[\"b\",\"a\"]"))
+        .andExpect(jsonPath("$[0].id").value(1));
+    mockMvc.perform(get(things + "?price=1.05e1")).andExpect(jsonPath("$[0].id").value(1));
+    mockMvc.perform(get(things + "?price=1e999999999")).andExpect(jsonPath("$").isEmpty());
+    mockMvc.perform(get(things + "?id=1e999999999")).andExpect(jsonPath("$").isEmpty());
+    mockMvc.perform(get(things + "?price=9&price=10.5")).andExpect(jsonPath("$.length()").value(2));
+    mockMvc.perform(get(things + "?price=")).andExpect(jsonPath("$[0].id").value(3));
+    mockMvc
+        .perform(get(things + "?sort=price"))
+        .andExpect(jsonPath("$[0].id").value(2))
+        .andExpect(jsonPath("$[1].id").value(1))
+        .andExpect(jsonPath("$[2].id").value(3));
+    // And the record keeps its fields in the order they were written.
+    String list = mockMvc.perform(get(things)).andReturn().getResponse().getContentAsString();
+    assertThat(list).startsWith("[{\"tags\":[\"b\",\"a\"],\"price\":10.5");
   }
 
   @Test

@@ -9,6 +9,7 @@ import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
@@ -31,6 +32,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Formula;
 
 /** A hand-defined route of a project, answered by one of its responses. */
@@ -38,6 +40,7 @@ import org.hibernate.annotations.Formula;
 @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
+@EntityListeners(RoutesChangeListener.class)
 @Table(
     name = "mock_endpoints",
     uniqueConstraints =
@@ -49,6 +52,9 @@ import org.hibernate.annotations.Formula;
 public class MockEndpoint extends BaseEntity {
 
   public static final int MAX_RESPONSES = 20;
+
+  /** How many owners get their collection in one query, when several are read together. */
+  static final int BATCH = 100;
 
   private static final Pattern PATH_PARAM = Pattern.compile("\\{[^}/]+}");
 
@@ -120,6 +126,7 @@ public class MockEndpoint extends BaseEntity {
   @Setter(AccessLevel.NONE)
   @OneToMany(mappedBy = "endpoint", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy("defaultResponse DESC, priority ASC")
+  @BatchSize(size = BATCH)
   private List<EndpointResponse> responses = new ArrayList<>();
 
   /** Number of responses, computed in the same query to avoid loading the collection. */

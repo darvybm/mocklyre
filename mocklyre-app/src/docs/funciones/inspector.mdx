@@ -16,6 +16,8 @@ Para cada petición:
 
 Se guardan las últimas 500 peticiones de cada proyecto, de los últimos 7 días. Los cuerpos se cortan a 64 KB.
 
+La base de datos las recibe en grupos, cada segundo, para que el inspector no frene al mock. Si el servidor se cierra de golpe, se pierden las del último segundo.
+
 <Callout>
   Las credenciales no se guardan completas: `Authorization`, `Cookie` y cualquier cabecera cuyo
   nombre incluya _key_, _token_, _secret_, _password_ o _session_ se enmascaran, conservando el

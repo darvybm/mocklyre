@@ -8,9 +8,6 @@ import { api, request, type Schemas } from "@/lib/api/client";
  */
 export const SNAPSHOT_HEADER = "X-Mocklyre-Snapshot";
 
-/** Most automatic snapshots a project keeps; the oldest go first. */
-export const MAX_AUTO_SNAPSHOTS = 10;
-
 export type SnapshotSummary = Schemas["SnapshotSummaryResponse"];
 export type SnapshotAction = Schemas["SnapshotAction"];
 export type SnapshotFile = Schemas["SnapshotFile"];

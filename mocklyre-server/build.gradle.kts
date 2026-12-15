@@ -33,6 +33,9 @@ dependencies {
 
     implementation(libs.springdoc.openapi)
 
+    // Keeps the routes of the projects being called in memory (ProjectRoutesCache)
+    implementation("com.github.ben-manes.caffeine:caffeine")
+
     // Fake data for the records of mock resources
     implementation(libs.datafaker)
     implementation("tools.jackson.dataformat:jackson-dataformat-yaml")

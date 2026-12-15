@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { projectKeys } from "@/features/projects/api";
+import { fetchAllEndpoints } from "@/features/projects/all-endpoints";
 import { api, request, type Schemas } from "@/lib/api/client";
 
 export type EndpointSummary = Schemas["EndpointSummaryResponse"];
@@ -8,9 +9,6 @@ export type EndpointRequest = Schemas["EndpointRequest"];
 export type HttpMethod = EndpointSummary["method"];
 
 export const HTTP_METHODS: readonly HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-
-/** The server caps pages at 100; a project holds at most 200 endpoints. */
-const ENDPOINT_PAGE_SIZE = 100;
 
 export const endpointKeys = {
   list: (projectId: string) => ["projects", "endpoints", projectId] as const,
@@ -31,19 +29,11 @@ export function useEndpoint(projectId: string, id: string | undefined) {
   });
 }
 
-/** Every endpoint of a project (up to the page cap), sorted by path on the server. */
+/** Every endpoint of a project, sorted by path on the server. */
 export function useEndpoints(projectId: string) {
   return useQuery({
     queryKey: endpointKeys.list(projectId),
-    queryFn: () =>
-      request(
-        api.GET("/api/projects/{projectId}/endpoints", {
-          params: {
-            path: { projectId },
-            query: { size: ENDPOINT_PAGE_SIZE, sort: ["pathTemplate,asc"] },
-          },
-        }),
-      ),
+    queryFn: () => fetchAllEndpoints(projectId),
   });
 }
 

@@ -3,6 +3,7 @@ package com.darvybm.mocklyre.model.entity;
 import com.darvybm.mocklyre.model.enums.ResourceOperation;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Table;
 import java.util.Arrays;
 import java.util.Collection;
@@ -24,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
+@EntityListeners(RoutesChangeListener.class)
 @Table(name = "resources")
 public class MockResource extends BaseEntity {
 

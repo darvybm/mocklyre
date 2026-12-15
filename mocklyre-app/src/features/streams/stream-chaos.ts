@@ -26,34 +26,7 @@ export const CONNECT_KINDS = [
   "REJECT_CONNECTIONS",
   "SLOW_HANDSHAKE",
 ] as const satisfies readonly ChaosKind[];
-export const CHAOS_KINDS: readonly ChaosKind[] = [
-  ...DATA_KINDS,
-  ...CONNECTION_KINDS,
-  ...CONNECT_KINDS,
-];
 export const REJECT_STATUSES = [401, 429, 503] as const satisfies readonly RejectStatus[];
-
-/** No chaos, with settings ready for when a kind is turned on. */
-export const NO_CHAOS: StreamChaos = {
-  active: [],
-  duplicatePercent: 2,
-  outOfOrderPercent: 5,
-  maxDelaySeconds: 10,
-  missingPercent: 1,
-  wrongTypePercent: 1,
-  brokenJsonPercent: 1,
-  splitPercent: 5,
-  driftEveryMinutes: 60,
-  disconnectEveryMinutes: 30,
-  disconnectSeconds: 15,
-  massEveryMinutes: 120,
-  stallEveryMinutes: 10,
-  stallSeconds: 20,
-  tokenMinutes: 15,
-  rejectPercent: 10,
-  rejectStatus: 503,
-  handshakeSeconds: 3,
-};
 
 /** A number a kind is set with. */
 export type ChaosSetting = Exclude<keyof StreamChaos, "active" | "rejectStatus">;

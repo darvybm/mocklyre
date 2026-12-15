@@ -461,7 +461,7 @@ export function DeliveriesTab({
             setPage(0);
           }}
           label={t("webhooks.deliveries.search")}
-          className="min-w-0 flex-1 md:w-64 md:flex-none"
+          className="min-w-0 flex-1 md:w-64 md:flex-auto"
         />
       </FilterBar>
 

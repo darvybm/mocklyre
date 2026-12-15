@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { isRecord, textOf } from "@/lib/values";
 
 import {
+  useCreateRecord,
   useRecord,
   useRecords,
   useUpdateRecord,
@@ -470,7 +471,7 @@ function FieldControls({
   });
 }
 
-/** The form of one record, once open. */
+/** The form of one record, once open; a new one is only created when it is saved. */
 function RecordForm({
   projectId,
   resourceId,
@@ -478,7 +479,9 @@ function RecordForm({
   fields,
   siblings,
   record,
+  isNew,
   onDone,
+  onCreated,
   onDelete,
 }: {
   projectId: string;
@@ -487,11 +490,15 @@ function RecordForm({
   fields: ResourceField[];
   siblings: ResourceSummary[];
   record: ResourceRecord;
+  isNew: boolean;
   onDone: () => void;
+  onCreated: () => void;
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
   const update = useUpdateRecord(projectId, resourceId);
+  const create = useCreateRecord(projectId, resourceId);
+  const { error, isPending } = isNew ? create : update;
   const [draft, setDraft] = useState(record);
   const [errors, setErrors] = useState<Errors>({});
   const recordId = String(record[idField]);
@@ -502,20 +509,31 @@ function RecordForm({
     const found = validate(editable, draft);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    update.mutate({ recordId, record: draft }, { onSuccess: onDone });
+    if (isNew) {
+      create.mutate(draft, {
+        onSuccess: () => {
+          onDone();
+          onCreated();
+        },
+      });
+    } else {
+      update.mutate({ recordId, record: draft }, { onSuccess: onDone });
+    }
   };
 
   return (
     <>
       <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
-        <div className="flex items-baseline justify-between gap-3 text-sm">
-          <span className="font-mono text-fg-muted">{idField}</span>
-          <span className="truncate font-mono text-fg">{recordId}</span>
-        </div>
-        {update.error && (
+        {!isNew && (
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="font-mono text-fg-muted">{idField}</span>
+            <span className="truncate font-mono text-fg">{recordId}</span>
+          </div>
+        )}
+        {error && (
           <Alert tone="danger">
-            {update.error instanceof ApiError
-              ? (update.error.detail ?? t("errors.unexpected"))
+            {error instanceof ApiError
+              ? (error.detail ?? t("errors.unexpected"))
               : t("errors.unexpected")}
           </Alert>
         )}
@@ -530,16 +548,22 @@ function RecordForm({
         />
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-line px-5 py-3">
-        <Button variant="ghost" onClick={onDelete} className="gap-2 text-danger hover:text-danger">
-          <IconDelete className="size-4" aria-hidden />
-          {t("resources.data.deleteOne")}
-        </Button>
-        <span className="flex gap-2">
+        {!isNew && (
+          <Button
+            variant="ghost"
+            onClick={onDelete}
+            className="gap-2 text-danger hover:text-danger"
+          >
+            <IconDelete className="size-4" aria-hidden />
+            {t("resources.data.deleteOne")}
+          </Button>
+        )}
+        <span className="ml-auto flex gap-2">
           <Button variant="secondary" onClick={onDone}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={save} disabled={!dirty || update.isPending}>
-            {update.isPending ? t("editor.saving") : t("editor.save")}
+          <Button onClick={save} disabled={(!dirty && !isNew) || isPending}>
+            {isPending ? t("editor.saving") : t("editor.save")}
           </Button>
         </span>
       </div>
@@ -550,7 +574,9 @@ function RecordForm({
 /** A record in a panel on the right, with a control per field to edit it. */
 export function RecordPanel({
   record,
+  isNew,
   onClose,
+  onCreated,
   onDelete,
   ...form
 }: {
@@ -560,10 +586,14 @@ export function RecordPanel({
   fields: ResourceField[];
   siblings: ResourceSummary[];
   record: ResourceRecord | null;
+  /** The record is a draft: it is created when saved, and closing the panel drops it. */
+  isNew: boolean;
   onClose: () => void;
+  onCreated: () => void;
   onDelete: (record: ResourceRecord) => void;
 }) {
   const { t } = useTranslation();
+  const title = t(isNew ? "resources.data.newRecord" : "resources.data.record");
   return (
     <DialogPrimitive.Root
       open={record !== null}
@@ -576,11 +606,9 @@ export function RecordPanel({
         <DialogPrimitive.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col border-l border-line bg-surface shadow-overlay outline-none data-[state=open]:animate-slide-in-right">
           <div className="flex items-center justify-between border-b border-line px-5 py-3">
             <DialogPrimitive.Title className="text-base font-semibold">
-              {t("resources.data.record")}
+              {title}
             </DialogPrimitive.Title>
-            <DialogPrimitive.Description className="sr-only">
-              {t("resources.data.record")}
-            </DialogPrimitive.Description>
+            <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>
             <DialogPrimitive.Close
               aria-label={t("common.close")}
               className="grid size-8 place-items-center rounded-lg text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
@@ -590,10 +618,12 @@ export function RecordPanel({
           </div>
           {record && (
             <RecordForm
-              key={String(record[form.idField])}
+              key={isNew ? "new" : String(record[form.idField])}
               {...form}
               record={record}
+              isNew={isNew}
               onDone={onClose}
+              onCreated={onCreated}
               onDelete={() => onDelete(record)}
             />
           )}

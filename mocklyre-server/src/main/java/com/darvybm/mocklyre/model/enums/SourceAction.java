@@ -22,4 +22,9 @@ public enum SourceAction {
   public boolean saves() {
     return this == CREATE || this == UPDATE;
   }
+
+  /** Whether the action changes the records, rather than only reading them. */
+  public boolean changesRecords() {
+    return this != LIST && this != GET;
+  }
 }

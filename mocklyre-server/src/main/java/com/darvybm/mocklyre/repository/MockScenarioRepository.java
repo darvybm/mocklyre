@@ -15,8 +15,6 @@ public interface MockScenarioRepository extends JpaRepository<MockScenario, UUID
 
   Optional<MockScenario> findByIdAndProjectId(UUID id, UUID projectId);
 
-  Optional<MockScenario> findByProjectIdAndSlug(UUID projectId, String slug);
-
   Optional<MockScenario> findByProjectIdAndActiveTrue(UUID projectId);
 
   boolean existsByProjectIdAndSlug(UUID projectId, String slug);

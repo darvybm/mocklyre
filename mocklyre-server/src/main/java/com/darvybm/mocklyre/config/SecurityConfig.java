@@ -2,6 +2,7 @@ package com.darvybm.mocklyre.config;
 
 import com.darvybm.mocklyre.model.enums.UserRole;
 import com.darvybm.mocklyre.security.AccessTokenAuthenticationFilter;
+import com.darvybm.mocklyre.security.BoundedPasswordEncoder;
 import com.darvybm.mocklyre.security.ProblemDetailsSecurityHandler;
 import com.darvybm.mocklyre.service.AccessTokenService;
 import org.springframework.context.annotation.Bean;
@@ -75,7 +76,9 @@ public class SecurityConfig {
   /** Stores hashes with an algorithm prefix (e.g. {@code {bcrypt}}) so it can evolve later. */
   @Bean
   public PasswordEncoder passwordEncoder() {
-    return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+    return new BoundedPasswordEncoder(
+        PasswordEncoderFactories.createDelegatingPasswordEncoder(),
+        Runtime.getRuntime().availableProcessors() / 2);
   }
 
   /**

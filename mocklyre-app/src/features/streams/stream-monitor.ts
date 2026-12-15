@@ -2,9 +2,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { streamKeys } from "./api";
-import { LIVE_MONITOR } from "./live-mode";
-
-export { LIVE_MONITOR };
 
 /** One event as the server sent it, as the console's monitor reports it. */
 export interface MonitorFrame {
@@ -185,18 +182,10 @@ export interface StreamLive {
   metrics: MonitorMetrics | null;
 }
 
-/**
- * What a stream sends, from the server, for its charts and counts. Disabled (with the mocks), it
- * returns null and nothing connects.
- */
-export function useStreamLive(
-  projectId: string,
-  streamId: string,
-  enabled = LIVE_MONITOR,
-): StreamLive | null {
+/** What a stream sends, from the server, for its charts and counts; null until it connects. */
+export function useStreamLive(projectId: string, streamId: string): StreamLive | null {
   const [live, setLive] = useState<StreamLive | null>(null);
   useEffect(() => {
-    if (!enabled) return undefined;
     return watch(streamUrl(projectId, streamId), {
       snapshot: (snapshot) =>
         setLive((current) => ({
@@ -221,38 +210,35 @@ export function useStreamLive(
           };
         }),
     });
-  }, [projectId, streamId, enabled]);
-  return enabled ? live : null;
+  }, [projectId, streamId]);
+  return live;
 }
 
 /**
  * The events a stream sends, from the server: the last ones on connecting, then each batch as it
- * comes, with how many were left out of it. Nothing happens while disabled.
+ * comes, with how many were left out of it.
  */
 export function useStreamEvents(
   projectId: string,
   streamId: string,
   onEvents: (frames: MonitorFrame[], skipped: number) => void,
-  enabled = LIVE_MONITOR,
 ) {
   const latest = useRef(onEvents);
   useEffect(() => {
     latest.current = onEvents;
   });
   useEffect(() => {
-    if (!enabled) return undefined;
     return watch(streamUrl(projectId, streamId), {
       snapshot: (snapshot) => latest.current(snapshot.events, 0),
       events: (frames, skipped) => latest.current(frames, skipped),
     });
-  }, [projectId, streamId, enabled]);
+  }, [projectId, streamId]);
 }
 
 /** Every stream of a project as of the last second, by id; empty until the first second. */
-export function useStreamsLive(projectId: string, enabled = LIVE_MONITOR) {
+export function useStreamsLive(projectId: string) {
   const [streams, setStreams] = useState<Record<string, MonitorMetrics & { chart: number[] }>>({});
   useEffect(() => {
-    if (!enabled) return undefined;
     const source = new EventSource(`/api/projects/${projectId}/streams/monitor`);
     source.addEventListener("metrics", (event) => {
       const data = parse(event.data);
@@ -277,7 +263,7 @@ export function useStreamsLive(projectId: string, enabled = LIVE_MONITOR) {
       );
     });
     return () => source.close();
-  }, [projectId, enabled]);
+  }, [projectId]);
   return streams;
 }
 

@@ -123,7 +123,7 @@ export function WebhooksPage() {
         value={query}
         onChange={setQuery}
         label={t("webhooks.search")}
-        className="min-w-0 flex-1 md:w-64 md:flex-none"
+        className="min-w-0 flex-1 md:w-64 md:flex-auto"
       />
     </FilterBar>
   );

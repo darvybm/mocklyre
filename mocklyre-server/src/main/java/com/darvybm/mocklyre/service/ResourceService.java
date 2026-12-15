@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -52,6 +53,7 @@ public class ResourceService {
 
   private final MockResourceRepository resources;
   private final ResourceData data;
+  private final RecordLocks locks;
   private final RecordGenerator generator;
   private final ProjectService projectService;
   private final Clock clock;
@@ -105,10 +107,11 @@ public class ResourceService {
 
     List<ResourceFieldDto> fields = request.fields();
     List<Map<String, Object>> records =
-        request.records() == null || request.records().isEmpty()
+        request.records() == null
             ? generator.generate(
                 fields,
-                GENERATED_RECORDS,
+                // Records with nothing but an id would only be rows to delete.
+                allManual(fields, resource.getIdField()) ? 0 : GENERATED_RECORDS,
                 project.getSettings().getDataLocale(),
                 data.idsOf(projectId),
                 resource.getIdField())
@@ -119,12 +122,13 @@ public class ResourceService {
 
   /**
    * Changes a resource. Its records keep the values of the fields that stay as they were, lose
-   * removed fields, and get new values for fields that are new or changed how values are made.
+   * removed fields, and get new values for fields that are new or changed how values are made. A
+   * field that a person fills in keeps the values it had.
    */
   @Transactional
   public ResourceDetailResponse update(
       UUID projectId, UUID id, ResourceRequest request, User owner) {
-    MockResource resource = owned(projectId, id, owner);
+    MockResource resource = ownedToChangeAll(projectId, id, owner);
     Project project = projectService.getOwnedProject(projectId, owner);
     if (resources.existsByProjectIdAndBasePathAndIdNot(projectId, request.basePath(), id)) {
       throw new ConflictException("A resource already uses " + request.basePath());
@@ -143,6 +147,7 @@ public class ResourceService {
     List<ResourceFieldDto> fields = request.fields();
     Map<String, ResourceFieldDto> previous = new HashMap<>();
     before.forEach(field -> previous.put(field.name(), field));
+    Map<String, ResourceFieldDto> origins = origins(fields, before);
     List<ResourceFieldDto> changed =
         fields.stream().filter(field -> !field.equals(previous.get(field.name()))).toList();
     resource.touch(clock.instant());
@@ -164,8 +169,13 @@ public class ResourceService {
             Map<String, Object> made = fresh == null ? Map.of() : fresh.next();
             Map<String, Object> record = new LinkedHashMap<>();
             for (ResourceFieldDto field : fields) {
-              boolean same = field.equals(previous.get(field.name()));
-              record.put(field.name(), same ? old.get(field.name()) : made.get(field.name()));
+              ResourceFieldDto origin = origins.get(field.name());
+              Object value = origin == null ? null : old.get(origin.name());
+              record.put(
+                  field.name(),
+                  field.equals(origin)
+                      ? value
+                      : typedOr(made.get(field.name()), field, origin, value));
             }
             return record;
           });
@@ -183,6 +193,78 @@ public class ResourceService {
       events.publishEvent(new WebhooksChangedEvent(projectId));
     }
     return detail(resource);
+  }
+
+  private static boolean allManual(List<ResourceFieldDto> fields, String idField) {
+    return fields.size() > 1
+        && fields.stream()
+            .allMatch(field -> field.name().equals(idField) || RecordGenerator.isManual(field));
+  }
+
+  /**
+   * The field each one was before, by its name now: the one with the same name or, for a manual
+   * field, the one it replaces in the same place when only the name is new.
+   */
+  private static Map<String, ResourceFieldDto> origins(
+      List<ResourceFieldDto> fields, List<ResourceFieldDto> before) {
+    Map<String, ResourceFieldDto> origins = new HashMap<>();
+    before.forEach(field -> origins.put(field.name(), field));
+    Set<String> names = fields.stream().map(ResourceFieldDto::name).collect(Collectors.toSet());
+    for (int at = 0; at < Math.min(fields.size(), before.size()); at++) {
+      ResourceFieldDto field = fields.get(at);
+      ResourceFieldDto there = before.get(at);
+      if (RecordGenerator.isManual(field)
+          && RecordGenerator.isManual(there)
+          && !origins.containsKey(field.name())
+          && !names.contains(there.name())) {
+        origins.put(field.name(), there);
+      }
+    }
+    return origins;
+  }
+
+  /**
+   * The value made for a changed field, except where a person types it: there, the value the record
+   * had, if it still fits the type.
+   */
+  private static @Nullable Object typedOr(
+      @Nullable Object made,
+      ResourceFieldDto field,
+      @Nullable ResourceFieldDto origin,
+      @Nullable Object old) {
+    if (origin == null || old == null) {
+      return made;
+    }
+    if (RecordGenerator.isManual(field)) {
+      return fits(origin.type(), field.type()) ? old : made;
+    }
+    if (field.type() != FieldType.OBJECT
+        || field.fields() == null
+        || origin.fields() == null
+        || !(made instanceof Map<?, ?> madeObject)
+        || !(old instanceof Map<?, ?> oldObject)) {
+      return made;
+    }
+    Map<String, ResourceFieldDto> origins = origins(field.fields(), origin.fields());
+    Map<String, Object> object = new LinkedHashMap<>();
+    for (ResourceFieldDto child : field.fields()) {
+      ResourceFieldDto childOrigin = origins.get(child.name());
+      object.put(
+          child.name(),
+          typedOr(
+              madeObject.get(child.name()),
+              child,
+              childOrigin,
+              childOrigin == null ? null : oldObject.get(childOrigin.name())));
+    }
+    return object;
+  }
+
+  /** Whether values of a type are also values of another. */
+  private static boolean fits(FieldType from, FieldType to) {
+    return from == to
+        || (from == FieldType.INTEGER && to == FieldType.NUMBER)
+        || ((from == FieldType.UUID || from == FieldType.DATE) && to == FieldType.STRING);
   }
 
   @Transactional
@@ -203,6 +285,26 @@ public class ResourceService {
     projectService.getOwnedProject(projectId, owner);
     return resources
         .findByIdAndProjectId(id, projectId)
+        .orElseThrow(() -> ResourceNotFoundException.of("Resource", id));
+  }
+
+  /** The same, to change single records of it (see {@link RecordLocks#one}). */
+  public MockResource ownedToChangeOne(UUID projectId, UUID id, User owner) {
+    projectService.getOwnedProject(projectId, owner);
+    locks.one(id);
+    return locked(projectId, id);
+  }
+
+  /** The same, to go through its records while they stay still (see {@link RecordLocks#all}). */
+  public MockResource ownedToChangeAll(UUID projectId, UUID id, User owner) {
+    projectService.getOwnedProject(projectId, owner);
+    locks.all(id);
+    return locked(projectId, id);
+  }
+
+  private MockResource locked(UUID projectId, UUID id) {
+    return resources
+        .findLockedByIdAndProjectId(id, projectId)
         .orElseThrow(() -> ResourceNotFoundException.of("Resource", id));
   }
 
@@ -260,7 +362,8 @@ public class ResourceService {
   }
 
   private void apply(ResourceRequest request, MockResource resource, @Nullable String oldIdField) {
-    List<InvalidField> problems = new ArrayList<>(ResourceFieldRules.problems(request.fields()));
+    List<InvalidField> problems =
+        new ArrayList<>(ResourceFieldRules.problems(request.fields(), true));
     String idField = idFieldOf(request, oldIdField);
     boolean identifies =
         request.fields().stream()
@@ -268,6 +371,9 @@ public class ResourceService {
     if (!identifies) {
       problems.add(
           new InvalidField("idField", "must be a top-level INTEGER, UUID or STRING field"));
+    } else if (request.fields().stream()
+        .anyMatch(field -> field.name().equals(idField) && RecordGenerator.isManual(field))) {
+      problems.add(new InvalidField("idField", "must not be manual"));
     }
     int maxPageSize =
         Objects.requireNonNullElse(request.maxPageSize(), MockResource.DEFAULT_MAX_PAGE_SIZE);

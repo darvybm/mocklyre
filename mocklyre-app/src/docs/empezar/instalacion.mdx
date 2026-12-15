@@ -34,6 +34,7 @@ docker compose logs mocklyre
 | `POSTGRES_PASSWORD`              | `mocklyre`             | Clave de la base de datos incluida             |
 | `MOCKLYRE_SECRET_KEY`            | guardada en un volumen | Clave que cifra los secretos de las conexiones |
 | `MOCKLYRE_RESOURCES_MAX_RECORDS` | `100000`               | Registros que guarda cada recurso como máximo  |
+| `MOCKLYRE_MEMORY`                | `1g`                   | Memoria que usa el servidor como máximo        |
 
 ### Actualizar
 
@@ -58,6 +59,7 @@ Necesitas JDK 21, Node.js 24 con pnpm y un PostgreSQL al que conectarte. Compila
 cd mocklyre-app
 pnpm install
 pnpm build
+pnpm compress
 
 cd ../mocklyre-server
 ./gradlew bootJar -PappDist=../mocklyre-app/dist

@@ -1,0 +1,38 @@
+# The server under stress: its own project, database and volumes, with fixed CPU and memory so
+# results can be compared between runs and other services on the machine are left alone.
+# stress/run.mjs starts and removes it; see README.md.
+name: mocklyre-stress
+
+services:
+  mocklyre:
+    build: ..
+    image: mocklyre-stress
+    ports:
+      - "127.0.0.1:${STRESS_PORT:-8099}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/mocklyre
+      SPRING_DATASOURCE_USERNAME: mocklyre
+      SPRING_DATASOURCE_PASSWORD: mocklyre
+      MOCKLYRE_ADMIN_PASSWORD: ${STRESS_ADMIN_PASSWORD:-stress-admin-1}
+    # Webhook scenarios deliver to a receiver in the runner, on the host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cpus: 4
+    mem_limit: 1g
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: mocklyre
+      POSTGRES_USER: mocklyre
+      POSTGRES_PASSWORD: mocklyre
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mocklyre -d mocklyre"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    cpus: 2
+    mem_limit: 1g

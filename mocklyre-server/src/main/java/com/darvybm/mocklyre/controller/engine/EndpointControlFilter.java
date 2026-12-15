@@ -131,8 +131,7 @@ public class EndpointControlFilter extends OncePerRequestFilter {
       int size = Math.clamp(number(request.getParameter("size"), DEFAULT_SIZE), 1, MAX_SIZE);
       headers.setContentType(MediaType.APPLICATION_JSON);
       byte[] body =
-          json.write(control.received(found.get().endpointId(), size))
-              .getBytes(StandardCharsets.UTF_8);
+          json.write(control.received(found.get(), size)).getBytes(StandardCharsets.UTF_8);
       adapter.write(new EngineResponse(200, headers, body), response);
       return;
     }

@@ -8,6 +8,7 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
@@ -33,6 +34,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -43,6 +45,7 @@ import org.jspecify.annotations.Nullable;
 @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
+@EntityListeners(RoutesChangeListener.class)
 @Table(
     name = "endpoint_responses",
     indexes = @Index(name = "idx_responses_endpoint", columnList = "endpoint_id"))
@@ -94,6 +97,7 @@ public class EndpointResponse extends BaseEntity {
 
   @Size(max = MAX_HEADERS)
   @ElementCollection
+  @BatchSize(size = MockEndpoint.BATCH)
   @CollectionTable(
       name = "endpoint_response_headers",
       joinColumns = @JoinColumn(name = "response_id"))
@@ -146,6 +150,7 @@ public class EndpointResponse extends BaseEntity {
   @Getter(AccessLevel.NONE)
   @Setter(AccessLevel.NONE)
   @OneToMany(mappedBy = "response", cascade = CascadeType.ALL, orphanRemoval = true)
+  @BatchSize(size = MockEndpoint.BATCH)
   private List<ResponseRule> rules = new ArrayList<>();
 
   public EndpointResponse(String name, boolean defaultResponse, int statusCode) {

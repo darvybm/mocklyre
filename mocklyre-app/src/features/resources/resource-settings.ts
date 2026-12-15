@@ -3,8 +3,6 @@ import { formatProblem, type ListFormat } from "./list-format";
 import { BASE_PATH, type ResourceField } from "./resource-fields";
 import type { ResourceOperation } from "./resource-routes";
 
-export const DEFAULT_PAGE_SIZE = 20;
-export const DEFAULT_MAX_PAGE_SIZE = 100;
 /** The largest page a resource may allow. */
 export const MAX_PAGE_SIZE = 1000;
 /** The longest latency a resource may simulate, as for the project's default. */
@@ -16,9 +14,6 @@ export const ID_TYPES = new Set<ResourceField["type"]>(["INTEGER", "UUID", "STRI
 /** Top-level fields that can identify records. */
 export const idCandidates = (fields: ResourceField[]) =>
   fields.filter((field) => field.name.trim() !== "" && ID_TYPES.has(field.type));
-
-/** The code a failing call answers when none is chosen. */
-export const DEFAULT_FAILURE_STATUS = 503;
 
 export interface ResourceSettings {
   idField: string;

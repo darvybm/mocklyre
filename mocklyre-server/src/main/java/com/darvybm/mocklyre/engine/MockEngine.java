@@ -1,6 +1,8 @@
 package com.darvybm.mocklyre.engine;
 
+import com.darvybm.mocklyre.dto.request.ResponseSource;
 import com.darvybm.mocklyre.engine.Resolution.ProjectContext;
+import com.darvybm.mocklyre.engine.Resolution.ReachedEndpoint;
 import com.darvybm.mocklyre.engine.Resolution.ResponsePlan;
 import com.darvybm.mocklyre.engine.Resolution.ScenarioEffect;
 import com.darvybm.mocklyre.model.enums.ErrorFormat;
@@ -8,17 +10,21 @@ import com.darvybm.mocklyre.scenario.ScenarioLookup;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 
 /**
- * Answers calls to mock APIs. Resolution happens in a short transaction; simulated latency is
- * applied afterwards, so slow mocks never hold a database connection.
+ * Answers calls to mock APIs. Simulated latency is applied once the request is resolved and before
+ * any record is read, so slow mocks never hold a database connection.
  */
 @Service
 @RequiredArgsConstructor
@@ -27,8 +33,12 @@ public class MockEngine {
   /** How long a request that times out in a scenario waits before its 504. */
   static final Duration TIMEOUT = Duration.ofSeconds(8);
 
+  /** Times a change is tried when the database refuses it. */
+  private static final int CHANGE_ATTEMPTS = 3;
+
   private final MockResolver resolver;
   private final ResourceEngine resourceEngine;
+  private final WriteSlots slots;
   private final EngineErrors errors;
   private final CorsSupport cors;
   private final Sleeper sleeper;
@@ -105,7 +115,10 @@ public class MockEngine {
                     "Simulated failure",
                     call.project().errorFormat(),
                     instance)
-                : resourceEngine.handle(call, request, instance);
+                : call.operation().changesRecords()
+                    ? change(
+                        call.resourceId(), () -> resourceEngine.handle(call, request, instance))
+                    : resourceEngine.handle(call, request, instance);
         yield withCors(
             call.project(),
             request,
@@ -136,7 +149,7 @@ public class MockEngine {
           plan.failureStatus(), "Simulated failure", respond.project().errorFormat(), instance);
     }
     if (plan.source() != null) {
-      EngineResponse answered = resourceEngine.fromSource(respond.project(), plan, instance);
+      EngineResponse answered = fromSource(respond.project(), plan, instance);
       if (answered.status() < 400) {
         plan.headers().forEach(answered.headers()::set);
       }
@@ -153,6 +166,34 @@ public class MockEngine {
             ? new byte[0]
             : plan.body().getBytes(StandardCharsets.UTF_8);
     return new EngineResponse(plan.status(), headers, body);
+  }
+
+  /** A response that takes its data from a resource; one that changes it waits for its slot. */
+  private EngineResponse fromSource(ProjectContext project, ResponsePlan plan, String instance) {
+    ResponseSource source = Objects.requireNonNull(plan.source()).source();
+    UUID resourceId =
+        source.action().changesRecords()
+            ? resourceEngine.resourceAt(project.projectId(), source.resourcePath())
+            : null;
+    return resourceId == null
+        ? resourceEngine.fromSource(project, plan, instance)
+        : change(resourceId, () -> resourceEngine.fromSource(project, plan, instance));
+  }
+
+  /**
+   * Changes a resource's records. The database may still refuse an id someone else has just saved;
+   * the call left nothing behind, so it is answered again, now with that record there.
+   */
+  private EngineResponse change(UUID resourceId, Supplier<EngineResponse> call) {
+    for (int attempt = 1; ; attempt++) {
+      try {
+        return slots.run(resourceId, call);
+      } catch (DataIntegrityViolationException e) {
+        if (attempt == CHANGE_ATTEMPTS) {
+          throw e;
+        }
+      }
+    }
   }
 
   private EngineResponse withCors(
@@ -174,37 +215,36 @@ public class MockEngine {
 
   private void publish(
       Resolution resolution, IncomingRequest request, EngineResponse response, long start) {
-    UUID projectId = null;
-    UUID endpointId = null;
+    ProjectContext project = contextOf(resolution);
+    ReachedEndpoint endpoint = null;
     UUID responseId = null;
+    String responseName = null;
     String answeredBy = null;
     switch (resolution) {
       case Resolution.Respond respond -> {
-        projectId = respond.project().projectId();
-        endpointId = respond.endpointId();
+        endpoint = respond.endpoint();
         responseId = respond.responseId();
+        responseName = respond.responseName();
       }
-      case Resolution.ResourceCall call -> {
-        projectId = call.project().projectId();
-        answeredBy = call.resourceName();
-      }
-      case Resolution.Rejected rejected -> {
-        projectId = rejected.project().projectId();
-        endpointId = rejected.endpointId();
-      }
-      case Resolution.Dropped dropped -> projectId = dropped.project().projectId();
-      case Resolution.Preflight preflight -> projectId = preflight.project().projectId();
-      case Resolution.ProjectNotFound notFound -> {
-        // No project to attribute the request to.
+      case Resolution.ResourceCall call -> answeredBy = call.resourceName();
+      case Resolution.Rejected rejected -> endpoint = rejected.endpoint();
+      default -> {
+        // Nothing but the project, if there is one, has to do with it.
       }
     }
     long durationMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
     events.publishEvent(
         new MockRequestHandledEvent(
-            projectId,
-            endpointId,
+            project == null ? null : project.projectId(),
+            endpoint == null ? null : endpoint.id(),
             responseId,
-            answeredBy,
+            endpoint == null ? answeredBy : endpoint.name(),
+            responseName,
+            Stream.of(
+                    project == null ? null : project.keyHeader(),
+                    endpoint == null ? null : endpoint.keyHeader())
+                .filter(Objects::nonNull)
+                .toList(),
             request.method(),
             request.path(),
             response.status(),

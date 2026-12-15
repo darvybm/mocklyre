@@ -11,6 +11,7 @@ import {
   FIXED,
   GENERATOR_BY_KEY,
   GENERATORS,
+  MANUAL,
   ONE_OF,
   ONE_OF_TYPES,
   REFERENCE_TYPES,
@@ -117,9 +118,11 @@ export function SourceLabel({
                 t(`resources.generators.${streamGenerator.key}`),
                 formatArgs(field.args).slice(1, -1),
               ]
-            : field.generator
-              ? ["faker", `${field.generator}${formatArgs(field.args)}`]
-              : [null, structureLabel(field) ?? t("resources.source.automatic")];
+            : field.generator === MANUAL
+              ? [null, t("resources.source.manual")]
+              : field.generator
+                ? ["faker", `${field.generator}${formatArgs(field.args)}`]
+                : [null, structureLabel(field) ?? t("resources.source.automatic")];
   return (
     <span className="flex min-w-0 items-baseline gap-1.5">
       {prefix && <span className="shrink-0 text-xs text-fg-subtle">{prefix}</span>}
@@ -150,7 +153,7 @@ interface Option {
 
 /**
  * How a field makes its values: a Faker.js generator, one of a list, a fixed value, a relation
- * to another resource, or a plain value of its type. The catalog is searchable; without a search
+ * to another resource, a plain value of its type, or none when a person types it. The catalog is searchable; without a search
  * it lists the generators of the field's type, and a search looks through every type.
  */
 export function GeneratorPicker({
@@ -159,6 +162,7 @@ export function GeneratorPicker({
   onPick,
   disabled,
   label,
+  manual = false,
   extra = NO_GENERATORS,
   links = NO_LINKS,
 }: {
@@ -167,6 +171,8 @@ export function GeneratorPicker({
   onPick: (patch: SourcePatch, needsRules: boolean) => void;
   disabled?: boolean;
   label: string;
+  /** Whether a person may type the field's values instead, as in a resource's records. */
+  manual?: boolean;
   /** Generators offered besides the catalog, listed first, such as a stream's signals. */
   extra?: readonly Generator[];
   /** Values taken from elsewhere, offered before everything else, such as a stream's source. */
@@ -195,6 +201,18 @@ export function GeneratorPicker({
         items: field.items ?? emptySource(type).items,
       },
     },
+    ...(manual && type !== "OBJECT"
+      ? [
+          {
+            id: MANUAL,
+            label: t("resources.source.manual"),
+            code: "manual",
+            example: t("resources.source.manualExample"),
+            selected: field.generator === MANUAL,
+            patch: { ...emptySource(type), generator: MANUAL },
+          },
+        ]
+      : []),
     ...(ONE_OF_TYPES.includes(type)
       ? [
           {

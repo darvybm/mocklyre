@@ -2,8 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, request, type Schemas } from "@/lib/api/client";
 
-import { LIVE_MONITOR } from "./live-mode";
-
 export type StreamSummary = Schemas["StreamSummaryResponse"];
 export type StreamStatus = Schemas["StreamStatus"];
 export type StreamRequest = Schemas["StreamRequest"];
@@ -99,8 +97,7 @@ export function useStreamClients(projectId: string, id: string) {
           params: { path: { projectId, id } },
         }),
       ),
-    // With a server, who is connected and what each received is read again every few seconds.
-    refetchInterval: LIVE_MONITOR ? CLIENTS_REFRESH_MS : false,
+    refetchInterval: CLIENTS_REFRESH_MS,
   });
 }
 

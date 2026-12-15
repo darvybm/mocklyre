@@ -25,19 +25,6 @@ export const PREVIEW_STEP_MINUTES = 2;
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const PREFIX = /^[A-Za-z0-9_-]{0,24}$/;
 
-/** A source as a new stream gets it: off, ready with one kind and nothing of its own yet. */
-export const DEFAULT_EMITTER: StreamEmitter = {
-  enabled: false,
-  name: "Fuente",
-  icon: null,
-  idPrefix: "item-",
-  traits: [],
-  state: [],
-  states: [],
-  seed: 0,
-  pinned: {},
-};
-
 /** A new state value: a number that swings a little. */
 export function newStateValue(taken: readonly string[]): StateValue {
   let name = "value";

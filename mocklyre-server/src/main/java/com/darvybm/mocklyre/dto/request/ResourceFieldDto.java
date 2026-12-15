@@ -28,8 +28,9 @@ public record ResourceFieldDto(
             requiredMode = RequiredMode.REQUIRED,
             description =
                 "How values are made: a fake data generator such as \"commerce.price\", \"oneOf\""
-                    + " (one of the args), \"fixed\" (always `value`), or null for a plain value"
-                    + " of the type.")
+                    + " (one of the args), \"fixed\" (always `value`), \"manual\" (nothing is made"
+                    + " up: a person types it; only in a resource), or null for a plain value of"
+                    + " the type.")
         @Size(max = 60)
         @Nullable String generator,
     @ArraySchema(

@@ -28,6 +28,9 @@ public class RecordGenerator {
   public static final String ONE_OF = "oneOf";
   public static final String FIXED = "fixed";
 
+  /** Values a person types: none is made up for them. */
+  public static final String MANUAL = "manual";
+
   /** Optional fields are left empty now and then, as real data is. */
   static final double OPTIONAL_EMPTY_RATE = 0.15;
 
@@ -47,7 +50,22 @@ public class RecordGenerator {
     return generator == null
         || ONE_OF.equals(generator)
         || FIXED.equals(generator)
+        || MANUAL.equals(generator)
         || Generators.exists(generator);
+  }
+
+  /** Whether a person types the field's values. */
+  public static boolean isManual(ResourceFieldDto field) {
+    return MANUAL.equals(field.generator());
+  }
+
+  /** Whether a person types the field's values, or some of those inside the object it is. */
+  private static boolean holdsManual(ResourceFieldDto field) {
+    return isManual(field)
+        || (field.type() == FieldType.OBJECT
+            && field.generator() == null
+            && field.fields() != null
+            && field.fields().stream().anyMatch(RecordGenerator::holdsManual));
   }
 
   /** Every generator key, in catalog order. */
@@ -244,12 +262,12 @@ public class RecordGenerator {
       for (int at = 0; at < fields.size(); at++) {
         ResourceFieldDto field = fields.get(at);
         boolean identifies = topLevel && field.name().equals(idField);
-        if (!identifies && !field.required() && faker.random().nextDouble() < OPTIONAL_EMPTY_RATE) {
+        if (!identifies && leftEmpty(field)) {
           record.put(field.name(), null);
           continue;
         }
         Object value = identifies ? id(field, index) : value(field, index);
-        if (topLevel && (field.unique() || identifies)) {
+        if (topLevel && ((field.unique() && !isManual(field)) || identifies)) {
           value = unique(field, at, index, value);
         }
         record.put(field.name(), value);
@@ -262,13 +280,20 @@ public class RecordGenerator {
       Map<String, Object> record = new LinkedHashMap<>();
       for (ResourceFieldDto field : fields) {
         boolean identifies = field.name().equals(idField);
-        if (!identifies && !field.required() && faker.random().nextDouble() < OPTIONAL_EMPTY_RATE) {
+        if (!identifies && leftEmpty(field)) {
           record.put(field.name(), null);
           continue;
         }
         record.put(field.name(), identifies ? id(field, index) : value(field, index));
       }
       return record;
+    }
+
+    /** Whether an optional field has no value this time; never one a person fills in. */
+    private boolean leftEmpty(ResourceFieldDto field) {
+      return !field.required()
+          && !holdsManual(field)
+          && faker.random().nextDouble() < OPTIONAL_EMPTY_RATE;
     }
 
     /**
@@ -280,7 +305,7 @@ public class RecordGenerator {
         ResourceFieldDto field = fields.get(at);
         boolean identifies = field.name().equals(idField);
         Object value = record.get(field.name());
-        if (!(field.unique() || identifies)
+        if (!((field.unique() && !isManual(field)) || identifies)
             || (value == null && !identifies && !field.required())) {
           continue;
         }
@@ -342,6 +367,9 @@ public class RecordGenerator {
       if (ONE_OF.equals(generator)) {
         return oneOf(field);
       }
+      if (MANUAL.equals(generator)) {
+        return blank(field.type());
+      }
       if (field.type() == FieldType.OBJECT && generator == null) {
         return record(field.fields() == null ? List.of() : field.fields(), index, false);
       }
@@ -396,6 +424,15 @@ public class RecordGenerator {
         values.add(value(item, index));
       }
       return values;
+    }
+
+    /** What a manual field has until someone types its value: off, an empty list, or nothing. */
+    private static @Nullable Object blank(FieldType type) {
+      return switch (type) {
+        case BOOLEAN -> false;
+        case ARRAY -> List.of();
+        default -> null;
+      };
     }
 
     private Object plain(ResourceFieldDto field, int index) {

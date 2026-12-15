@@ -122,7 +122,7 @@ public class StreamFilter extends OncePerRequestFilter {
       fail(plan, incoming, 405, "A stream is read with GET", allow, response);
       return;
     }
-    Optional<AuthVerifier.Rejection> rejected = auth.verify(plan.auth(), incoming);
+    Optional<AuthVerifier.Rejection> rejected = auth.verifyStream(plan.auth(), incoming);
     if (rejected.isPresent()) {
       HttpHeaders challenge = new HttpHeaders();
       if (rejected.get().challenge() != null) {

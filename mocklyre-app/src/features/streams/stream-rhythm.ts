@@ -26,22 +26,6 @@ export const MAX_PER_MINUTE = 60_000;
 export const MAX_BURST_SECONDS = 3600;
 export const MAX_PEAK_FACTOR = 20;
 
-/** A rhythm around a rate, steady until another mode is picked. */
-export function defaultRhythm(eventsPerMinute: number): StreamRhythm {
-  return {
-    mode: "CONSTANT",
-    scope: "TOTAL",
-    minPerMinute: Math.max(1, Math.round(eventsPerMinute / 2)),
-    maxPerMinute: Math.min(MAX_PER_MINUTE, eventsPerMinute * 2),
-    burstEverySeconds: 60,
-    burstSeconds: 10,
-    burstPerMinute: Math.min(MAX_PER_MINUTE, eventsPerMinute * 5),
-    peakHour: 13,
-    peakFactor: 3,
-    stop: null,
-  };
-}
-
 export type RhythmProblem =
   | "rate"
   | "minPerMinute"

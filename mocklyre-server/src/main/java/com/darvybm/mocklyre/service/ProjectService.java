@@ -12,9 +12,13 @@ import com.darvybm.mocklyre.mapper.ProjectMapper;
 import com.darvybm.mocklyre.model.entity.Project;
 import com.darvybm.mocklyre.model.entity.User;
 import com.darvybm.mocklyre.repository.ProjectRepository;
+import com.darvybm.mocklyre.repository.UserRepository;
 import com.darvybm.mocklyre.stream.StreamsChangedEvent;
 import com.darvybm.mocklyre.validation.EntityValidator;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
@@ -33,6 +37,7 @@ public class ProjectService {
   static final int MAX_PUBLIC_ID_ATTEMPTS = 5;
 
   private final ProjectRepository projectRepository;
+  private final UserRepository userRepository;
   private final ProjectMapper projectMapper;
   private final EntityValidator entityValidator;
   private final ApplicationEventPublisher events;
@@ -49,9 +54,30 @@ public class ProjectService {
   @Transactional
   public ProjectResponse create(ProjectRequest request, User owner) {
     String name = request.name().strip();
+    userRepository.holdProjectNames(owner.getId());
     if (projectRepository.existsByOwnerIdAndNameIgnoreCase(owner.getId(), name)) {
       throw duplicateName(name);
     }
+    return create(name, request, owner);
+  }
+
+  /** The same under a name the owner has not used yet: "Pokédex" gives "Pokédex (2)". */
+  @Transactional
+  public ProjectResponse createWithFreeName(ProjectRequest request, User owner) {
+    String name = request.name().strip();
+    userRepository.holdProjectNames(owner.getId());
+    Set<String> taken =
+        projectRepository.findAllByOwnerId(owner.getId()).stream()
+            .map(project -> project.getName().toLowerCase(Locale.ROOT))
+            .collect(Collectors.toSet());
+    String free = name;
+    for (int n = 2; taken.contains(free.toLowerCase(Locale.ROOT)); n++) {
+      free = name + " (" + n + ")";
+    }
+    return create(free, request, owner);
+  }
+
+  private ProjectResponse create(String name, ProjectRequest request, User owner) {
     Project project = new Project(owner, name, request.description());
     project.setColor(request.color());
     project.setIcon(request.icon());
@@ -64,8 +90,11 @@ public class ProjectService {
   public ProjectResponse update(UUID id, ProjectRequest request, User owner) {
     Project project = getOwnedProject(id, owner);
     String name = request.name().strip();
-    if (projectRepository.existsByOwnerIdAndNameIgnoreCaseAndIdNot(owner.getId(), name, id)) {
-      throw duplicateName(name);
+    if (!name.equals(project.getName())) {
+      userRepository.holdProjectNames(owner.getId());
+      if (projectRepository.existsByOwnerIdAndNameIgnoreCaseAndIdNot(owner.getId(), name, id)) {
+        throw duplicateName(name);
+      }
     }
     project.setName(name);
     project.setDescription(request.description());

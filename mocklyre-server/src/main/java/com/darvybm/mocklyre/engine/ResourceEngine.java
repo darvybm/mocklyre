@@ -8,13 +8,16 @@ import com.darvybm.mocklyre.engine.Resolution.ResponsePlan;
 import com.darvybm.mocklyre.engine.Resolution.SourcePlan;
 import com.darvybm.mocklyre.model.entity.MockRecord;
 import com.darvybm.mocklyre.model.entity.MockResource;
+import com.darvybm.mocklyre.model.entity.Project;
 import com.darvybm.mocklyre.model.entity.ProjectSettings;
+import com.darvybm.mocklyre.model.enums.ErrorFormat;
 import com.darvybm.mocklyre.model.enums.FieldType;
 import com.darvybm.mocklyre.model.enums.PaginationStyle;
 import com.darvybm.mocklyre.model.enums.ResponseEnvelope;
 import com.darvybm.mocklyre.model.enums.SourceAction;
 import com.darvybm.mocklyre.repository.MockResourceRepository;
 import com.darvybm.mocklyre.repository.ProjectRepository;
+import com.darvybm.mocklyre.service.RecordLocks;
 import com.darvybm.mocklyre.service.RecordQuery;
 import com.darvybm.mocklyre.service.ResourceData;
 import com.darvybm.mocklyre.service.ResourceSources;
@@ -75,6 +78,7 @@ public class ResourceEngine {
   private final MockResourceRepository resources;
   private final ProjectRepository projects;
   private final ResourceData data;
+  private final RecordLocks locks;
   private final ResourceSources sources;
   private final BodyTemplate template;
   private final EngineErrors errors;
@@ -118,8 +122,14 @@ public class ResourceEngine {
 
   @Transactional
   public EngineResponse handle(ResourceCall call, IncomingRequest request, String instance) {
-    ProjectSettings settings =
-        projects.findById(call.project().projectId()).orElseThrow().getSettings();
+    Project project = projects.findById(call.project().projectId()).orElse(null);
+    if (project == null) {
+      return projectGone(instance);
+    }
+    ProjectSettings settings = project.getSettings();
+    if (call.operation().changesRecords()) {
+      locks.one(call.resourceId());
+    }
     MockResource resource = resources.findById(call.resourceId()).orElse(null);
     if (resource == null) {
       return errors.error(
@@ -139,6 +149,17 @@ public class ResourceEngine {
       return errors.error(
           refused.status, refused.getMessage(), settings.getErrorFormat(), instance);
     }
+  }
+
+  /** Deleted after the route was found: the same answer as if it had been before. */
+  private EngineResponse projectGone(String instance) {
+    return errors.error(
+        404, "No mock API exists at this address", ErrorFormat.PROBLEM_DETAILS, instance);
+  }
+
+  /** The id of the project's resource at a path, or null when there is none. */
+  public @Nullable UUID resourceAt(UUID projectId, String path) {
+    return resources.findIdByPath(projectId, path).orElse(null);
   }
 
   private Call context(MockResource resource, ProjectSettings settings, UUID dataset) {
@@ -165,8 +186,15 @@ public class ResourceEngine {
   @Transactional
   public EngineResponse fromSource(ProjectContext project, ResponsePlan plan, String instance) {
     SourcePlan source = Objects.requireNonNull(plan.source());
-    ProjectSettings settings = projects.findById(project.projectId()).orElseThrow().getSettings();
+    Project stored = projects.findById(project.projectId()).orElse(null);
+    if (stored == null) {
+      return projectGone(instance);
+    }
+    ProjectSettings settings = stored.getSettings();
     String path = source.source().resourcePath();
+    if (source.source().action().changesRecords()) {
+      resources.findIdByPath(project.projectId(), path).ifPresent(locks::one);
+    }
     MockResource resource =
         resources.findByProjectIdAndBasePath(project.projectId(), path).orElse(null);
     if (resource == null) {
@@ -199,7 +227,7 @@ public class ResourceEngine {
               case UPDATE ->
                   updateRecord(call, recordKey(call, source), values(call, source, request));
               case DELETE -> {
-                MockRecord row = row(call, recordKey(call, source));
+                MockRecord row = rowToChange(call, recordKey(call, source));
                 Map<String, Object> deleted = data.read(row);
                 data.delete(call.resource(), row);
                 yield deleted;
@@ -674,7 +702,7 @@ public class ResourceEngine {
 
   /** Adds a record with the values given, an id made for it when they bring none. */
   private Map<String, Object> createRecord(Call call, Map<String, Object> body) {
-    if (data.count(call.resource(), call.dataset()) >= data.maxRecords()) {
+    if (data.isFull(call.resource(), call.dataset())) {
       throw new Refused(
           409, "This resource is full: it keeps at most " + data.maxRecords() + " records");
     }
@@ -692,7 +720,7 @@ public class ResourceEngine {
   }
 
   private EngineResponse replace(Call call, String key, IncomingRequest request) {
-    MockRecord row = row(call, key);
+    MockRecord row = rowToChange(call, key);
     Map<String, Object> body = body(call, request);
     Object sent = body.get(call.idField());
     if (sent != null && !ResourceData.keyOf(sent).equals(key)) {
@@ -712,7 +740,7 @@ public class ResourceEngine {
 
   /** Changes the values given of a record; the others stay. */
   private Map<String, Object> updateRecord(Call call, String key, Map<String, Object> body) {
-    MockRecord row = row(call, key);
+    MockRecord row = rowToChange(call, key);
     Map<String, Object> record = data.read(row);
     Object id = record.get(call.idField());
     Object sent = body.remove(call.idField());
@@ -731,14 +759,22 @@ public class ResourceEngine {
   }
 
   private EngineResponse delete(Call call, String key) {
-    data.delete(call.resource(), row(call, key));
+    data.delete(call.resource(), rowToChange(call, key));
     return new EngineResponse(204, new HttpHeaders(), new byte[0]);
   }
 
   private MockRecord row(Call call, String key) {
-    return data.row(call.resource(), call.dataset(), key)
-        .orElseThrow(
-            () -> new Refused(404, "No record with " + call.idField() + " " + key + " exists"));
+    return found(call, key, data.row(call.resource(), call.dataset(), key));
+  }
+
+  /** The same, to change it: nobody else does until the call ends. */
+  private MockRecord rowToChange(Call call, String key) {
+    return found(call, key, data.rowToChange(call.resource(), call.dataset(), key));
+  }
+
+  private static MockRecord found(Call call, String key, Optional<MockRecord> row) {
+    return row.orElseThrow(
+        () -> new Refused(404, "No record with " + call.idField() + " " + key + " exists"));
   }
 
   /** The body as a record with stored property names; refused unless it is a JSON object. */
@@ -921,16 +957,28 @@ public class ResourceEngine {
 
   /** Refuses a value of a unique field that another record already has. */
   private void checkUnique(Call call, Map<String, Object> record, @Nullable String ownKey) {
+    Map<String, Object> unique = new LinkedHashMap<>();
     for (ResourceFieldDto field : call.fields()) {
       Object value = record.get(field.name());
-      if (!field.unique() || field.name().equals(call.idField()) || value == null) {
-        continue;
-      }
-      if (data.anyOtherHas(call.resource(), call.dataset(), field.name(), value, ownKey)) {
-        throw new Refused(
-            409, "Another record already has " + field.name() + " " + ResourceData.keyOf(value));
+      if (field.unique() && !field.name().equals(call.idField()) && value != null) {
+        unique.put(field.name(), value);
       }
     }
+    if (unique.isEmpty()) {
+      return;
+    }
+    // Whoever saves one of them now is waited for: their record is then there to be found.
+    locks.values(
+        call.resource().getId(),
+        unique.entrySet().stream()
+            .map(one -> one.getKey() + "=" + ResourceData.keyOf(one.getValue()))
+            .toList());
+    unique.forEach((name, value) -> {
+      if (data.anyOtherHas(call.resource(), call.dataset(), name, value, ownKey)) {
+        throw new Refused(
+            409, "Another record already has " + name + " " + ResourceData.keyOf(value));
+      }
+    });
   }
 
   private Object nextId(Call call) {
@@ -939,7 +987,7 @@ public class ResourceEngine {
     if (type != FieldType.INTEGER) {
       return UUID.randomUUID().toString();
     }
-    return data.largestKey(call.resource(), call.dataset()) + 1;
+    return data.nextKey(call.resource(), call.dataset());
   }
 
   // ---------------------------------------------------------------- helpers

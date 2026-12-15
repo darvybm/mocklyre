@@ -3,8 +3,6 @@ import type { TFunction } from "i18next";
 import { mockBaseUrl } from "@/features/projects/api";
 
 import type { StreamSummary } from "./api";
-import { LIVE_MONITOR } from "./live-mode";
-import { tickOf } from "./stream-live";
 
 /** "3:07": minutes and seconds. */
 export const minutesOf = (seconds: number) =>
@@ -34,15 +32,13 @@ export function rateOf(eventsPerMinute: number, t: TFunction) {
     : t("streams.rate.perMinute", { count: NUMBER.format(Math.round(eventsPerMinute)) });
 }
 
-/** How long ago each chart value arrived, for the tooltip: "Ahora", "Hace 4 s", "Hace 2 min". */
-/** Milliseconds between two points of a stream's chart: a second from the server. */
-export const chartTickMs = (stream: StreamSummary) =>
-  LIVE_MONITOR ? 1000 : tickOf(stream.totalPerMinute);
+/** Milliseconds between two points of a stream's chart: the server counts one a second. */
+export const CHART_TICK_MS = 1000;
 
-export function agoLabels(length: number, stream: StreamSummary, t: TFunction) {
-  const tick = chartTickMs(stream);
+/** How long ago each chart value arrived, for the tooltip: "Ahora", "Hace 4 s", "Hace 2 min". */
+export function agoLabels(length: number, t: TFunction) {
   return Array.from({ length }, (_, index) => {
-    const seconds = Math.round(((length - 1 - index) * tick) / 1000);
+    const seconds = Math.round(((length - 1 - index) * CHART_TICK_MS) / 1000);
     if (seconds === 0) return t("streams.ago.now");
     return seconds < 60
       ? t("streams.ago.seconds", { count: seconds })

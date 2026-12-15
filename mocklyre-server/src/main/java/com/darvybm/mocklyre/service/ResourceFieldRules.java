@@ -19,11 +19,24 @@ final class ResourceFieldRules {
   /** What a field may be called: what a JSON key and most languages' identifiers allow. */
   static final Pattern FIELD_NAME = Pattern.compile("^[A-Za-z_][A-Za-z0-9_]*$");
 
+  private static final String MANUAL_PLACES =
+      "manual is for fields of a resource that are not objects nor inside a list";
+
   private ResourceFieldRules() {}
 
+  /** Problems of fields whose values are always made up, as a stream's. */
   static List<InvalidField> problems(List<ResourceFieldDto> fields) {
+    return problems(fields, false);
+  }
+
+  /**
+   * The same.
+   *
+   * @param manual whether a person may type a field's values, as in a resource's records
+   */
+  static List<InvalidField> problems(List<ResourceFieldDto> fields, boolean manual) {
     List<InvalidField> problems = new ArrayList<>();
-    check(fields, "fields", problems);
+    check(fields, "fields", manual, problems);
     if (depthOf(fields) > MAX_DEPTH) {
       problems.add(new InvalidField("fields", "at most " + MAX_DEPTH + " levels of fields"));
     }
@@ -42,7 +55,8 @@ final class ResourceFieldRules {
     return 1 + deepest;
   }
 
-  private static void check(List<ResourceFieldDto> fields, String path, List<InvalidField> out) {
+  private static void check(
+      List<ResourceFieldDto> fields, String path, boolean manual, List<InvalidField> out) {
     Set<String> names = new HashSet<>();
     for (int i = 0; i < fields.size(); i++) {
       ResourceFieldDto field = fields.get(i);
@@ -57,18 +71,22 @@ final class ResourceFieldRules {
       }
       if (!RecordGenerator.isKnown(field.generator())) {
         out.add(new InvalidField(at + ".generator", "must be a known generator"));
+      } else if (RecordGenerator.isManual(field) && (!manual || field.type() == FieldType.OBJECT)) {
+        out.add(new InvalidField(at + ".generator", MANUAL_PLACES));
       }
       if (field.references() != null && !field.type().canIdentify()) {
         out.add(
             new InvalidField(at + ".references", "only INTEGER, UUID and STRING fields can point"));
       }
       if (field.type() == FieldType.OBJECT && field.fields() != null) {
-        check(field.fields(), at + ".fields", out);
+        check(field.fields(), at + ".fields", manual, out);
       }
       if (field.type() == FieldType.ARRAY && field.items() != null) {
         ResourceFieldDto item = field.items();
         if (!RecordGenerator.isKnown(item.generator())) {
           out.add(new InvalidField(at + ".items.generator", "must be a known generator"));
+        } else if (RecordGenerator.isManual(item)) {
+          out.add(new InvalidField(at + ".items.generator", MANUAL_PLACES));
         }
         if (item.references() != null && !item.type().canIdentify()) {
           out.add(
@@ -76,7 +94,7 @@ final class ResourceFieldRules {
                   at + ".items.references", "only INTEGER, UUID and STRING items can point"));
         }
         if (item.type() == FieldType.OBJECT && item.fields() != null) {
-          check(item.fields(), at + ".items.fields", out);
+          check(item.fields(), at + ".items.fields", false, out);
         }
       }
     }

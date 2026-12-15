@@ -33,6 +33,7 @@ public class EndpointControlService {
   private final ProjectRepository projects;
   private final MockEndpointRepository endpoints;
   private final RequestLogRepository logs;
+  private final RequestLogStore store;
   private final EndpointChecker checker;
   private final JsonMapper jsonMapper;
 
@@ -57,9 +58,11 @@ public class EndpointControlService {
   }
 
   /** The latest calls the endpoint received, newest first; secret headers stay masked. */
-  @Transactional(readOnly = true)
-  public List<ReceivedRequest> received(UUID endpointId, int size) {
-    return logs.findByEndpointIdOrderByHandledAtDesc(endpointId, PageRequest.of(0, size)).stream()
+  public List<ReceivedRequest> received(Target target, int size) {
+    store.flush(target.context().projectId());
+    return logs
+        .findByEndpointIdOrderByHandledAtDesc(target.endpointId(), PageRequest.of(0, size))
+        .stream()
         .map(this::received)
         .toList();
   }

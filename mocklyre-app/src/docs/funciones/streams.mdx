@@ -24,6 +24,12 @@ socket.onmessage = (message) => console.log(JSON.parse(message.data));
 
 Los streams van antes que los p-endpoints y los recursos de la misma ruta, y piden las mismas [credenciales](/docs/funciones/autenticacion) que el proyecto.
 
+Un navegador no puede enviar cabeceras con `EventSource` ni con `WebSocket`. Si el proyecto pide credenciales, pásalas en la dirección con `access_token`: el token, la API key o el usuario y la contraseña en base64, según el tipo.
+
+```js
+const source = new EventSource(`http://localhost:8080/m/k3x9q2m7/sensors?access_token=${token}`);
+```
+
 ### Elegir qué recibir
 
 - **Por fuente**: `?entities=therm-01,therm-02` recibe solo los eventos de esas fuentes.

@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,59 @@ class AuthVerifierTest {
   @Test
   void noneAcceptsEverything() {
     assertThat(verifier.verify(new AuthSettings(), withHeaders(new HttpHeaders()))).isEmpty();
+  }
+
+  private static IncomingRequest withAccessToken(HttpHeaders headers, String token) {
+    return request("GET", "/x", headers, Map.of("access_token", List.of(token)), null);
+  }
+
+  @Nested
+  class Stream {
+
+    private final AuthSettings auth = new AuthSettings();
+
+    @Test
+    void takesTheTokenFromTheUrl() {
+      auth.setType(AuthType.BEARER);
+      auth.setJwtSecret(SECRET);
+      String good = token(SECRET, Instant.now().plusSeconds(60));
+      String expired = token(SECRET, Instant.now().minusSeconds(60));
+
+      assertThat(verifier.verifyStream(auth, withAccessToken(new HttpHeaders(), good))).isEmpty();
+      assertThat(verifier.verifyStream(auth, withAccessToken(new HttpHeaders(), expired)))
+          .isPresent();
+      assertThat(verifier.verifyStream(auth, withHeaders(new HttpHeaders()))).isPresent();
+      // Only streams read it there.
+      assertThat(verifier.verify(auth, withAccessToken(new HttpHeaders(), good))).isPresent();
+    }
+
+    @Test
+    void takesAnApiKeyOrBasicCredentialsFromTheUrl() {
+      auth.setType(AuthType.API_KEY);
+      auth.setApiKeyHeader("X-Api-Key");
+      auth.setApiKeyValue("demo-key");
+      assertThat(verifier.verifyStream(auth, withAccessToken(new HttpHeaders(), "demo-key")))
+          .isEmpty();
+
+      auth.setType(AuthType.BASIC);
+      auth.setBasicUsername("demo");
+      auth.setBasicPassword("s3cret");
+      String basic =
+          Base64.getEncoder().encodeToString("demo:s3cret".getBytes(StandardCharsets.UTF_8));
+      assertThat(verifier.verifyStream(auth, withAccessToken(new HttpHeaders(), basic))).isEmpty();
+    }
+
+    @Test
+    void aHeaderWinsOverTheUrl() {
+      auth.setType(AuthType.API_KEY);
+      auth.setApiKeyHeader("X-Api-Key");
+      auth.setApiKeyValue("demo-key");
+
+      assertThat(
+              verifier.verifyStream(
+                  auth, withAccessToken(headers("X-Api-Key", "wrong"), "demo-key")))
+          .isPresent();
+    }
   }
 
   @Nested

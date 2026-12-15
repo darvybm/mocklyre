@@ -38,3 +38,6 @@ out/
 
 ### Mocklyre server data (the generated secret key) ###
 mocklyre-server/data/
+
+### Stress reports ###
+stress/reports/

@@ -1,6 +1,8 @@
 package com.darvybm.mocklyre.engine;
 
 import com.darvybm.mocklyre.dto.request.ResponseSource;
+import com.darvybm.mocklyre.model.entity.AuthSettings;
+import com.darvybm.mocklyre.model.entity.MockEndpoint;
 import com.darvybm.mocklyre.model.entity.Project;
 import com.darvybm.mocklyre.model.enums.DataLocale;
 import com.darvybm.mocklyre.model.enums.ErrorFormat;
@@ -14,14 +16,19 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 
 /**
- * Immutable outcome of resolving a request against the database. It carries everything needed to
- * answer, so the response (including simulated latency) is produced after the transaction ends.
+ * Immutable outcome of resolving a request against a project's routes. It carries everything needed
+ * to answer, so the response (including simulated latency) is produced apart.
  */
 public sealed interface Resolution {
 
-  /** The project-level settings that shape every response, including errors. */
+  /**
+   * The project-level settings that shape every response, including errors.
+   *
+   * @param keyHeader the header its API key comes in; the inspector hides its value
+   */
   record ProjectContext(
       UUID projectId,
+      @Nullable String keyHeader,
       ErrorFormat errorFormat,
       boolean corsEnabled,
       List<String> allowedOrigins,
@@ -31,6 +38,7 @@ public sealed interface Resolution {
     public static ProjectContext of(Project project) {
       return new ProjectContext(
           project.getId(),
+          keyHeaderOf(project.getAuth()),
           project.getSettings().getErrorFormat(),
           project.getSettings().isCorsEnabled(),
           List.copyOf(project.getSettings().getAllowedOrigins()),
@@ -39,8 +47,26 @@ public sealed interface Resolution {
 
     /** The same, answering with a scenario. */
     public ProjectContext withScenario(ScenarioEffect effect) {
-      return new ProjectContext(projectId, errorFormat, corsEnabled, allowedOrigins, effect);
+      return new ProjectContext(
+          projectId, keyHeader, errorFormat, corsEnabled, allowedOrigins, effect);
     }
+  }
+
+  /**
+   * The endpoint a request reached, as the inspector shows it.
+   *
+   * @param keyHeader the header its own API key comes in; the inspector hides its value
+   */
+  record ReachedEndpoint(UUID id, String name, @Nullable String keyHeader) {
+
+    static ReachedEndpoint of(MockEndpoint endpoint) {
+      return new ReachedEndpoint(
+          endpoint.getId(), endpoint.getName(), keyHeaderOf(endpoint.getAuth()));
+    }
+  }
+
+  private static @Nullable String keyHeaderOf(@Nullable AuthSettings auth) {
+    return auth == null ? null : auth.getApiKeyHeader();
   }
 
   /**
@@ -73,7 +99,7 @@ public sealed interface Resolution {
       int status,
       String message,
       HttpHeaders headers,
-      @Nullable UUID endpointId)
+      @Nullable ReachedEndpoint endpoint)
       implements Resolution {
 
     /** Refused before any endpoint was chosen. */
@@ -86,7 +112,12 @@ public sealed interface Resolution {
   record Preflight(ProjectContext project, Set<String> allowedMethods) implements Resolution {}
 
   /** A matched endpoint and the response chosen for this request. */
-  record Respond(ProjectContext project, UUID endpointId, UUID responseId, ResponsePlan plan)
+  record Respond(
+      ProjectContext project,
+      ReachedEndpoint endpoint,
+      UUID responseId,
+      String responseName,
+      ResponsePlan plan)
       implements Resolution {}
 
   /**
