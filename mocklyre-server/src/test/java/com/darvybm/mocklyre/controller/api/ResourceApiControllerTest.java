@@ -125,6 +125,67 @@ class ResourceApiControllerTest extends ApiTestSupport {
     assertThat(after.get("cost").asDouble()).isBetween(5.0, 60.0);
   }
 
+  private static final String MANUAL_PRICE =
+      BOOKS.replace(
+          "\"generator\": \"commerce.price\", \"args\": [5, 60, 2]",
+          "\"generator\": \"manual\", \"args\": []");
+
+  @Test
+  void aManualFieldIsNeverMadeUpAndKeepsWhatItHad() throws Exception {
+    String id = createBooks();
+    String records = resources + "/" + id + "/records";
+    JsonNode before = body(mockMvc.perform(get(records + "/1").with(as(ana))));
+    mockMvc
+        .perform(json(put(resources + "/" + id), MANUAL_PRICE).with(as(ana)))
+        .andExpect(status().isOk());
+    assertThat(body(mockMvc.perform(get(records + "/1").with(as(ana))))).isEqualTo(before);
+
+    // A new record leaves it for the person to fill in.
+    JsonNode draft = body(mockMvc.perform(post(records + "/draft").with(as(ana))));
+    assertThat(draft.get("price").isNull()).isTrue();
+    assertThat(draft.get("title").isNull()).isFalse();
+
+    // Renaming the field, or asking for it to be optional, does not lose the values typed.
+    String renamed =
+        MANUAL_PRICE
+            .replace("\"name\": \"price\"", "\"name\": \"cost\"")
+            .replace(
+                "\"args\": [],\n    \"required\": true", "\"args\": [],\n    \"required\": false");
+    mockMvc
+        .perform(json(put(resources + "/" + id), renamed).with(as(ana)))
+        .andExpect(status().isOk());
+    assertThat(body(mockMvc.perform(get(records + "/1").with(as(ana)))).get("cost"))
+        .isEqualTo(before.get("price"));
+  }
+
+  @Test
+  void aResourceFilledInByHandStartsEmpty() throws Exception {
+    String notes =
+        """
+        {"name": "Notas", "icon": null, "basePath": "/notes", "operations": [],
+         "fields": [
+           {"name": "id", "type": "INTEGER", "generator": null, "args": [], "required": true,
+            "unique": true, "references": null},
+           {"name": "text", "type": "STRING", "generator": "manual", "args": [],
+            "required": true, "unique": true, "references": null}
+         ]}
+        """;
+    mockMvc
+        .perform(json(post(resources), notes).with(as(ana)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.recordCount").value(0));
+    mockMvc
+        .perform(
+            json(
+                    post(resources),
+                    notes
+                        .replace("/notes", "/other")
+                        .replace("\"generator\": null", "\"generator\": \"manual\""))
+                .with(as(ana)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("idField"));
+  }
+
   @Test
   void editsRecordsOneByOne() throws Exception {
     String records = resources + "/" + createBooks() + "/records";

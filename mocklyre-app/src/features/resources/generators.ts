@@ -230,9 +230,10 @@ export const GENERATOR_BY_KEY: ReadonlyMap<string, Generator> = new Map(
   ]),
 );
 
-/** Pseudo generators: one value picked from a list, and a constant. */
+/** Pseudo generators: one value picked from a list, a constant, and one a person types. */
 export const ONE_OF = "oneOf";
 export const FIXED = "fixed";
+export const MANUAL = "manual";
 
 /** The generators a field of a type can use, in catalog order. */
 export const generatorsFor = (type: FieldType) =>

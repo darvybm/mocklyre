@@ -177,6 +177,46 @@ class RecordGeneratorTest {
   }
 
   @Test
+  void manualFieldsAreLeftForAPerson() {
+    ResourceFieldDto code =
+        new ResourceFieldDto(
+            "code",
+            FieldType.STRING,
+            RecordGenerator.MANUAL,
+            List.of(),
+            true,
+            true,
+            null,
+            null,
+            null,
+            null,
+            null);
+    ResourceFieldDto contact =
+        new ResourceFieldDto(
+            "contact",
+            FieldType.OBJECT,
+            null,
+            List.of(),
+            false,
+            false,
+            null,
+            null,
+            null,
+            List.of(
+                field("active", FieldType.BOOLEAN, RecordGenerator.MANUAL),
+                field("phones", FieldType.ARRAY, RecordGenerator.MANUAL)),
+            null);
+    // Long enough to be made on several threads too.
+    assertThat(
+            generator.generate(List.of(code, contact), 2_500, DataLocale.ES_MX, path -> List.of()))
+        .allSatisfy(record -> {
+          assertThat(record).containsEntry("code", null);
+          assertThat(record.get("contact"))
+              .isEqualTo(java.util.Map.of("active", false, "phones", List.of()));
+        });
+  }
+
+  @Test
   void objectsArraysFixedValuesAndWeights() {
     ResourceFieldDto address =
         new ResourceFieldDto(

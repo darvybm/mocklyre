@@ -1,4 +1,4 @@
-import { FIXED, GENERATOR_BY_KEY, ONE_OF } from "./generators";
+import { FIXED, GENERATOR_BY_KEY, MANUAL, ONE_OF } from "./generators";
 import {
   BASE_PATH,
   FIELD_NAME,
@@ -18,6 +18,7 @@ import {
  *     "status": "$oneOf(draft, published)",
  *     "trainerId": "$ref(/trainers)",
  *     "nickname?": "$internet.username|unique",
+ *     "pages": "$manual(integer)",
  *     "tags": ["$word.noun", 1, 3],
  *     "publisher": { "name": "$company.name" },
  *     "formats": ["tapa dura", "ebook"]
@@ -40,6 +41,11 @@ const TOKEN_TYPES = new Map(
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   Object.entries(TYPE_TOKENS).map(([type, token]) => [token, type as FieldType]),
 );
+
+/** The type a manual field is written with: "$manual(integer)"; text goes without it. */
+const LIST_TOKEN = "list";
+const manualArgs = (type: FieldType) =>
+  type === "STRING" ? "" : `(${TYPE_TOKENS[type] ?? LIST_TOKEN})`;
 
 const NUMBER = /^-?\d+(?:\.\d+)?$/;
 const UNIQUE = "|unique";
@@ -100,9 +106,11 @@ export function formatArgs(args: readonly Arg[]) {
 export function expressionOf(field: ResourceField) {
   const call = field.references
     ? `ref(${field.references})`
-    : field.generator
-      ? `${field.generator}${formatArgs(field.args)}`
-      : (TYPE_TOKENS[field.type] ?? "string");
+    : field.generator === MANUAL
+      ? `${MANUAL}${manualArgs(field.type)}`
+      : field.generator
+        ? `${field.generator}${formatArgs(field.args)}`
+        : (TYPE_TOKENS[field.type] ?? "string");
   return `$${call}${field.unique ? UNIQUE : ""}`;
 }
 
@@ -207,9 +215,12 @@ class Reader {
   readonly issues: TemplateIssue[] = [];
 
   private readonly previous: Map<string, ResourceField>;
+  /** Whether a person may type a field's values: in records, but not inside a list. */
+  private readonly manual: boolean;
 
-  constructor(previous: Map<string, ResourceField>) {
+  constructor(previous: Map<string, ResourceField>, manual: boolean) {
     this.previous = previous;
+    this.manual = manual;
   }
 
   object(value: Record<string, unknown>, path: string[], depth: number): ResourceField[] {
@@ -305,6 +316,18 @@ class Reader {
       };
     }
 
+    if (call === MANUAL && this.manual && !path.includes("[]")) {
+      const [token = "string"] = args;
+      const typed = token === LIST_TOKEN ? "ARRAY" : TOKEN_TYPES.get(String(token));
+      if (typed && args.length <= 1) return { ...field, type: typed, generator: MANUAL };
+      this.issues.push({
+        code: "args",
+        path,
+        detail: [...TOKEN_TYPES.keys(), LIST_TOKEN].join(", "),
+      });
+      return field;
+    }
+
     const generator = GENERATOR_BY_KEY.get(call);
     if (!generator) {
       this.issues.push({ code: "unknown", path, detail: call });
@@ -377,7 +400,7 @@ export function fromTemplate(
     };
   }
   if (!isObject(parsed)) return { ok: false, issues: [{ code: "root", path: [] }] };
-  const reader = new Reader(indexFields(previous));
+  const reader = new Reader(indexFields(previous), idField !== null);
   const fields = reader.object(parsed, [], 1);
   if (fields.length === 0) reader.issues.push({ code: "empty", path: [] });
 

@@ -1,5 +1,5 @@
 import type { SourcePatch } from "./GeneratorPicker";
-import { FIXED, GENERATOR_BY_KEY, ONE_OF } from "./generators";
+import { FIXED, GENERATOR_BY_KEY, MANUAL, ONE_OF } from "./generators";
 import { newField, type FieldType, type ResourceField } from "./resource-fields";
 
 export const INPUT_CLASS =
@@ -13,6 +13,11 @@ export const UNIQUE_TYPES: readonly FieldType[] = ["STRING", "INTEGER", "NUMBER"
 export const isLinkedField = (field: ResourceField) =>
   field.generator !== null && GENERATOR_BY_KEY.get(field.generator)?.category === "source";
 
+/** Whether a person types the field's values, or some of those inside the object it is. */
+export const holdsManual = (field: ResourceField): boolean =>
+  field.generator === MANUAL ||
+  (field.type === "OBJECT" && !field.generator && (field.fields ?? []).some(holdsManual));
+
 export const hasRules = (field: ResourceField) =>
   (field.args.length > 0 && !isLinkedField(field)) ||
   field.unique ||
@@ -21,7 +26,7 @@ export const hasRules = (field: ResourceField) =>
 
 /** Whether the panel has anything to show for a field. */
 export const showsRules = (field: ResourceField) =>
-  field.type === "ARRAY" ||
+  (field.type === "ARRAY" && field.generator !== MANUAL) ||
   field.generator === FIXED ||
   field.generator === ONE_OF ||
   (field.generator !== null &&

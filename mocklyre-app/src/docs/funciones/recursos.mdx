@@ -31,6 +31,8 @@ Cada campo tiene un nombre, un tipo y, opcionalmente, un generador que decide c�
 | Objeto   | `{ "city": "Monterrey" }` |
 | Lista    | `["novela", "clásico"]`   |
 
+Si prefieres escribir tú los valores, elige **Manual** en la columna **Generación**: Mocklyre no inventa nada para ese campo y lo rellenas al crear o editar cada registro. Al pasar un campo a Manual, los registros conservan los valores que ya tenían. Un recurso nuevo con todos sus campos manuales empieza sin registros. No se puede usar en el id ni dentro de una lista de objetos; para escribir la lista entera, pon en Manual el campo de tipo lista.
+
 Además, un campo puede ser **obligatorio**, **único** o una **referencia** a otro recurso: `authorId` apuntando a `authors` guarda el id de un autor que existe.
 
 ## Plantilla del objeto
@@ -58,6 +60,7 @@ Los campos se editan de dos formas, que puedes alternar: **Visual**, campo a cam
 | `"$commerce.price(5, 60, 2)"`                                              | Un generador con sus argumentos, en orden                              |
 | `"$string"`, `"$integer"`, `"$number"`, `"$boolean"`, `"$date"`, `"$uuid"` | Un valor del tipo, sin generador                                       |
 | `"$oneOf(draft, published)"`                                               | Uno de esos valores al azar                                            |
+| `"$manual"`, `"$manual(integer)"`, `"$manual(list)"`…                      | Un valor que escribes tú; sin tipo entre paréntesis, es texto          |
 | `"$ref(/authors)"`                                                         | El id de un registro de otro recurso                                   |
 | `"…\|unique"`                                                              | Sin repetidos entre registros                                          |
 | `"subtitle?"` (en la clave)                                                | Campo opcional                                                         |
@@ -162,7 +165,7 @@ También vale `_expand`, como lo escribe json-server, y funciona igual en las re
 En la pestaña **Datos** ves y editas los registros como tabla o como JSON. Desde ahí puedes:
 
 - Crear un registro con **+ Registro**: se abre con valores de ejemplo y no se guarda hasta que pulsas Guardar.
-- **Regenerar** la lista con otra cantidad, hasta 100 000 registros por recurso (lo ajusta `MOCKLYRE_RESOURCES_MAX_RECORDS`).
+- **Regenerar** la lista con otra cantidad, hasta 100 000 registros por recurso (lo ajusta `MOCKLYRE_RESOURCES_MAX_RECORDS`). Los campos manuales quedan vacíos.
 - **Importar** un archivo JSON para reemplazar la lista o añadir registros al final.
 - **Exportar** los registros a un archivo.
 

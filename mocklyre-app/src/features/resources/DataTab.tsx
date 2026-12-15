@@ -49,7 +49,7 @@ import {
   type ResourceRecord,
   type ResourceSummary,
 } from "./api";
-import { INPUT_CLASS } from "./field-rules";
+import { holdsManual, INPUT_CLASS } from "./field-rules";
 import { Cell } from "./DataCells";
 import { ColumnPicker } from "./ColumnPicker";
 import { RecordPanel } from "./RecordPanel";
@@ -704,7 +704,10 @@ export function DataTab({
       <Dialog open={regenerating} onOpenChange={setRegenerating}>
         <DialogContent
           title={t("resources.data.regenerateTitle")}
-          description={t("resources.data.regenerateDescription", { count: resource.recordCount })}
+          description={[
+            t("resources.data.regenerateDescription", { count: resource.recordCount }),
+            ...(resource.fields.some(holdsManual) ? [t("resources.data.regenerateManual")] : []),
+          ].join(" ")}
           footer={
             <>
               <DialogClose asChild>

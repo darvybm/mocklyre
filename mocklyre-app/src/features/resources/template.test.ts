@@ -23,7 +23,16 @@ const FIELDS: ResourceField[] = [
   }),
   newField({ name: "formats", type: "ARRAY", generator: "fixed", value: ["tapa dura", "ebook"] }),
   newField({ name: "currency", generator: "fixed", value: "$MXN" }),
+  newField({ name: "notes", generator: "manual", unique: true }),
+  newField({ name: "pages", type: "INTEGER", generator: "manual", required: false }),
+  newField({ name: "links", type: "ARRAY", generator: "manual" }),
 ];
+
+/** What is wrong with a field written this way, if anything. */
+const codes = (value: unknown, idField: string | null) => {
+  const result = fromTemplate(JSON.stringify({ id: "$uuid", field: value }), { idField });
+  return result.ok ? [] : result.issues.map((issue) => issue.code);
+};
 
 describe("object template", () => {
   it("writes fields as a template", () => {
@@ -38,6 +47,9 @@ describe("object template", () => {
       publisher: { name: "$company.name" },
       formats: ["tapa dura", "ebook"],
       currency: "$$MXN",
+      notes: "$manual|unique",
+      "pages?": "$manual(integer)",
+      links: "$manual(list)",
     });
   });
 
@@ -49,6 +61,15 @@ describe("object template", () => {
   it("reads back what it writes", () => {
     const result = fromTemplate(toTemplate(FIELDS), { idField: "id", previous: FIELDS });
     expect(result).toEqual({ ok: true, fields: FIELDS });
+  });
+
+  it("takes manual fields only where someone can type them", () => {
+    expect(codes("$manual(date)", "id")).toEqual([]);
+    expect(codes({ inner: "$manual" }, "id")).toEqual([]);
+    expect(codes("$manual(color)", "id")).toEqual(["args"]);
+    expect(codes(["$manual", 1, 3], "id")).toEqual(["unknown"]);
+    // A stream's events have nobody to type them.
+    expect(codes("$manual", null)).toEqual(["unknown"]);
   });
 
   it("splits arguments outside quotes", () => {
