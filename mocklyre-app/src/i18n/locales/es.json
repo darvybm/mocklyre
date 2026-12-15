@@ -15,6 +15,20 @@
     "openMenu": "Abrir menú",
     "moreActions": "Más acciones"
   },
+  "search": {
+    "inProject": "Buscar en este proyecto y en los demás",
+    "everywhere": "Buscar un proyecto o una sección",
+    "empty": "Nada coincide con «{{query}}».",
+    "kinds": {
+      "section": "Sección",
+      "project": "Proyecto",
+      "resource": "Recurso",
+      "endpoint": "p-endpoint",
+      "stream": "Stream",
+      "webhook": "Webhook",
+      "scenario": "Escenario"
+    }
+  },
   "errors": {
     "network": "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
     "unexpected": "Algo salió mal. Inténtalo de nuevo en unos segundos.",

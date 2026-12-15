@@ -2,9 +2,8 @@ import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useMatches } from "react-router";
 
-import { IconChevronRight, IconClose, IconMenu, IconRepeat, IconSearch } from "@/components/icons";
+import { IconChevronRight, IconClose, IconMenu, IconRepeat } from "@/components/icons";
 import { CopyButton } from "@/components/ui/CopyButton";
-import { Kbd } from "@/components/ui/Kbd";
 import { useProject } from "@/features/projects/api";
 import { useActiveScenario, useSetActiveScenario } from "@/features/scenarios/api";
 import {
@@ -12,6 +11,7 @@ import {
   useRunSequence,
   useSequenceSync,
 } from "@/features/scenarios/sequences-api";
+import { GlobalSearch } from "@/features/search/GlobalSearch";
 import { cn } from "@/lib/cn";
 
 import { isPageHandle } from "./navigation";
@@ -149,15 +149,7 @@ export function Topbar({ projectId, onOpenMenu }: TopbarProps) {
         </span>
       )}
 
-      {/* Command palette entry point; the palette itself comes with the console screens. */}
-      <button
-        type="button"
-        className="hidden h-10 w-80 items-center gap-2.5 rounded-xl border border-line bg-surface pr-2 pl-3.5 text-sm text-fg-subtle transition-colors hover:border-line-strong hover:text-fg-muted md:flex"
-      >
-        <IconSearch className="size-[18px]" aria-hidden />
-        <span className="flex-1 text-left">{t("common.search")}</span>
-        <Kbd>Ctrl K</Kbd>
-      </button>
+      <GlobalSearch projectId={projectId} />
 
       <ThemeToggle className="size-10" />
     </header>
