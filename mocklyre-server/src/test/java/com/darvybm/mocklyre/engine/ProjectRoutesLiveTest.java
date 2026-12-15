@@ -291,7 +291,9 @@ class ProjectRoutesLiveTest {
     UUID id = endpoints.create(projectId, greeting("0", "a", "admin"), owner).id();
     AtomicBoolean done = new AtomicBoolean();
     List<Future<?>> readers = new ArrayList<>();
-    try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+    // Platform threads: readers that never block would hold every carrier of the virtual threads
+    // on a small machine, and the server, which answers on virtual threads, could not answer.
+    try (ExecutorService pool = Executors.newFixedThreadPool(4)) {
       for (int i = 0; i < 4; i++) {
         readers.add(
             pool.submit(() -> {
@@ -335,9 +337,15 @@ class ProjectRoutesLiveTest {
     Statistics statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
     statistics.setStatisticsEnabled(true);
     try {
-      statistics.clear();
-      assertThat(loader.load(publicId).orElseThrow().endpoints()).hasSize(30);
-      assertThat(statistics.getPrepareStatementCount()).isLessThanOrEqualTo(8);
+      // The count is of the whole server, and the inspector and the usage of the endpoints are
+      // saved in the background now and then: the fewest of a few reads is the load's own.
+      long fewest = Long.MAX_VALUE;
+      for (int attempt = 0; attempt < 3; attempt++) {
+        statistics.clear();
+        assertThat(loader.load(publicId).orElseThrow().endpoints()).hasSize(30);
+        fewest = Math.min(fewest, statistics.getPrepareStatementCount());
+      }
+      assertThat(fewest).isLessThanOrEqualTo(8);
     } finally {
       statistics.setStatisticsEnabled(false);
     }
