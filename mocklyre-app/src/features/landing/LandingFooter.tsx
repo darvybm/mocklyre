@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import { Logo } from "@/components/brand/Logo";
-import zigzagUrl from "@/assets/illustrations/zigzag.svg";
 import { DOCS_PATH, GITHUB_URL } from "@/lib/links";
 
 export function LandingFooter() {
@@ -11,19 +10,6 @@ export function LandingFooter() {
 
   return (
     <footer className="flex flex-col text-sm">
-      {/*
-        The folded paper edge that opens the footer: the zigzag tile repeated along it. It is used
-        as a mask so it takes the theme's line color instead of the tile's own.
-      */}
-      <div
-        aria-hidden
-        className="h-3.5 bg-line-strong"
-        style={{
-          maskImage: `url(${zigzagUrl})`,
-          maskRepeat: "repeat-x",
-          maskSize: "28px 14px",
-        }}
-      />
       <div className="flex flex-col gap-6 py-10 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-3">
